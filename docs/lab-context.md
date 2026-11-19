@@ -23,7 +23,7 @@ The mapping below is a **conceptual starting point from the initial notes**, not
 | Multiple availability zones | Simulated host groups and failure domains |
 | Geographically distributed regions | A possible future second location |
 
-The products and quantities in the right-hand column are candidates to evaluate during implementation planning. They are not mandatory SCS components and are not yet final project decisions.
+Each row is implemented and tracked by one of the ten [implementation epics](implementation-epics.md). The products and quantities in the right-hand column are candidates to evaluate during implementation planning. They are not mandatory SCS components and are not yet final project decisions.
 
 ## What the lab can demonstrate
 

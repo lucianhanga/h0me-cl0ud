@@ -1,0 +1,33 @@
+# Implementation epics
+
+The laboratory is organized into ten epics, one for each role in the [real-data-center-to-lab mapping](lab-context.md#conceptual-role-mapping). They are tracked as repository issues with the `epic` label and in the [h0me-cl0ud GitHub project](https://github.com/users/lucianhanga/projects/20).
+
+The shared objective is to make each physical and software component play the same role it would in a genuine cloud. The objective is **not** to pretend that the lab offers production-grade availability.
+
+## Epic traceability
+
+| Epic | Real data-center role | h0me-cl0ud laboratory target |
+| --- | --- | --- |
+| [#2 — Compute hosts](https://github.com/lucianhanga/h0me-cl0ud/issues/2) | Rack-mounted compute servers | Mini PCs running Linux, KVM, QEMU, and libvirt |
+| [#3 — Ceph storage cluster](https://github.com/lucianhanga/h0me-cl0ud/issues/3) | Dedicated Ceph storage servers | Three mini PCs running Ceph |
+| [#4 — MikroTik switching environment](https://github.com/lucianhanga/h0me-cl0ud/issues/4) | Redundant top-of-rack or leaf-spine fabric | MikroTik switching environment |
+| [#5 — OpenStack controller hosts](https://github.com/lucianhanga/h0me-cl0ud/issues/5) | Dedicated controller servers | Smaller hosts or virtual machines providing OpenStack controller services |
+| [#6 — Network gateways](https://github.com/lucianhanga/h0me-cl0ud/issues/6) | Network gateway appliances or servers | Virtualized or small physical gateways |
+| [#7 — Remote management access](https://github.com/lucianhanga/h0me-cl0ud/issues/7) | Separate out-of-band management network | SSH and available remote-management alternatives |
+| [#8 — Laboratory network capacity](https://github.com/lucianhanga/h0me-cl0ud/issues/8) | 25/100 GbE high-speed connectivity | Initially 1 GbE with selective 2.5/10 GbE |
+| [#9 — Reusable host provisioning](https://github.com/lucianhanga/h0me-cl0ud/issues/9) | Automated bare-metal provisioning | Ansible-based reusable host provisioning |
+| [#10 — Simulated availability zones](https://github.com/lucianhanga/h0me-cl0ud/issues/10) | Multiple availability zones | Simulated host groups and failure domains |
+| [#11 — Future second location](https://github.com/lucianhanga/h0me-cl0ud/issues/11) | Geographically distributed regions | A possible future second location |
+
+The laboratory targets describe intended roles and directions. They are not mandatory SCS components, an approved bill of materials, or evidence that production-equivalent redundancy exists.
+
+## Working with epics
+
+- Keep each epic focused on its data-center role and its relationship with the other roles.
+- Refine implementation work into smaller, linked issues with explicit dependencies, decisions, and acceptance criteria.
+- Use the project board as the current source of status; the initial state of every epic is `Todo`.
+- Make repository changes on topic branches and submit them through pull requests using GitHub Flow.
+- Record important implementation decisions and limitations in the repository documentation rather than leaving them only in issue discussions.
+- Do not treat simulated host groups or a future second location as independent availability zones or regions until the required physical and operational independence actually exists.
+
+No detailed implementation phases or acceptance criteria are defined by this index. Those remain part of each epic's later refinement.
