@@ -1,0 +1,53 @@
+# Ansible host monitoring
+
+This Ansible configuration supports epic #2's initial monitoring increment:
+
+- installs Ubuntu's `prometheus-node-exporter` package on every inventory host;
+- enables the exporter on TCP port `9100`; and
+- installs Prometheus on hosts in the `management` group and configures it to scrape every inventory host.
+
+The current inventory contains `mgmt-01`, `cmp-01`, `cmp-02`, `ceph-01`, and `ceph-02`. Grafana, alerting, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
+
+## Prerequisites
+
+- Ubuntu Server 24.04 LTS hosts installed with the autoinstall template.
+- FRITZ!Box DHCP reservations matching `inventory/hosts.yml`.
+- SSH access as `cloudadmin` using the corresponding private key or SSH agent.
+- Ansible Core on the administration machine.
+- Internet access on the hosts for Ubuntu packages.
+
+No private key, Wi-Fi passphrase, sudo password, or other secret is stored in this directory.
+
+## Validate and apply
+
+Run commands from this `ansible/` directory:
+
+```bash
+ansible-inventory --graph
+ansible all -m ping --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/site.yml --check --diff --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/site.yml --private-key ~/.ssh/h0me_cloud_admin
+```
+
+Omit `--private-key` when the key is already loaded in SSH agent. Check mode reports planned changes but does not replace applying the playbook and verifying the services.
+
+To target only the first host during initial validation:
+
+```bash
+ansible-playbook playbooks/site.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin
+```
+
+## Verify collection
+
+Check one exporter from each host type, then confirm the Prometheus server:
+
+```bash
+curl http://192.168.1.50:9100/metrics
+curl http://192.168.1.51:9100/metrics
+curl http://192.168.1.53:9100/metrics
+curl http://192.168.1.50:9090/-/ready
+```
+
+Open `http://192.168.1.50:9090/targets` and verify that all five `node` targets are `UP`. A successful Ansible run alone does not prove that all scrape targets are reachable.
+
+Both node exporter and this initial Prometheus configuration listen without authentication. Use them only on the trusted laboratory network and restrict their exposure when the management VLAN and firewall design is implemented.

@@ -1,0 +1,3 @@
+---
+prometheus_scrape_interval: 15s
+prometheus_evaluation_interval: 15s

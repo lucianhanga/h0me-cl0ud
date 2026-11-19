@@ -1,0 +1,12 @@
+---
+- name: Install host metric collectors
+  hosts: all
+  become: true
+  roles:
+    - node_exporter
+
+- name: Install the Prometheus collection server
+  hosts: management
+  become: true
+  roles:
+    - prometheus
