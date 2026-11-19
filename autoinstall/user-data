@@ -17,8 +17,9 @@ autoinstall:
         fi
       done
 
-  interactive-sections:
-    - storage
+  storage:
+    layout:
+      name: direct
 
   locale: en_US.UTF-8
   keyboard:
