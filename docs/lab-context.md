@@ -1,0 +1,69 @@
+# Home-lab context
+
+## Purpose
+
+h0me-cl0ud is a proposed home laboratory for exploring how the physical and software roles in an OpenStack-based cloud fit together in the context of Sovereign Cloud Stack.
+
+The goal is not to pretend that a small lab offers production-grade availability. It is to let each available physical or virtual component play a role analogous to its role in a genuine cloud, while making differences in scale and resilience explicit.
+
+The mapping below is a **conceptual starting point from the initial notes**, not an approved bill of materials, capacity plan, or deployment design.
+
+## Conceptual role mapping
+
+| Real data center | h0me-cl0ud laboratory concept |
+| --- | --- |
+| Rack-mounted compute servers | Mini PCs running Linux, KVM, QEMU, and libvirt |
+| Dedicated Ceph storage servers | Three mini PCs running Ceph |
+| Redundant top-of-rack or leaf-spine fabric | MikroTik switching environment |
+| Dedicated controller servers | Smaller hosts or virtual machines providing OpenStack controller services |
+| Network gateway appliances or servers | Virtualized or small physical gateways |
+| Separate out-of-band management network | SSH and available remote-management alternatives |
+| 25/100 GbE high-speed connectivity | Initially 1 GbE with selective 2.5/10 GbE |
+| Automated bare-metal provisioning | Ansible-based reusable host provisioning |
+| Multiple availability zones | Simulated host groups and failure domains |
+| Geographically distributed regions | A possible future second location |
+
+The products and quantities in the right-hand column are candidates to evaluate during implementation planning. They are not mandatory SCS components and are not yet final project decisions.
+
+## What the lab can demonstrate
+
+Depending on later design decisions, the lab can provide a setting for learning about:
+
+- compute, controller, storage, and network roles;
+- virtual-machine and distributed-storage behavior;
+- physical underlays and tenant overlays;
+- management, control, and data-plane interactions;
+- repeatable host configuration and Infrastructure as Code;
+- failure domains, degradation, and recovery procedures; and
+- the relationship between upstream cloud software and SCS standards.
+
+These are learning possibilities, not claims that every capability will be implemented.
+
+## Limitations and non-goals
+
+The initial documentation deliberately does not claim:
+
+- production capacity, performance, physical resilience, or security;
+- automatic high availability for virtual machines or control services;
+- independent availability zones or regions merely because logical groups exist;
+- out-of-band management equivalent to dedicated BMC infrastructure;
+- SCS compatibility, conformance, or certification without applicable standards and tests; or
+- a complete implementation of every SCS reference-architecture layer.
+
+Small networks and converged roles can be useful for learning, but they introduce shared failure points and resource contention. Those constraints should be recorded when the implementation is designed.
+
+## Open implementation decisions
+
+Later instructions will determine:
+
+- the implementation scope and intended learning outcomes;
+- the final hardware inventory and role assignment;
+- physical and logical network topology;
+- operating-system and software versions;
+- deployment, configuration-management, and observability tools;
+- storage layout, redundancy policy, and backup approach;
+- identity, security, and secret-management practices;
+- implementation phases and validation criteria; and
+- whether and how to evaluate any applicable SCS standards.
+
+Until those decisions are made, this repository remains documentation-only.
