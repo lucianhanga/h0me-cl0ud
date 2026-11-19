@@ -2,7 +2,7 @@
 
 `user-data` is a complete NoCloud Autoinstall template for Ubuntu Server 24.04 LTS. It creates the `cloudadmin` account, enables SSH public-key authentication and passwordless sudo, installs administration packages, and configures the FRITZ!Box Wi-Fi connection used for simulated OOB access after reboot.
 
-The template deliberately leaves wired interfaces unconfigured. Their VLANs will be assigned later through Ansible. Storage selection remains interactive so future Ceph disks are not selected accidentally.
+The template deliberately leaves wired interfaces unconfigured. Their VLANs will be assigned later through Ansible. Each host has one internal disk, so installation uses the automatic `direct` storage layout without a disk-selection prompt.
 
 ## Prepare installation media
 
@@ -26,7 +26,7 @@ The checked-in template contains placeholders only. The early command attempts t
 
 ## Install
 
-Use a normal Ubuntu Server 24.04 LTS installer together with the `CIDATA` volume. For the first deployment, temporarily connect the host to a FRITZ!Box LAN port so the installer can download packages. Select only the intended OS disk when the interactive storage screen appears.
+Use a normal Ubuntu Server 24.04 LTS installer together with the `CIDATA` volume. For the first deployment, temporarily connect the host to a FRITZ!Box LAN port so the installer can download packages. **The automatic installation erases and repartitions the host's single internal disk.** Disconnect any external storage that should not be modified.
 
 Configure a FRITZ!Box DHCP reservation for each host's Wi-Fi MAC address. The supplied inventory uses these addresses:
 
