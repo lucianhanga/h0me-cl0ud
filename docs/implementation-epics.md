@@ -1,6 +1,6 @@
 # Implementation epics
 
-The laboratory is organized into ten epics, one for each role in the [real-data-center-to-lab mapping](lab-context.md#conceptual-role-mapping). They are tracked as repository issues with the `epic` label and in the [h0me-cl0ud GitHub project](https://github.com/users/lucianhanga/projects/20).
+The laboratory is organized into ten epics that implement the [real-data-center-to-lab mapping](lab-context.md#conceptual-role-mapping). Epic #2 establishes the shared host-onboarding foundation, while the other epics address specific infrastructure roles and capabilities. They are tracked as repository issues with the `epic` label and in the [h0me-cl0ud GitHub project](https://github.com/users/lucianhanga/projects/20).
 
 The shared objective is to make each physical and software component play the same role it would in a genuine cloud. The objective is **not** to pretend that the lab offers production-grade availability.
 
@@ -8,7 +8,7 @@ The shared objective is to make each physical and software component play the sa
 
 | Epic | Real data-center role | h0me-cl0ud laboratory target |
 | --- | --- | --- |
-| [#2 — Compute hosts](https://github.com/lucianhanga/h0me-cl0ud/issues/2) | Rack-mounted compute servers | Mini PCs running Linux, KVM, QEMU, and libvirt |
+| [#2 — Add new hosts to the data center](https://github.com/lucianhanga/h0me-cl0ud/issues/2) | Adding and integrating new physical hosts | [Automated, role-aware onboarding](host-onboarding.md) for management, Ceph, and compute hosts |
 | [#3 — Ceph storage cluster](https://github.com/lucianhanga/h0me-cl0ud/issues/3) | Dedicated Ceph storage servers | Three mini PCs running Ceph |
 | [#4 — MikroTik switching environment](https://github.com/lucianhanga/h0me-cl0ud/issues/4) | Redundant top-of-rack or leaf-spine fabric | MikroTik switching environment |
 | [#5 — OpenStack controller hosts](https://github.com/lucianhanga/h0me-cl0ud/issues/5) | Dedicated controller servers | Smaller hosts or virtual machines providing OpenStack controller services |
@@ -30,4 +30,4 @@ The laboratory targets describe intended roles and directions. They are not mand
 - Record important implementation decisions and limitations in the repository documentation rather than leaving them only in issue discussions.
 - Do not treat simulated host groups or a future second location as independent availability zones or regions until the required physical and operational independence actually exists.
 
-No detailed implementation phases or acceptance criteria are defined by this index. Those remain part of each epic's later refinement.
+Detailed phases and acceptance criteria are refined in each epic. Epic #2 defines the initial [host-onboarding baseline](host-onboarding.md); its remaining implementation choices will be settled in linked issues.

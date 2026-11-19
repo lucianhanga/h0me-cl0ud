@@ -10,6 +10,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 - [Cloud architecture concepts](docs/cloud-architecture.md) — compute, storage, networking, operational planes, resilience, provisioning, and physical failure domains.
 - [Home-lab context](docs/lab-context.md) — the proposed mapping from data-center roles to laboratory roles, limitations, and open decisions.
 - [Implementation epics](docs/implementation-epics.md) — the ten project epics that implement the laboratory role mapping.
+- [Host onboarding](docs/host-onboarding.md) — epic #2's baseline for automated provisioning, secure access, role-specific VLANs, and monitoring.
 
 ## Development workflow
 
@@ -28,4 +29,4 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Documentation only. Implementation has not started.**
 
-The documents describe a conceptual baseline, not an approved deployment design. Later instructions will define what will be implemented, how it will be implemented, and which hardware, software versions, network topology, and deployment tools to use.
+The documents describe the conceptual baseline and the initial [host-onboarding scope](docs/host-onboarding.md), not a complete deployment design. Implementation has not started. Remaining instructions will define hardware, software versions, network addressing, and other implementation details.
