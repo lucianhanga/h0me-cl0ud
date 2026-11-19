@@ -10,6 +10,19 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 - [Cloud architecture concepts](docs/cloud-architecture.md) — compute, storage, networking, operational planes, resilience, provisioning, and physical failure domains.
 - [Home-lab context](docs/lab-context.md) — the proposed mapping from data-center roles to laboratory roles, limitations, and open decisions.
 
+## Development workflow
+
+All changes to this repository follow **GitHub Flow**:
+
+1. Update the local default branch with `git switch main` and `git pull --ff-only origin main`.
+2. Create a short-lived topic branch such as `docs/lab-topology` or `feat/host-provisioning`.
+3. Make focused commits on the topic branch and push it with `git push -u origin <branch-name>`.
+4. Open a pull request with `gh pr create --fill`, review the proposed changes, and link relevant work in the [h0me-cl0ud GitHub project](https://github.com/users/lucianhanga/projects/20).
+5. Resolve review conversations and merge with a squash or rebase merge to preserve linear history.
+6. Delete the merged topic branch and update the local `main` branch again.
+
+The `main` branch is protected: direct pushes, force-pushes, and branch deletion are blocked, and pull requests with resolved conversations are required. These rules also apply to repository administrators. No external approval count is required while the repository is maintained individually.
+
 ## Current status
 
 **Documentation only. Implementation has not started.**
