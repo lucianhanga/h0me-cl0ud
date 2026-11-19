@@ -23,7 +23,7 @@ The mapping below is a **conceptual starting point from the initial notes**, not
 | Multiple availability zones | Simulated host groups and failure domains |
 | Geographically distributed regions | A possible future second location |
 
-Each row is implemented and tracked by one of the ten [implementation epics](implementation-epics.md). The products and quantities in the right-hand column are candidates to evaluate during implementation planning. They are not mandatory SCS components and are not yet final project decisions.
+The mapping is implemented and tracked through ten [implementation epics](implementation-epics.md). Epic #2 establishes a shared [host-onboarding baseline](host-onboarding.md) for management, Ceph, and compute hosts. The products and quantities in the right-hand column are candidates to evaluate during implementation planning. They are not mandatory SCS components and are not yet final project decisions.
 
 ## What the lab can demonstrate
 
@@ -54,9 +54,8 @@ Small networks and converged roles can be useful for learning, but they introduc
 
 ## Open implementation decisions
 
-Later instructions will determine:
+The following decisions remain open across the epics:
 
-- the implementation scope and intended learning outcomes;
 - the final hardware inventory and role assignment;
 - physical and logical network topology;
 - operating-system and software versions;
@@ -66,4 +65,4 @@ Later instructions will determine:
 - implementation phases and validation criteria; and
 - whether and how to evaluate any applicable SCS standards.
 
-Until those decisions are made, this repository remains documentation-only.
+Implementation planning is underway; the repository remains documentation-only until implementation begins.

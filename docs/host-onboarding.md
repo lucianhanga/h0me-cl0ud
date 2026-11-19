@@ -1,0 +1,89 @@
+# Host onboarding
+
+This document records the scope of [epic #2 — Add new hosts to the data center](https://github.com/lucianhanga/h0me-cl0ud/issues/2). It defines the initial baseline for adding management, Ceph, and compute hosts; it does not yet select software versions, VLAN IDs, subnets, or hardware models.
+
+## Objective
+
+Establish a repeatable process that takes a new host from initial provisioning to secure administration, role-appropriate network connectivity, and metrics visibility.
+
+The process should be implemented as reviewable Infrastructure as Code and changed through GitHub Flow. Reapplying configuration should converge the host to the same declared state rather than depend on undocumented interactive steps.
+
+## Onboarding scope
+
+The epic covers these workstreams:
+
+1. **Automatic provisioning:** bootstrap the operating system and apply the baseline host configuration automatically.
+2. **Certificate authentication:** configure SSH certificate authentication for administrative and automation access.
+3. **Automation privileges:** configure a dedicated Ansible automation account with passwordless sudo through managed sudoers configuration.
+4. **Simulated OOB access:** provide a management-access path over the home WLAN and document its dependencies and limitations.
+5. **Ansible IaC:** prepare inventory, role-aware variables, and reusable baseline configuration for management, Ceph, and compute hosts.
+6. **Switch partitioning:** configure the required VLANs on the managed switch.
+7. **Role-specific networking:** configure host LAN interfaces and VLANs according to the assigned host type.
+8. **Host metrics:** enable Prometheus metrics collection on every onboarded host.
+9. **Central observability:** install and configure Prometheus and Grafana on the first management node.
+
+Detailed tasks and implementation choices will be refined in issues linked to epic #2.
+
+## Access and privilege model
+
+### SSH certificates
+
+SSH certificate authentication is the intended mechanism for administrative and Ansible access. The implementation must define how the SSH certificate authority is protected and how certificates are issued, rotated, and revoked.
+
+Certificate authentication replaces ordinary password-based automation access; it should not be treated as a substitute for protecting the signing authority or the automation account.
+
+### Passwordless sudo for automation
+
+The dedicated Ansible automation account will be allowed to perform its required sudo operations without an interactive password prompt. This corresponds to a managed `NOPASSWD` sudoers policy.
+
+This privilege is intentionally limited to the automation identity. The implementation should minimize the account's exposure, protect its credentials and certificates, and avoid storing private keys, signing keys, or other secrets in the repository.
+
+## Simulated out-of-band management
+
+The home WLAN provides the initial path for remote administration and recovery-oriented access. It simulates some operational aspects of an out-of-band management network, but it is **not** equivalent to dedicated BMC infrastructure or an independent management fabric.
+
+The design must record dependencies such as WLAN availability, home-router health, host operating-system state, power, and any shared switching. If the host OS or the home network is unavailable, this path may also be unavailable.
+
+The relationship between the WLAN path, wired management interfaces, and switch VLANs will be defined in the network design.
+
+## LAN and VLAN configuration
+
+The managed switch will be partitioned into VLANs for the approved logical traffic domains. Host interfaces will then be configured according to their roles.
+
+The initial connectivity requirements are:
+
+| Host type | Logical connectivity to consider |
+| --- | --- |
+| Management | Management and automation access, WLAN-based simulated OOB path, metrics collection, and required external access |
+| Ceph | Management access, storage-client traffic, Ceph cluster replication/recovery traffic, and metrics |
+| Compute | Management access, tenant-overlay traffic, storage-client traffic, virtual-machine migration, and metrics |
+
+This table describes logical requirements, not a final VLAN allocation. A traffic domain does not automatically require a dedicated VLAN, and metrics traffic does not necessarily require its own network.
+
+VLAN IDs, subnets, addressing, trunk/access-port behavior, WLAN integration, and any shared interfaces remain open design decisions. Each host should receive only the connectivity required by its assigned role and approved shared services.
+
+## Prometheus and Grafana
+
+Every onboarded host must expose the metrics selected during implementation and be registered as a Prometheus scrape target.
+
+The first management node will host:
+
+- Prometheus for target discovery or configuration, metric scraping, storage, and querying; and
+- Grafana for visualization and dashboards.
+
+The monitoring design must include all management, Ceph, and compute hosts in its target inventory. Exporter selection, retention, scrape intervals, authentication, network exposure, dashboards, and alerting remain implementation decisions.
+
+A single first management node is an initial laboratory convenience, not a highly available monitoring deployment.
+
+## Completion outcomes
+
+Epic #2 is complete when:
+
+- the documented process can onboard each supported host type repeatably;
+- SSH certificate authentication and passwordless automation sudo work as designed;
+- WLAN-based management access and its limitations are documented and tested;
+- switch and host configuration provide the approved role-specific LAN/VLAN connectivity;
+- all onboarded hosts are scraped by Prometheus and visible in Grafana; and
+- the corresponding configuration is reviewable Infrastructure as Code maintained through GitHub Flow.
+
+These outcomes establish an operational baseline. They do not establish production-grade availability, security certification, or SCS conformance.
