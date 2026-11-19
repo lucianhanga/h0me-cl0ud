@@ -9,6 +9,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 - [Sovereign Cloud Stack overview](docs/scs-overview.md) — digital sovereignty, SCS principles, reference technologies, and the European ecosystem.
 - [Cloud architecture concepts](docs/cloud-architecture.md) — compute, storage, networking, operational planes, resilience, provisioning, and physical failure domains.
 - [Home-lab context](docs/lab-context.md) — the proposed mapping from data-center roles to laboratory roles, limitations, and open decisions.
+- [Implementation epics](docs/implementation-epics.md) — the ten project epics that implement the laboratory role mapping.
 
 ## Development workflow
 
