@@ -65,4 +65,4 @@ The following decisions remain open across the epics:
 - implementation phases and validation criteria; and
 - whether and how to evaluate any applicable SCS standards.
 
-Implementation planning is underway; the repository remains documentation-only until implementation begins.
+Iteration 1 implementation is underway, beginning with host autoinstallation and Prometheus metrics collection.

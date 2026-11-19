@@ -1,0 +1,114 @@
+#cloud-config
+# h0me-cl0ud Ubuntu Server 24.04 LTS NoCloud template.
+# Copy this file to installation media before adding credentials.
+
+autoinstall:
+  version: 1
+
+  early-commands:
+    - |
+      for file in /autoinstall.yaml /cdrom/user-data /media/cdrom/user-data; do
+        if [ -f "$file" ]; then
+          if grep -q 'REPLACE_WITH_' "$file"; then
+            echo 'ERROR: Replace all autoinstall placeholders first.' >&2
+            exit 1
+          fi
+          break
+        fi
+      done
+
+  interactive-sections:
+    - storage
+
+  locale: en_US.UTF-8
+  keyboard:
+    layout: us
+  timezone: Europe/Berlin
+
+  refresh-installer:
+    update: false
+
+  identity:
+    hostname: REPLACE_WITH_HOSTNAME
+    username: cloudadmin
+    password: '$6$REPLACE_WITH_REAL_SHA512_CRYPT_PASSWORD_HASH'
+
+  ssh:
+    install-server: true
+    allow-pw: false
+    authorized-keys:
+      - 'ssh-ed25519 REPLACE_WITH_YOUR_REAL_PUBLIC_KEY cloudadmin'
+
+  packages:
+    - wpasupplicant
+    - iw
+    - python3
+    - sudo
+    - curl
+    - git
+    - jq
+    - vim
+    - htop
+    - chrony
+    - ca-certificates
+    - ethtool
+    - smartmontools
+
+  updates: security
+  shutdown: reboot
+
+  late-commands:
+    - mkdir -p /target/etc/netplan /target/etc/cloud/cloud.cfg.d /target/etc/ssh/sshd_config.d /target/etc/sudoers.d
+
+    - |
+      find /target/etc/netplan -maxdepth 1 -type f \
+        \( -name '00-installer-config*.yaml' -o -name '50-cloud-init.yaml' \) \
+        -delete
+
+    - |
+      cat > /target/etc/netplan/90-h0me-oob-wifi.yaml <<'NETPLAN'
+      network:
+        version: 2
+        renderer: networkd
+        wifis:
+          oob_wifi:
+            match:
+              name: "wl*"
+            dhcp4: true
+            dhcp6: false
+            optional: true
+            dhcp4-overrides:
+              route-metric: 100
+            access-points:
+              "REPLACE_WITH_FRITZBOX_WIFI_SSID":
+                password: "REPLACE_WITH_FRITZBOX_WIFI_PASSWORD"
+      NETPLAN
+
+    - chmod 600 /target/etc/netplan/90-h0me-oob-wifi.yaml
+
+    - |
+      cat > /target/etc/cloud/cloud.cfg.d/99-disable-network-config.cfg <<'EOF'
+      network: {config: disabled}
+      EOF
+
+    - |
+      cat > /target/etc/ssh/sshd_config.d/00-h0me-cl0ud.conf <<'EOF'
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PubkeyAuthentication yes
+      EOF
+
+    - chmod 644 /target/etc/ssh/sshd_config.d/00-h0me-cl0ud.conf
+
+    - |
+      cat > /target/etc/sudoers.d/90-cloudadmin <<'EOF'
+      cloudadmin ALL=(ALL) NOPASSWD: ALL
+      EOF
+
+    - chmod 440 /target/etc/sudoers.d/90-cloudadmin
+
+    - curtin in-target --target=/target -- /usr/sbin/visudo -cf /etc/sudoers.d/90-cloudadmin
+    - curtin in-target --target=/target -- /usr/sbin/netplan generate
+    - curtin in-target --target=/target -- systemctl enable ssh
+    - curtin in-target --target=/target -- systemctl enable chrony
