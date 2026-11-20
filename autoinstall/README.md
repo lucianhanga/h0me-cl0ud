@@ -20,6 +20,53 @@ The template deliberately leaves wired interfaces unconfigured. Their VLANs will
    └── meta-data
    ```
 
+### Customize the placeholders
+
+Use the following values, replacing every placeholder in the copies outside the repository:
+
+| Placeholder | Where it appears | Value to supply |
+| --- | --- | --- |
+| `REPLACE_WITH_UNIQUE_HOST_INSTANCE_ID` | `meta-data` | A unique, stable identifier for this host installation. For `mgmt-01`, for example, use `h0me-cl0ud-mgmt-01-001`. Use a different identifier for every host; changing it later makes cloud-init treat the system as a new instance. |
+| `REPLACE_WITH_HOSTNAME` | Both `user-data` and `meta-data` | The same short host name in both files: `mgmt-01`, `cmp-01`, `cmp-02`, `ceph-01`, or `ceph-02`. |
+| `REPLACE_WITH_REAL_SHA512_CRYPT_PASSWORD_HASH` | `user-data` | The **complete output** of `mkpasswd -m sha-512`, including the leading `$6$`. This hashes the local `cloudadmin` recovery password; do not paste the plaintext password. Keep the surrounding single quotes. |
+| `REPLACE_WITH_YOUR_REAL_PUBLIC_KEY` | `user-data` | The key material from `~/.ssh/h0me_cloud_admin.pub`, not the private key. The template already contains `ssh-ed25519` and the `cloudadmin` comment, so replace the placeholder with the long base64 key between those fields. Alternatively, replace the entire list item with the complete contents of the `.pub` file. |
+| `REPLACE_WITH_FRITZBOX_WIFI_SSID` | `user-data` | The exact, case-sensitive wireless network name broadcast by the FRITZ!Box, for example `FRITZ!Box 7590 XY`. Keep the surrounding double quotes. |
+| `REPLACE_WITH_FRITZBOX_WIFI_PASSWORD` | `user-data` | The WPA Wi-Fi passphrase used to join that wireless network—not the FRITZ!Box web-interface administrator password. Keep the surrounding double quotes and escape any embedded double quote or backslash for YAML. |
+
+For `mgmt-01`, the resulting `meta-data` should look like this:
+
+```yaml
+instance-id: h0me-cl0ud-mgmt-01-001
+local-hostname: mgmt-01
+```
+
+On Ubuntu, install `whois` and generate the recovery-password hash interactively:
+
+```bash
+mkpasswd -m sha-512
+```
+
+If the SSH key does not already exist, create it on the administration machine and then display the **public** half:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/h0me_cloud_admin -C cloudadmin
+cat ~/.ssh/h0me_cloud_admin.pub
+```
+
+A populated SSH entry has this form, with the abbreviated example replaced by the full key from your file:
+
+```yaml
+- 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI...full-key... cloudadmin'
+```
+
+After customization, run:
+
+```bash
+grep -n 'REPLACE_WITH_[A-Z]' user-data meta-data
+```
+
+This command should produce **no output**. A plain `grep REPLACE` also finds the intentional `early-commands` safety check; that guard line remains in the completed file.
+
 ### Prepare a USB NoCloud seed medium
 
 Use a small USB flash drive as the NoCloud seed medium, separate from the Ubuntu installer USB. It must contain a FAT32 filesystem with the volume label `CIDATA`; the label is how cloud-init finds the seed. Copy the files directly into the filesystem root, without a containing folder and without adding `.yaml` or `.txt` extensions.
@@ -76,11 +123,9 @@ Before removing the USB drive, confirm that:
 - `user-data` starts with `#cloud-config`;
 - `identity.hostname` and `local-hostname` contain the intended host name;
 - `instance-id` is unique for that installation; and
-- `grep -n 'REPLACE_WITH_' user-data meta-data` produces no output.
+- `grep -n 'REPLACE_WITH_[A-Z]' user-data meta-data` produces no output.
 
 To reuse the medium for another host, replace the files with versions customized for that host and eject it again. The FAT32 seed is not encrypted: anyone who can read it can obtain the Wi-Fi passphrase and recovery-password hash. Keep the medium under physical control and remove the customized files when they are no longer needed.
-
-To generate a recovery-password hash on Ubuntu, install `whois` and run `mkpasswd -m sha-512`.
 
 The checked-in template contains placeholders only. The early command attempts to stop installation if it finds placeholders on the installer or NoCloud media.
 
