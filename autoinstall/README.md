@@ -20,6 +20,66 @@ The template deliberately leaves wired interfaces unconfigured. Their VLANs will
    └── meta-data
    ```
 
+### Prepare a USB NoCloud seed medium
+
+Use a small USB flash drive as the NoCloud seed medium, separate from the Ubuntu installer USB. It must contain a FAT32 filesystem with the volume label `CIDATA`; the label is how cloud-init finds the seed. Copy the files directly into the filesystem root, without a containing folder and without adding `.yaml` or `.txt` extensions.
+
+> **Warning:** The formatting commands below erase the selected USB device or partition. Identify the correct device carefully and replace every example device name before running a command.
+
+#### macOS
+
+Insert the USB drive and identify its external disk number:
+
+```bash
+diskutil list external
+```
+
+Erase the selected disk as FAT32 with the `CIDATA` label, replacing `/dev/diskN` with the correct external disk:
+
+```bash
+diskutil eraseDisk MS-DOS CIDATA MBRFormat /dev/diskN
+```
+
+From the directory containing the customized files, copy them and eject the medium:
+
+```bash
+cp user-data meta-data /Volumes/CIDATA/
+ls -l /Volumes/CIDATA/
+diskutil eject /dev/diskN
+```
+
+#### Linux
+
+Identify the USB partition with `lsblk`. This example assumes the drive already has one partition; replace `/dev/sdX1` with that partition:
+
+```bash
+lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS
+sudo umount /dev/sdX1
+sudo mkfs.vfat -F 32 -n CIDATA /dev/sdX1
+sudo mkdir -p /mnt/cidata
+sudo mount /dev/sdX1 /mnt/cidata
+```
+
+Copy the customized files from their working directory, then flush and unmount the medium:
+
+```bash
+sudo cp user-data meta-data /mnt/cidata/
+ls -l /mnt/cidata/
+sync
+sudo umount /mnt/cidata
+```
+
+Before removing the USB drive, confirm that:
+
+- its volume label is exactly `CIDATA`;
+- the root directory contains the required filenames `user-data` and `meta-data`;
+- `user-data` starts with `#cloud-config`;
+- `identity.hostname` and `local-hostname` contain the intended host name;
+- `instance-id` is unique for that installation; and
+- `grep -n 'REPLACE_WITH_' user-data meta-data` produces no output.
+
+To reuse the medium for another host, replace the files with versions customized for that host and eject it again. The FAT32 seed is not encrypted: anyone who can read it can obtain the Wi-Fi passphrase and recovery-password hash. Keep the medium under physical control and remove the customized files when they are no longer needed.
+
 To generate a recovery-password hash on Ubuntu, install `whois` and run `mkpasswd -m sha-512`.
 
 The checked-in template contains placeholders only. The early command attempts to stop installation if it finds placeholders on the installer or NoCloud media.
