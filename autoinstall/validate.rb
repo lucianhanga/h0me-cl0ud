@@ -71,6 +71,15 @@ autoinstall = value_at(user_data, "autoinstall")
 abort_with("user-data has no autoinstall mapping") unless autoinstall.is_a?(Hash)
 abort_with("user-data autoinstall version must be 1") unless autoinstall["version"] == 1
 
+early_commands = autoinstall["early-commands"]
+placeholder_guard = early_commands.is_a?(Array) && early_commands.find do |command|
+  command.is_a?(String) && command.include?("grep -q")
+end
+guard_pattern = placeholder_guard && placeholder_guard.match(/grep -q '([^']+)'/)&.[](1)
+if guard_pattern && Regexp.new(guard_pattern).match?(user_data_text)
+  abort_with("user-data placeholder guard matches its own configuration")
+end
+
 identity = value_at(autoinstall, "identity")
 abort_with("user-data identity hostname must be #{hostname}") unless value_at(identity, "hostname") == hostname
 password = value_at(identity, "password")
