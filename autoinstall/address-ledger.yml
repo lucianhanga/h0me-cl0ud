@@ -1,0 +1,21 @@
+network:
+  cidr: 192.168.1.0/24
+  gateway: 192.168.1.1
+  dns_servers:
+    - 192.168.1.1
+hosts:
+  mgmt-01:
+    instance_id: h0me-cl0ud-mgmt-01-001
+    address: 192.168.1.201
+  cmp-01:
+    instance_id: h0me-cl0ud-cmp-01-001
+    address: 192.168.1.202
+  cmp-02:
+    instance_id: h0me-cl0ud-cmp-02-001
+    address: 192.168.1.203
+  ceph-01:
+    instance_id: h0me-cl0ud-ceph-01-001
+    address: 192.168.1.204
+  ceph-02:
+    instance_id: h0me-cl0ud-ceph-02-001
+    address: 192.168.1.205

@@ -6,7 +6,7 @@ The template deliberately leaves wired interfaces unconfigured. Their VLANs will
 
 ## Prepare installation media
 
-1. Copy `user-data` and `meta-data` to a separate working directory **outside this repository**. Never commit a customized file containing the Wi-Fi passphrase or recovery-password hash.
+1. Copy `user-data` and `meta-data` to a per-host working directory such as `autoinstall/hosts/mgmt-01`. The `autoinstall/hosts/` tree is Git-ignored. Never commit a customized file containing the Wi-Fi passphrase or recovery-password hash.
 2. Replace every `REPLACE_WITH_` placeholder in both files:
    - host name and a unique instance ID;
    - SHA-512-crypt hash for the local recovery password;
@@ -22,12 +22,13 @@ The template deliberately leaves wired interfaces unconfigured. Their VLANs will
 
 ### Customize the placeholders
 
-Use the following values, replacing every placeholder in the copies outside the repository:
+Use the following values, replacing every placeholder in the per-host working copies:
 
 | Placeholder | Where it appears | Value to supply |
 | --- | --- | --- |
 | `REPLACE_WITH_UNIQUE_HOST_INSTANCE_ID` | `meta-data` | A unique, stable identifier for this host installation. For `mgmt-01`, for example, use `h0me-cl0ud-mgmt-01-001`. Use a different identifier for every host; changing it later makes cloud-init treat the system as a new instance. |
 | `REPLACE_WITH_HOSTNAME` | Both `user-data` and `meta-data` | The same short host name in both files: `mgmt-01`, `cmp-01`, `cmp-02`, `ceph-01`, or `ceph-02`. |
+| `REPLACE_WITH_STATIC_IPV4_ADDRESS` | `user-data` | The host's static Wi-Fi IPv4 address without a prefix, such as `192.168.1.201` for `mgmt-01`. The template appends `/24` and uses `192.168.1.1` for the default gateway and DNS server. |
 | `REPLACE_WITH_REAL_SHA512_CRYPT_PASSWORD_HASH` | `user-data` | The **complete output** of `mkpasswd -m sha-512`, including the leading `$6$`. This hashes the local `cloudadmin` recovery password; do not paste the plaintext password. Keep the surrounding single quotes. |
 | `REPLACE_WITH_YOUR_REAL_PUBLIC_KEY` | `user-data` | The key material from `~/.ssh/h0me_cloud_admin.pub`, not the private key. The template already contains `ssh-ed25519` and the `cloudadmin` comment, so replace the placeholder with the long base64 key between those fields. Alternatively, replace the entire list item with the complete contents of the `.pub` file. |
 | `REPLACE_WITH_FRITZBOX_WIFI_SSID` | `user-data` | The exact, case-sensitive wireless network name broadcast by the FRITZ!Box, for example `FRITZ!Box 7590 XY`. Keep the surrounding double quotes. |
@@ -66,6 +67,22 @@ grep -n 'REPLACE_WITH_[A-Z]' user-data meta-data
 ```
 
 This command should produce **no output**. A plain `grep REPLACE` also finds the intentional `early-commands` safety check; that guard line remains in the completed file.
+
+### Validate the host files
+
+`address-ledger.yml` records each host's instance ID and assigned static IPv4 address. Keep it updated whenever an address is assigned or changed.
+
+From the repository root, run the validator with the per-host directory:
+
+```bash
+autoinstall/validate.rb autoinstall/hosts/mgmt-01
+```
+
+The validator uses Ruby's standard YAML library and requires no additional gems. It checks YAML syntax, unresolved placeholders, host identity, SSH key presence, recovery-password hash format, Wi-Fi settings, and static network configuration against the ledger. It does not print credentials. A successful check prints:
+
+```text
+Valid mgmt-01: user-data and meta-data match the address ledger (192.168.1.201/24).
+```
 
 ### Prepare a USB NoCloud seed medium
 
@@ -133,15 +150,15 @@ The checked-in template contains placeholders only. The early command attempts t
 
 Use a normal Ubuntu Server 24.04 LTS installer together with the `CIDATA` volume. For the first deployment, temporarily connect the host to a FRITZ!Box LAN port so the installer can download packages. **The automatic installation erases and repartitions the host's single internal disk.** Disconnect any external storage that should not be modified.
 
-Configure a FRITZ!Box DHCP reservation for each host's Wi-Fi MAC address. The supplied inventory uses these addresses:
+The template configures static Wi-Fi IPv4 addresses with a `/24` prefix and uses `192.168.1.1` as the default gateway and DNS server. Ensure that no other client can receive each static address from the FRITZ!Box, either by keeping it outside the dynamic DHCP pool or by reserving it. The hosts themselves do not request DHCP leases. The supplied inventory uses these addresses:
 
-| Host | Wi-Fi DHCP reservation |
+| Host | Wi-Fi static IPv4 address |
 | --- | --- |
-| `mgmt-01` | `192.168.1.50` |
-| `cmp-01` | `192.168.1.51` |
-| `cmp-02` | `192.168.1.52` |
-| `ceph-01` | `192.168.1.53` |
-| `ceph-02` | `192.168.1.54` |
+| `mgmt-01` | `192.168.1.201` |
+| `cmp-01` | `192.168.1.202` |
+| `cmp-02` | `192.168.1.203` |
+| `ceph-01` | `192.168.1.204` |
+| `ceph-02` | `192.168.1.205` |
 
 After installation, remove the temporary wired connection and verify the Wi-Fi address and default route:
 
@@ -154,7 +171,7 @@ sudo netplan status
 Then test SSH and passwordless sudo from the administration machine:
 
 ```bash
-ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.50
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.201
 sudo -n whoami
 ```
 
