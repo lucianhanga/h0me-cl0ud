@@ -9,7 +9,7 @@ autoinstall:
     - |
       for file in /autoinstall.yaml /cdrom/user-data /media/cdrom/user-data; do
         if [ -f "$file" ]; then
-          if grep -q 'REPLACE_WITH_' "$file"; then
+          if grep -q 'REPLACE_WITH_[A-Z]' "$file"; then
             echo 'ERROR: Replace all autoinstall placeholders first.' >&2
             exit 1
           fi
