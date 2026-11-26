@@ -75,11 +75,16 @@ autoinstall:
           oob_wifi:
             match:
               name: "wl*"
-            dhcp4: true
+            dhcp4: false
             dhcp6: false
+            addresses: ["REPLACE_WITH_STATIC_IPV4_ADDRESS/24"]
+            routes:
+              - to: default
+                via: 192.168.1.1
+                metric: 100
+            nameservers:
+              addresses: [192.168.1.1]
             optional: true
-            dhcp4-overrides:
-              route-metric: 100
             access-points:
               "REPLACE_WITH_FRITZBOX_WIFI_SSID":
                 password: "REPLACE_WITH_FRITZBOX_WIFI_PASSWORD"

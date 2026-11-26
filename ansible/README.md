@@ -11,7 +11,7 @@ The current inventory contains `mgmt-01`, `cmp-01`, `cmp-02`, `ceph-01`, and `ce
 ## Prerequisites
 
 - Ubuntu Server 24.04 LTS hosts installed with the autoinstall template.
-- FRITZ!Box DHCP reservations matching `inventory/hosts.yml`.
+- Static host IPv4 addresses matching `inventory/hosts.yml`.
 - SSH access as `cloudadmin` using the corresponding private key or SSH agent.
 - Ansible Core on the administration machine.
 - Internet access on the hosts for Ubuntu packages.
@@ -42,12 +42,12 @@ ansible-playbook playbooks/site.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cl
 Check one exporter from each host type, then confirm the Prometheus server:
 
 ```bash
-curl http://192.168.1.50:9100/metrics
-curl http://192.168.1.51:9100/metrics
-curl http://192.168.1.53:9100/metrics
-curl http://192.168.1.50:9090/-/ready
+curl http://192.168.1.201:9100/metrics
+curl http://192.168.1.202:9100/metrics
+curl http://192.168.1.204:9100/metrics
+curl http://192.168.1.201:9090/-/ready
 ```
 
-Open `http://192.168.1.50:9090/targets` and verify that all five `node` targets are `UP`. A successful Ansible run alone does not prove that all scrape targets are reachable.
+Open `http://192.168.1.201:9090/targets` and verify that all five `node` targets are `UP`. A successful Ansible run alone does not prove that all scrape targets are reachable.
 
 Both node exporter and this initial Prometheus configuration listen without authentication. Use them only on the trusted laboratory network and restrict their exposure when the management VLAN and firewall design is implemented.
