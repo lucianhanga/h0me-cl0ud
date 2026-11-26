@@ -1,120 +1,189 @@
-# Ubuntu Server autoinstall
+# Headless Ubuntu Server provisioning
 
-`user-data` is a complete NoCloud Autoinstall template for Ubuntu Server 24.04 LTS. It creates the `cloudadmin` account, enables SSH public-key authentication and passwordless sudo, installs administration packages, and configures the FRITZ!Box Wi-Fi connection used for simulated OOB access after reboot.
+This guide creates a keyboard-free Ubuntu Server 24.04 LTS installation using two USB drives:
 
-The template deliberately leaves wired interfaces unconfigured. Their VLANs will be assigned later through Ansible. Each host has one internal disk, so installation uses the automatic `direct` storage layout without a disk-selection prompt.
+- an **unattended installer USB** with `autoinstall` in its GRUB kernel command line; and
+- a **NoCloud seed USB** labelled `CIDATA`, containing the host-specific `user-data` and `meta-data` files.
 
-## Prepare installation media
+The installation creates the `cloudadmin` account, enables SSH public-key authentication and passwordless sudo, installs administration packages, and configures static Wi-Fi addressing for simulated out-of-band access. Wired interfaces remain unconfigured until their VLANs are assigned through Ansible.
 
-1. Copy `user-data` and `meta-data` to a per-host working directory such as `autoinstall/hosts/mgmt-01`. The `autoinstall/hosts/` tree is Git-ignored. Never commit a customized file containing the Wi-Fi passphrase or recovery-password hash.
-2. Replace every `REPLACE_WITH_` placeholder in both files:
-   - host name and a unique instance ID;
-   - SHA-512-crypt hash for the local recovery password;
-   - SSH public key; and
-   - FRITZ!Box SSID and Wi-Fi password.
-3. Put the customized files on a NoCloud seed volume labelled `CIDATA`:
+> **Hardware status:** Unattended GRUB boot and automatic continuation without a keyboard have been validated on the laboratory mini-PC. Post-install Wi-Fi, SSH, and Ansible validation are still pending.
+>
+> **Data-loss warning:** The automatic installation erases and repartitions the host's single internal disk. Creating either USB also erases the selected USB device. Always verify device names before writing or formatting.
 
-   ```text
-   CIDATA/
-   ├── user-data
-   └── meta-data
-   ```
+## Provisioning at a glance
 
-### Customize the placeholders
+```mermaid
+flowchart LR
+    ISO["Ubuntu Server ISO"] --> BOOT["Unattended installer USB<br/>GRUB: autoinstall"]
+    VALUES["Host-specific values"] --> VALIDATE["validate.rb"]
+    LEDGER["address-ledger.yml"] --> VALIDATE
+    VALIDATE --> SEED["CIDATA USB<br/>user-data + meta-data"]
+    BOOT --> HOST["Mini-PC<br/>headless installation"]
+    SEED --> HOST
+    LAN["Temporary FRITZ!Box Ethernet"] --> HOST
+    HOST --> WIFI["Static Wi-Fi address<br/>SSH as cloudadmin"]
+```
 
-Use the following values, replacing every placeholder in the per-host working copies:
+The temporary Ethernet connection lets the installer download packages. The installed host uses its static Wi-Fi configuration after reboot.
+
+## Before you begin
+
+You need:
+
+- two USB flash drives: one for the Ubuntu installer and a smaller one for `CIDATA`;
+- the official [Ubuntu Server 24.04 LTS AMD64 installer](https://releases.ubuntu.com/24.04/), or an existing bootable installer USB;
+- a monitor for visual status checks, but no keyboard;
+- temporary Ethernet access to the FRITZ!Box during installation; and
+- an SSH key, local recovery password, Wi-Fi credentials, and a static address for the host.
+
+Run repository commands from the repository root. Local working files belong under `autoinstall/hosts/`, which is Git-ignored. **Never commit customized `user-data`, recovery-password hashes, private keys, or Wi-Fi credentials.**
+
+## 1. Prepare the host configuration
+
+The examples below provision `mgmt-01`. Repeat them with a unique hostname, instance ID, and address for each additional host.
+
+### 1.1 Create private working copies
+
+```bash
+mkdir -p autoinstall/hosts/mgmt-01
+install -m 600 autoinstall/user-data autoinstall/hosts/mgmt-01/user-data
+install -m 600 autoinstall/meta-data autoinstall/hosts/mgmt-01/meta-data
+```
+
+On Linux, `install` is available from GNU coreutils. On macOS, the command above is also supported.
+
+### 1.2 Supply every placeholder
+
+Edit the copies, not the checked-in templates:
+
+```bash
+nano autoinstall/hosts/mgmt-01/user-data
+nano autoinstall/hosts/mgmt-01/meta-data
+```
 
 | Placeholder | Where it appears | Value to supply |
 | --- | --- | --- |
-| `REPLACE_WITH_UNIQUE_HOST_INSTANCE_ID` | `meta-data` | A unique, stable identifier for this host installation. For `mgmt-01`, for example, use `h0me-cl0ud-mgmt-01-001`. Use a different identifier for every host; changing it later makes cloud-init treat the system as a new instance. |
-| `REPLACE_WITH_HOSTNAME` | Both `user-data` and `meta-data` | The same short host name in both files: `mgmt-01`, `cmp-01`, `cmp-02`, `ceph-01`, or `ceph-02`. |
-| `REPLACE_WITH_STATIC_IPV4_ADDRESS` | `user-data` | The host's static Wi-Fi IPv4 address without a prefix, such as `192.168.1.201` for `mgmt-01`. The template appends `/24` and uses `192.168.1.1` for the default gateway and DNS server. |
-| `REPLACE_WITH_REAL_SHA512_CRYPT_PASSWORD_HASH` | `user-data` | The **complete output** of `mkpasswd -m sha-512`, including the leading `$6$`. This hashes the local `cloudadmin` recovery password; do not paste the plaintext password. Keep the surrounding single quotes. |
-| `REPLACE_WITH_YOUR_REAL_PUBLIC_KEY` | `user-data` | The key material from `~/.ssh/h0me_cloud_admin.pub`, not the private key. The template already contains `ssh-ed25519` and the `cloudadmin` comment, so replace the placeholder with the long base64 key between those fields. Alternatively, replace the entire list item with the complete contents of the `.pub` file. |
-| `REPLACE_WITH_FRITZBOX_WIFI_SSID` | `user-data` | The exact, case-sensitive wireless network name broadcast by the FRITZ!Box, for example `FRITZ!Box 7590 XY`. Keep the surrounding double quotes. |
-| `REPLACE_WITH_FRITZBOX_WIFI_PASSWORD` | `user-data` | The WPA Wi-Fi passphrase used to join that wireless network—not the FRITZ!Box web-interface administrator password. Keep the surrounding double quotes and escape any embedded double quote or backslash for YAML. |
+| `REPLACE_WITH_UNIQUE_HOST_INSTANCE_ID` | `meta-data` | A unique, stable identifier for this installation. For `mgmt-01`, use `h0me-cl0ud-mgmt-01-001`. Changing it later makes cloud-init treat the system as a new instance. |
+| `REPLACE_WITH_HOSTNAME` | Both files | The same short hostname in both files: `mgmt-01`, `cmp-01`, `cmp-02`, `ceph-01`, or `ceph-02`. |
+| `REPLACE_WITH_STATIC_IPV4_ADDRESS` | `user-data` | The static Wi-Fi IPv4 address without a prefix, such as `192.168.1.201`. The template appends `/24` and uses `192.168.1.1` for the gateway and DNS. |
+| `REPLACE_WITH_REAL_SHA512_CRYPT_PASSWORD_HASH` | `user-data` | The complete SHA-512-crypt hash, including one leading `$6$`. Do not paste the plaintext recovery password. |
+| `REPLACE_WITH_YOUR_REAL_PUBLIC_KEY` | `user-data` | Only the long base64 key material from `~/.ssh/h0me_cloud_admin.pub`, or replace the entire list item with the complete public-key line. Never use the private key. |
+| `REPLACE_WITH_FRITZBOX_WIFI_SSID` | `user-data` | The exact, case-sensitive Wi-Fi name. Keep the surrounding double quotes. |
+| `REPLACE_WITH_FRITZBOX_WIFI_PASSWORD` | `user-data` | The WPA passphrase, not the FRITZ!Box administrator password. Escape embedded double quotes and backslashes for YAML. |
 
-For `mgmt-01`, the resulting `meta-data` should look like this:
+For `mgmt-01`, the completed `meta-data` is:
 
 ```yaml
 instance-id: h0me-cl0ud-mgmt-01-001
 local-hostname: mgmt-01
 ```
 
-On Ubuntu, install `whois` and generate the recovery-password hash interactively:
+The recovery-password line must have exactly one `$6$` prefix:
+
+```yaml
+password: '$6$generated-salt$generated-hash'
+```
+
+Generate the hash interactively so the plaintext password does not enter shell history.
+
+macOS with OpenSSL:
+
+```bash
+openssl passwd -6
+```
+
+Ubuntu with the `whois` package installed:
 
 ```bash
 mkpasswd -m sha-512
 ```
 
-If the SSH key does not already exist, create it on the administration machine and then display the **public** half:
+If the SSH key does not exist, create it and display only its public half:
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/h0me_cloud_admin -C cloudadmin
 cat ~/.ssh/h0me_cloud_admin.pub
 ```
 
-A populated SSH entry has this form, with the abbreviated example replaced by the full key from your file:
+A completed authorized-key entry has this form:
 
 ```yaml
 - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI...full-key... cloudadmin'
 ```
 
-After customization, run:
+### 1.3 Validate before writing USB media
 
-```bash
-grep -n 'REPLACE_WITH_[A-Z]' user-data meta-data
-```
-
-This command should produce **no output**. A plain `grep REPLACE` also finds the intentional `early-commands` safety check; that guard line remains in the completed file.
-
-### Validate the host files
-
-`address-ledger.yml` records each host's instance ID and assigned static IPv4 address. Keep it updated whenever an address is assigned or changed.
-
-From the repository root, run the validator with the per-host directory:
+`address-ledger.yml` is the record of host instance IDs and assigned addresses. Keep it updated whenever an assignment changes.
 
 ```bash
 autoinstall/validate.rb autoinstall/hosts/mgmt-01
 ```
 
-The validator uses Ruby's standard YAML library and requires no additional gems. It checks YAML syntax, unresolved placeholders, host identity, SSH key presence, recovery-password hash format, Wi-Fi settings, and static network configuration against the ledger. It does not print credentials. A successful check prints:
+The validator uses Ruby's standard YAML library and checks YAML syntax, unresolved placeholders, host identity, SSH key presence, recovery-password hash structure, Wi-Fi settings, and static network configuration against the ledger. It sanitizes errors and does not print credentials.
+
+Expected output:
 
 ```text
 Valid mgmt-01: user-data and meta-data match the address ledger (192.168.1.201/24).
 ```
 
-### Prepare a USB NoCloud seed medium
+Also check for unresolved placeholders:
 
-Use a small USB flash drive as the NoCloud seed medium, separate from the Ubuntu installer USB. It must contain a FAT32 filesystem with the volume label `CIDATA`; the label is how cloud-init finds the seed. Copy the files directly into the filesystem root, without a containing folder and without adding `.yaml` or `.txt` extensions.
+```bash
+grep -n 'REPLACE_WITH_[A-Z]' \
+  autoinstall/hosts/mgmt-01/user-data \
+  autoinstall/hosts/mgmt-01/meta-data
+```
 
-> **Warning:** The formatting commands below erase the selected USB device or partition. Identify the correct device carefully and replace every example device name before running a command.
+This must produce no output. The intentional early-command safety check remains in the file.
 
-#### macOS
+## 2. Create the CIDATA dongle
 
-Insert the USB drive and identify its external disk number:
+The seed must be a FAT32 filesystem labelled exactly `CIDATA`, with both files directly in its root:
+
+```text
+CIDATA/
+├── user-data
+└── meta-data
+```
+
+Do not add a containing folder or `.yaml`/`.txt` extensions.
+
+### macOS
+
+Identify the small seed USB carefully:
 
 ```bash
 diskutil list external
 ```
 
-Erase the selected disk as FAT32 with the `CIDATA` label, replacing `/dev/diskN` with the correct external disk:
+Replace `/dev/diskN` with the **seed USB**, not the installer USB:
 
 ```bash
 diskutil eraseDisk MS-DOS CIDATA MBRFormat /dev/diskN
+cp autoinstall/hosts/mgmt-01/user-data /Volumes/CIDATA/user-data
+cp autoinstall/hosts/mgmt-01/meta-data /Volumes/CIDATA/meta-data
 ```
 
-From the directory containing the customized files, copy them and eject the medium:
+Verify the copies before ejecting:
 
 ```bash
-cp user-data meta-data /Volumes/CIDATA/
-ls -l /Volumes/CIDATA/
+cmp autoinstall/hosts/mgmt-01/user-data /Volumes/CIDATA/user-data
+cmp autoinstall/hosts/mgmt-01/meta-data /Volumes/CIDATA/meta-data
+head -n 1 /Volumes/CIDATA/user-data
+grep -n 'REPLACE_WITH_[A-Z]' /Volumes/CIDATA/user-data /Volumes/CIDATA/meta-data
+```
+
+Both `cmp` commands and the placeholder check must produce no output. The first line of `user-data` must be `#cloud-config`.
+
+```bash
 diskutil eject /dev/diskN
 ```
 
-#### Linux
+### Linux
 
-Identify the USB partition with `lsblk`. This example assumes the drive already has one partition; replace `/dev/sdX1` with that partition:
+Identify the seed partition and replace `/dev/sdX1` with the correct device:
 
 ```bash
 lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS
@@ -122,35 +191,167 @@ sudo umount /dev/sdX1
 sudo mkfs.vfat -F 32 -n CIDATA /dev/sdX1
 sudo mkdir -p /mnt/cidata
 sudo mount /dev/sdX1 /mnt/cidata
-```
-
-Copy the customized files from their working directory, then flush and unmount the medium:
-
-```bash
-sudo cp user-data meta-data /mnt/cidata/
+sudo cp autoinstall/hosts/mgmt-01/user-data autoinstall/hosts/mgmt-01/meta-data /mnt/cidata/
 ls -l /mnt/cidata/
 sync
 sudo umount /mnt/cidata
 ```
 
-Before removing the USB drive, confirm that:
+The seed is not encrypted. Anyone who reads it can obtain the Wi-Fi passphrase and recovery-password hash. Keep it under physical control. To reuse it, validate the next host's files and replace both files on the seed.
 
-- its volume label is exactly `CIDATA`;
-- the root directory contains the required filenames `user-data` and `meta-data`;
-- `user-data` starts with `#cloud-config`;
-- `identity.hostname` and `local-hostname` contain the intended host name;
-- `instance-id` is unique for that installation; and
-- `grep -n 'REPLACE_WITH_[A-Z]' user-data meta-data` produces no output.
+## 3. Create the unattended boot dongle
 
-To reuse the medium for another host, replace the files with versions customized for that host and eject it again. The FAT32 seed is not encrypted: anyone who can read it can obtain the Wi-Fi passphrase and recovery-password hash. Keep the medium under physical control and remove the customized files when they are no longer needed.
+A normal Ubuntu Server installer can discover `CIDATA` but still ask:
 
-The checked-in template contains placeholders only. The early command attempts to stop installation if it finds placeholders on the installer or NoCloud media.
+```text
+Continue with autoinstall? (yes|no)
+```
 
-## Install
+A keyboard-free installation needs `autoinstall` in the GRUB kernel command line. The steps below create a new image without changing the original ISO until you explicitly write it to USB.
 
-Use a normal Ubuntu Server 24.04 LTS installer together with the `CIDATA` volume. For the first deployment, temporarily connect the host to a FRITZ!Box LAN port so the installer can download packages. **The automatic installation erases and repartitions the host's single internal disk.** Disconnect any external storage that should not be modified.
+### 3.1 Install the ISO build tool
 
-The template configures static Wi-Fi IPv4 addresses with a `/24` prefix and uses `192.168.1.1` as the default gateway and DNS server. Ensure that no other client can receive each static address from the FRITZ!Box, either by keeping it outside the dynamic DHCP pool or by reserving it. The hosts themselves do not request DHCP leases. The supplied inventory uses these addresses:
+macOS with Homebrew:
+
+```bash
+brew install xorriso
+```
+
+Ubuntu:
+
+```bash
+sudo apt update
+sudo apt install xorriso
+```
+
+### 3.2 Choose the installer source
+
+Set a working directory in the ignored tree:
+
+```bash
+INSTALLER_DIR="$PWD/autoinstall/hosts/installer"
+UNATTENDED_IMAGE="$INSTALLER_DIR/ubuntu-server-autoinstall.img"
+mkdir -p "$INSTALLER_DIR"
+```
+
+Use **one** of these sources:
+
+**Option A — an official ISO already on the administration machine:**
+
+```bash
+INSTALLER_SOURCE="$HOME/Downloads/ubuntu-24.04.5-live-server-amd64.iso"
+```
+
+Adjust the filename for the downloaded 24.04 LTS point release.
+
+**Option B — an existing bootable installer USB:**
+
+Copy the **whole device**, not only its first partition. The whole-device image contains the BIOS/UEFI boot records that `xorriso` must preserve.
+
+```bash
+INSTALLER_SOURCE="$INSTALLER_DIR/ubuntu-server-full.img"
+diskutil list external
+sudo dd if=/dev/rdiskN of="$INSTALLER_SOURCE" bs=4m
+sudo chown "$(id -u):$(id -g)" "$INSTALLER_SOURCE"
+```
+
+Replace `/dev/rdiskN` with the installer USB. This reads approximately 8 GB and does not modify the USB.
+
+Keep `INSTALLER_SOURCE` and `UNATTENDED_IMAGE` set in the same shell for the remaining commands.
+
+### 3.3 Add autoinstall to GRUB
+
+Extract the boot configuration:
+
+```bash
+xorriso -osirrox on \
+  -indev "$INSTALLER_SOURCE" \
+  -extract /boot/grub/grub.cfg "$INSTALLER_DIR/grub.cfg"
+chmod u+w "$INSTALLER_DIR/grub.cfg"
+nano "$INSTALLER_DIR/grub.cfg"
+```
+
+Add `autoinstall` before `---` on both kernel lines:
+
+```grub
+menuentry "Try or Install Ubuntu Server" {
+        set gfxpayload=keep
+        linux   /casper/vmlinuz autoinstall ---
+        initrd  /casper/initrd
+}
+menuentry "Ubuntu Server with the HWE kernel" {
+        set gfxpayload=keep
+        linux   /casper/hwe-vmlinuz autoinstall ---
+        initrd  /casper/hwe-initrd
+}
+```
+
+Leave the other GRUB settings unchanged. The default menu entry starts automatically after its timeout, so no Enter key is needed.
+
+### 3.4 Build and verify the image
+
+```bash
+xorriso \
+  -indev "$INSTALLER_SOURCE" \
+  -outdev "$UNATTENDED_IMAGE" \
+  -boot_image any replay \
+  -update "$INSTALLER_DIR/grub.cfg" /boot/grub/grub.cfg
+```
+
+Verify that BIOS/UEFI boot records remain present and both kernel entries changed:
+
+```bash
+xorriso -indev "$UNATTENDED_IMAGE" \
+  -report_el_torito plain -report_system_area plain
+
+xorriso -osirrox on \
+  -indev "$UNATTENDED_IMAGE" \
+  -extract /boot/grub/grub.cfg "$INSTALLER_DIR/verify-grub.cfg"
+
+grep -n 'linux.*autoinstall.*---' "$INSTALLER_DIR/verify-grub.cfg"
+```
+
+The final command must print both kernel lines. The boot report must include BIOS and UEFI El Torito images.
+
+### 3.5 Write the unattended installer USB
+
+**This erases the selected USB.** Identify it again rather than reusing an old disk number:
+
+```bash
+diskutil list external
+```
+
+Replace `/dev/diskN` and `/dev/rdiskN` with the installer USB:
+
+```bash
+diskutil unmountDisk /dev/diskN
+sudo dd if="$UNATTENDED_IMAGE" of=/dev/rdiskN bs=4m
+sync
+diskutil eject /dev/diskN
+```
+
+If macOS does not auto-mount an installer created this way, that is not necessarily an error. To inspect it read-only:
+
+```bash
+sudo mkdir -p /Volumes/ubuntu-installer
+sudo mount -t cd9660 -o rdonly /dev/diskNs1 /Volumes/ubuntu-installer
+open /Volumes/ubuntu-installer
+```
+
+Use the correct main-partition identifier reported by `diskutil list external`.
+
+## 4. Install without a keyboard
+
+1. Confirm that the mini-PC's internal disk can be completely erased.
+2. Connect a monitor and temporary Ethernet to a FRITZ!Box LAN port.
+3. Disconnect any external storage that must not be modified.
+4. Insert both the unattended installer USB and the `CIDATA` dongle.
+5. Boot the mini-PC from the installer USB.
+6. If GRUB appears, wait for its timeout. Do not press Enter.
+7. The installer should proceed without the `Continue with autoinstall?` prompt, erase the internal disk, install Ubuntu, and reboot.
+8. Remove the installer USB at the final reboot so the host starts from its internal disk. The `CIDATA` dongle can also be removed after installation.
+
+The static addresses are:
 
 | Host | Wi-Fi static IPv4 address |
 | --- | --- |
@@ -160,21 +361,52 @@ The template configures static Wi-Fi IPv4 addresses with a `/24` prefix and uses
 | `ceph-01` | `192.168.1.204` |
 | `ceph-02` | `192.168.1.205` |
 
-After installation, remove the temporary wired connection and verify the Wi-Fi address and default route:
+Ensure these addresses cannot be assigned to another client, either by keeping them outside the FRITZ!Box dynamic DHCP pool or by reserving them. The hosts themselves do not request DHCP leases.
+
+## 5. Verify the installed host
+
+Remove the temporary Ethernet cable after the first boot to validate Wi-Fi. From the administration machine:
+
+```bash
+ping 192.168.1.201
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.201
+```
+
+On the installed host:
 
 ```bash
 ip -br addr
 ip route
+resolvectl status
 sudo netplan status
-```
-
-Then test SSH and passwordless sudo from the administration machine:
-
-```bash
-ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.201
 sudo -n whoami
 ```
 
-The second command must be run on the newly installed host and should print `root`.
+Expected results:
 
-Validate `mgmt-01` before reusing the template. Wi-Fi success still depends on a supported chipset, correct credentials, and the FRITZ!Box accepting the connection. This configuration has not been tested on the laboratory hardware.
+- Wi-Fi address `192.168.1.201/24`;
+- default route through `192.168.1.1`;
+- DNS server `192.168.1.1`; and
+- `sudo -n whoami` prints `root`.
+
+Validate `mgmt-01` completely before reusing the template for other hosts. Wi-Fi success still depends on a supported chipset, correct credentials, and the FRITZ!Box accepting the connection.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| `Continue with autoinstall? (yes\|no)` appears | The installer is missing `autoinstall` in `/boot/grub/grub.cfg`. Rebuild the boot image and verify both kernel lines before writing it again. |
+| `Replace all autoinstall placeholders first` appears | Run `autoinstall/validate.rb` against the host directory, correct every placeholder, recopy both files, and compare them with `cmp`. |
+| Normal interactive installer screens appear | Confirm the seed label is exactly `CIDATA`, both filenames are exact, both files are in its root, and the unattended installer USB was selected at boot. |
+| macOS does not show the USB | Check `diskutil list external`. No external disk means a physical connection/detection problem; an unmounted ISO9660 partition can be inspected read-only using the mount command above. |
+| SSH fails after installation | Use the monitor and local recovery account to check `ip -br addr`, `ip route`, and `sudo netplan status`. Check Wi-Fi credentials, chipset support, and address conflicts. |
+
+## Provision another host
+
+The unattended installer USB is reusable. For each additional host:
+
+1. Add or confirm its instance ID and unique static address in `address-ledger.yml`.
+2. Create and customize `autoinstall/hosts/HOSTNAME/`.
+3. Run `autoinstall/validate.rb autoinstall/hosts/HOSTNAME`.
+4. Replace both files on the `CIDATA` dongle and verify them.
+5. Install and validate that host before proceeding to the next one.

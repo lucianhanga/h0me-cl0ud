@@ -11,7 +11,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 - [Home-lab context](docs/lab-context.md) — the proposed mapping from data-center roles to laboratory roles, limitations, and open decisions.
 - [Implementation epics](docs/implementation-epics.md) — the ten project epics that implement the laboratory role mapping.
 - [Host onboarding](docs/host-onboarding.md) — epic #2's baseline for automated provisioning, secure access, role-specific VLANs, and monitoring.
-- [Ubuntu autoinstall](autoinstall/README.md) — the reusable NoCloud template with Wi-Fi-based simulated OOB access.
+- [Headless Ubuntu autoinstall](autoinstall/README.md) — unattended installer and NoCloud dongles with static Wi-Fi-based simulated OOB access.
 - [Ansible host monitoring](ansible/README.md) — node exporter installation on all hosts and Prometheus collection on `mgmt-01`.
 
 ## Development workflow
@@ -31,4 +31,4 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Iteration 1 implementation is in progress.**
 
-The initial implementation provides an [Ubuntu autoinstall template](autoinstall/README.md) and [Ansible host monitoring](ansible/README.md). It has not yet been validated on the laboratory hardware. Wired VLANs, Grafana, Ceph, and OpenStack remain later work.
+The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [Ansible host monitoring](ansible/README.md). Unattended installer boot has been validated on the laboratory hardware; post-install connectivity and Ansible monitoring remain to be validated. Wired VLANs, Grafana, Ceph, and OpenStack remain later work.
