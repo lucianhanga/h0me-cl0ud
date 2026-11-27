@@ -7,7 +7,7 @@ This guide creates a keyboard-free Ubuntu Server 24.04 LTS installation using tw
 
 The installation creates the `cloudadmin` account, enables SSH public-key authentication and passwordless sudo, installs administration packages, and configures static Wi-Fi addressing for simulated out-of-band access. Wi-Fi is the only network configured during installation and in the installed system. Wired interfaces remain unconfigured until their VLANs are assigned through Ansible.
 
-> **Hardware status:** Unattended GRUB boot and automatic continuation without a keyboard have been validated on the laboratory mini-PC. Post-install Wi-Fi, SSH, and Ansible validation are still pending.
+> **Hardware status:** Unattended GRUB boot, automatic continuation without a keyboard, post-install Wi-Fi, SSH, and host verification have been validated on the laboratory mini-PC. Ansible monitoring validation is still pending.
 >
 > **Data-loss warning:** The automatic installation erases and repartitions the host's single internal disk. Creating either USB also erases the selected USB device. Always verify device names before writing or formatting.
 
@@ -391,6 +391,28 @@ Expected results:
 - default route through `192.168.1.1`;
 - DNS server `192.168.1.1`; and
 - `sudo -n whoami` prints `root`.
+
+### Run the post-install verifier
+
+From the repository root, run:
+
+```bash
+autoinstall/verify-host.rb
+```
+
+The verifier reads the address ledger and checks SSH key access, hostname, `cloudadmin`, passwordless sudo, static address, default route, DNS, SSH and WPA services, the hardening drop-in, public-key-only SSH authentication, required packages, and cloud-init service success. It prints `PASS`, `FAIL`, and `INFO` lines and exits nonzero if any check fails.
+
+After a reinstallation, the host's SSH host key changes. Remove the stale entry for that host only and rerun the checks:
+
+```bash
+autoinstall/verify-host.rb mgmt-01 --reset-host-key
+```
+
+A successful run ends with:
+
+```text
+All host verification checks passed for mgmt-01 (192.168.1.201).
+```
 
 Validate `mgmt-01` completely before reusing the template for other hosts. Wi-Fi success still depends on a supported chipset, correct credentials, and the FRITZ!Box accepting the connection.
 
