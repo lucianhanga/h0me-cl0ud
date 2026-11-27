@@ -343,7 +343,7 @@ Use the correct main-partition identifier reported by `diskutil list external`.
 
 ## 4. Install without a keyboard
 
-The `early-commands` install `wpasupplicant` from the installer ISO before Netplan starts, preventing the Netplan WPA service from failing with `203/EXEC` while Subiquity installs the package in parallel. They also bind-mount a compatibility copy of Probert's `nl80211.py` that catches only `NetlinkDumpInterrupted`; the current installer otherwise crashes after Wi-Fi association while retrieving scan results. The top-level `autoinstall.network` section then applies Wi-Fi before package installation. The `late-commands` write only the Wi-Fi configuration to the installed system and restrict its file permissions.
+The `early-commands` install `wpasupplicant` from the installer ISO before Netplan starts, preventing the Netplan WPA service from failing with `203/EXEC` while Subiquity installs the package in parallel. They also bind-mount a compatibility copy of Probert's `nl80211.py` that catches only `NetlinkDumpInterrupted`; the current installer otherwise crashes after Wi-Fi association while retrieving scan results. The top-level `autoinstall.network` section then applies Wi-Fi before package installation. The `apt` section explicitly registers `http://archive.ubuntu.com/ubuntu` instead of relying on Subiquity's early connectivity probe, which can otherwise leave APT with only the CD-ROM when Wi-Fi is still associating. The `late-commands` write only the Wi-Fi configuration to the installed system and restrict its file permissions.
 
 1. Confirm that the mini-PC's internal disk can be completely erased.
 2. Connect a monitor. Leave Ethernet disconnected.
@@ -406,6 +406,7 @@ Validate `mgmt-01` completely before reusing the template for other hosts. Wi-Fi
 | `pyroute2.netlink.exceptions.NetlinkDumpInterrupted` appears | Probert crashed while retrieving Wi-Fi scan results after association. Keep the compatibility patch in `early-commands`; it catches only this exception and leaves Netplan/WPA unchanged. |
 | `netplan-wpa-...service` exits with `203/EXEC` | `wpasupplicant` was not installed before Netplan started. Keep `apt-get install --yes wpasupplicant` in `early-commands` so it is installed from the ISO first. |
 | `Package 'iw' has no installation candidate` appears | The installer has no usable network and APT is using only the CD-ROM source. This does not mean the package name is wrong; check the WPA service and Wi-Fi association first. |
+| `/target/etc/apt/sources.list` contains only `file:///cdrom` despite working ping | Subiquity skipped mirror detection while Wi-Fi was not ready. Keep the explicit `apt.mirror-selection` archive entry so the target also uses the Ubuntu archive. |
 | `netplan apply` returns exit status 1 | Let the installer finish its error handler, then inspect `installer-logs` on the `CIDATA` dongle as described below. Do not guess from the exit status alone. |
 | SSH fails after installation | Use the monitor and local recovery account to check `ip -br addr`, `ip route`, and `sudo netplan status`. Check Wi-Fi credentials, chipset support, and address conflicts. |
 
