@@ -88,6 +88,12 @@ unless early_commands.any? { |command| command.to_s.include?("NetlinkDumpInterru
   abort_with("early-commands must handle Probert NetlinkDumpInterrupted")
 end
 
+primary_mirrors = value_at(autoinstall, "apt", "mirror-selection", "primary")
+valid_mirror = primary_mirrors.is_a?(Array) && primary_mirrors.any? do |mirror|
+  mirror.is_a?(Hash) && mirror["uri"] == "http://archive.ubuntu.com/ubuntu"
+end
+abort_with("apt mirror-selection must include the Ubuntu archive explicitly") unless valid_mirror
+
 identity = value_at(autoinstall, "identity")
 abort_with("user-data identity hostname must be #{hostname}") unless value_at(identity, "hostname") == hostname
 password = value_at(identity, "password")

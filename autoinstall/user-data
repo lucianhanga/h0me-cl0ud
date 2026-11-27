@@ -54,6 +54,15 @@ autoinstall:
           "REPLACE_WITH_FRITZBOX_WIFI_SSID":
             password: "REPLACE_WITH_FRITZBOX_WIFI_PASSWORD"
 
+  apt:
+    preserve_sources_list: false
+    mirror-selection:
+      primary:
+        - uri: "http://archive.ubuntu.com/ubuntu"
+          arches: [amd64]
+    fallback: abort
+    geoip: false
+
   locale: en_US.UTF-8
   keyboard:
     layout: us
