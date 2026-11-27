@@ -67,6 +67,7 @@ nano autoinstall/hosts/mgmt-01/meta-data
 | `REPLACE_WITH_UNIQUE_HOST_INSTANCE_ID` | `meta-data` | A unique, stable identifier for this installation. For `mgmt-01`, use `h0me-cl0ud-mgmt-01-001`. Changing it later makes cloud-init treat the system as a new instance. |
 | `REPLACE_WITH_HOSTNAME` | Both files | The same short hostname in both files: `mgmt-01`, `cmp-01`, `cmp-02`, `ceph-01`, or `ceph-02`. |
 | `REPLACE_WITH_STATIC_IPV4_ADDRESS` | `user-data` | The static Wi-Fi IPv4 address without a prefix, such as `192.168.1.201`. The template appends `/24` and uses `192.168.1.1` for the gateway and DNS. |
+| `REPLACE_WITH_WIFI_INTERFACE` | `user-data` | The actual wireless interface name, such as `wlp3s0` for `mgmt-01`. Wi-Fi with the `networkd` backend must be named directly; wildcard `match:` rules are not supported. |
 | `REPLACE_WITH_REAL_SHA512_CRYPT_PASSWORD_HASH` | `user-data` | The complete SHA-512-crypt hash, including one leading `$6$`. Do not paste the plaintext recovery password. |
 | `REPLACE_WITH_YOUR_REAL_PUBLIC_KEY` | `user-data` | Only the long base64 key material from `~/.ssh/h0me_cloud_admin.pub`, or replace the entire list item with the complete public-key line. Never use the private key. |
 | `REPLACE_WITH_FRITZBOX_WIFI_SSID` | `user-data` | The exact, case-sensitive Wi-Fi name. Keep the surrounding double quotes. |
@@ -114,7 +115,7 @@ A completed authorized-key entry has this form:
 
 ### 1.3 Validate before writing USB media
 
-`address-ledger.yml` is the record of host instance IDs and assigned addresses. Keep it updated whenever an assignment changes.
+`address-ledger.yml` is the record of host instance IDs, assigned addresses, and Wi-Fi interface names. Keep it updated whenever an assignment changes. Use `ip -br link` on a running system to identify the wireless interface; `mgmt-01` uses `wlp3s0`.
 
 ```bash
 autoinstall/validate.rb autoinstall/hosts/mgmt-01
@@ -401,6 +402,7 @@ Validate `mgmt-01` completely before reusing the template for other hosts. Wi-Fi
 | `Replace all autoinstall placeholders first` appears | Run `autoinstall/validate.rb` against the host directory, correct every placeholder, recopy both files, and compare them with `cmp`. |
 | Normal interactive installer screens appear | Confirm the seed label is exactly `CIDATA`, both filenames are exact, both files are in its root, and the unattended installer USB was selected at boot. |
 | macOS does not show the USB | Check `diskutil list external`. No external disk means a physical connection/detection problem; an unmounted ISO9660 partition can be inspected read-only using the mount command above. |
+| `networkd backend does not support wifi with match:` appears | Replace the wildcard `match:` block with the actual interface name, such as `wlp3s0`, in both installer and target Wi-Fi blocks. Record it as `wifi_interface` in the ledger. |
 | `netplan apply` returns exit status 1 | Let the installer finish its error handler, then inspect `installer-logs` on the `CIDATA` dongle as described below. Do not guess from the exit status alone. |
 | SSH fails after installation | Use the monitor and local recovery account to check `ip -br addr`, `ip route`, and `sudo netplan status`. Check Wi-Fi credentials, chipset support, and address conflicts. |
 
@@ -431,7 +433,7 @@ The logs may contain the same sensitive configuration as the seed, including Wi-
 
 The unattended installer USB is reusable. For each additional host:
 
-1. Add or confirm its instance ID and unique static address in `address-ledger.yml`.
+1. Add or confirm its instance ID, unique static address, and actual Wi-Fi interface name in `address-ledger.yml`.
 2. Create and customize `autoinstall/hosts/HOSTNAME/`.
 3. Run `autoinstall/validate.rb autoinstall/hosts/HOSTNAME`.
 4. Replace both files on the `CIDATA` dongle and verify them.

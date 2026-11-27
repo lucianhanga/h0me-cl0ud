@@ -63,6 +63,8 @@ end
 
 expected_address = host["address"].to_s
 expected_cidr = "#{expected_address}/#{network.prefix}"
+wifi_interface = host["wifi_interface"].to_s
+abort_with("address ledger has no Wi-Fi interface for #{hostname}") if wifi_interface.empty?
 
 abort_with("meta-data local-hostname must be #{hostname}") unless value_at(meta_data, "local-hostname") == hostname
 abort_with("meta-data instance-id does not match the address ledger") unless value_at(meta_data, "instance-id") == host["instance_id"]
@@ -112,8 +114,9 @@ installer_network_keys = value_at(autoinstall, "network")&.keys&.sort
 unless installer_network_keys == ["renderer", "version", "wifis"]
   abort_with("installer network must contain only Wi-Fi configuration")
 end
-wifi = value_at(netplan, "network", "wifis", "oob_wifi")
-abort_with("embedded netplan has no oob_wifi configuration") unless wifi.is_a?(Hash)
+wifi = value_at(netplan, "network", "wifis", wifi_interface)
+abort_with("embedded netplan has no #{wifi_interface} configuration") unless wifi.is_a?(Hash)
+abort_with("Wi-Fi interface #{wifi_interface} must be named directly, not matched") if wifi.key?("match")
 abort_with("embedded netplan must disable DHCPv4") unless wifi["dhcp4"] == false
 abort_with("embedded netplan must disable DHCPv6") unless wifi["dhcp6"] == false
 abort_with("embedded netplan addresses must contain #{expected_cidr}") unless wifi["addresses"] == [expected_cidr]
