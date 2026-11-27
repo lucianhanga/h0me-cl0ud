@@ -81,6 +81,24 @@ autoinstall:
         touch /tmp/probert-restart-complete
         systemctl restart snap.subiquity.subiquity-server
       fi
+    - |
+      set -e
+      if [ ! -f /tmp/subiquity-network-wait-complete ]; then
+        python3 - <<'PY'
+      from pathlib import Path
+      source = Path("/snap/subiquity/current/lib/python3.10/site-packages/subiquity/server/controllers/mirror.py")
+      patched = Path("/tmp/subiquity-mirror.py")
+      original = '        await self.network_configured_event.wait()\n        await self.proxy_configured_event.wait()\n        if self.geoip_enabled:\n'
+      replacement = '        await self.network_configured_event.wait()\n        await self.proxy_configured_event.wait()\n        for _ in range(100):\n            if self.app.base_model.network.has_network:\n                break\n            await asyncio.sleep(0.1)\n        if self.geoip_enabled:\n'
+      text = source.read_text()
+      if original not in text:
+          raise SystemExit("Unsupported Subiquity mirror.py: network wait pattern not found")
+      patched.write_text(text.replace(original, replacement, 1))
+      PY
+        mount --bind /tmp/subiquity-mirror.py /snap/subiquity/current/lib/python3.10/site-packages/subiquity/server/controllers/mirror.py
+        touch /tmp/subiquity-network-wait-complete
+        systemctl restart snap.subiquity.subiquity-server
+      fi
 
   storage:
     layout:

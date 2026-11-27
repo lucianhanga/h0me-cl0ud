@@ -16,6 +16,7 @@ Provision `cmp-01` as the first compute host with the existing unattended Ubuntu
 - Synchronize the existing private `mgmt-01` and `ceph-01` working files with the current template without changing their host identity or credentials.
 - Generate private `cmp-01` autoinstall files with hostname `cmp-01`, address `192.168.1.202`, and instance ID `h0me-cl0ud-cmp-01-001`. Reuse the laboratory's existing secret values without printing or committing them.
 - Detect the single wireless device at installation and verification time. The failed `cmp-01` run proved that the same model can expose `wlp2s0` instead of `wlp3s0`, so neither name is stored in host seeds or the ledger.
+- Add a guarded Subiquity compatibility patch that polls `has_network` for up to ten seconds after Netplan returns. This prevents the observed address-notification race from selecting the CD-ROM-only path while preserving the existing offline behavior.
 
 ## Approach
 

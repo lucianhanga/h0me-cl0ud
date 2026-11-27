@@ -100,9 +100,9 @@ Expected: all three host validators accept the generic seeds.
 
 - [x] **Step 1: Implement and validate runtime device detection**
 
-Add an idempotent early command that renders the detected device into `/autoinstall.yaml` before the placeholder guard. Allow only the intentional Wi-Fi placeholder in validation, require detector/guard ordering, remove interface fields from the ledger, and detect the device over SSH in `verify-host.rb`. Test `wlp2s0` rendering, a repeated run, zero devices, and multiple devices; run all three host validators and the Task 1 inventory/address consistency check.
+Add an idempotent early command that renders the detected device into `/autoinstall.yaml` before the placeholder guard. Allow only the intentional Wi-Fi placeholder in validation, require detector/guard ordering, remove interface fields from the ledger, and detect the device over SSH in `verify-host.rb`. Add a guarded Subiquity `mirror.py` compatibility patch that polls `has_network` up to 100 times at 0.1-second intervals before mirror selection. Test `wlp2s0` rendering, a repeated run, zero devices, multiple devices, immediate/delayed network observation, and the bounded offline path; run all three host validators and the Task 1 inventory/address consistency check.
 
-Expected: `Valid cmp-01: user-data and meta-data match the address ledger (192.168.1.202/24).` All detection cases behave as specified.
+Expected: `Valid cmp-01: user-data and meta-data match the address ledger (192.168.1.202/24).` All detection and network-wait cases behave as specified.
 
 - [ ] **Step 2: Prepare CIDATA and perform the physical installation**
 
