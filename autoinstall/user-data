@@ -32,6 +32,10 @@ autoinstall:
       patched.write_text(text.replace(dump_request, retry_request, 1).replace(original, replacement, 1))
       PY
       mount --bind /tmp/probert-nl80211.py /snap/subiquity/current/lib/python3.10/site-packages/probert/nl80211.py
+      if [ ! -f /tmp/probert-restart-complete ]; then
+        touch /tmp/probert-restart-complete
+        systemctl restart snap.subiquity.subiquity-server
+      fi
 
   storage:
     layout:
