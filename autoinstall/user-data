@@ -139,3 +139,25 @@ autoinstall:
     - curtin in-target --target=/target -- /usr/sbin/netplan generate
     - curtin in-target --target=/target -- systemctl enable ssh
     - curtin in-target --target=/target -- systemctl enable chrony
+
+  error-commands:
+    - |
+      seed_mount="$(findmnt -n -o TARGET -L CIDATA || true)"
+      if [ -z "$seed_mount" ]; then
+        mkdir -p /media/cidata
+        mount -L CIDATA /media/cidata || true
+        seed_mount="$(findmnt -n -o TARGET -L CIDATA || true)"
+      fi
+      if [ -n "$seed_mount" ] && [ -w "$seed_mount" ]; then
+        log_dir="$seed_mount/installer-logs"
+        mkdir -p "$log_dir"
+        cp -a /var/log/installer "$log_dir/" || true
+        cp -a /var/crash "$log_dir/" || true
+        netplan --debug apply > "$log_dir/netplan-debug.log" 2>&1 || true
+        journalctl -b -n 500 --no-pager > "$log_dir/journal-tail.log" 2>&1 || true
+        ip -br addr > "$log_dir/ip-address.log" 2>&1 || true
+        ip route > "$log_dir/ip-route.log" 2>&1 || true
+        sync
+      else
+        echo 'ERROR: Unable to write installer logs to the CIDATA volume.' >&2
+      fi

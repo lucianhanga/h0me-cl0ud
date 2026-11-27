@@ -401,7 +401,31 @@ Validate `mgmt-01` completely before reusing the template for other hosts. Wi-Fi
 | `Replace all autoinstall placeholders first` appears | Run `autoinstall/validate.rb` against the host directory, correct every placeholder, recopy both files, and compare them with `cmp`. |
 | Normal interactive installer screens appear | Confirm the seed label is exactly `CIDATA`, both filenames are exact, both files are in its root, and the unattended installer USB was selected at boot. |
 | macOS does not show the USB | Check `diskutil list external`. No external disk means a physical connection/detection problem; an unmounted ISO9660 partition can be inspected read-only using the mount command above. |
+| `netplan apply` returns exit status 1 | Let the installer finish its error handler, then inspect `installer-logs` on the `CIDATA` dongle as described below. Do not guess from the exit status alone. |
 | SSH fails after installation | Use the monitor and local recovery account to check `ip -br addr`, `ip route`, and `sudo netplan status`. Check Wi-Fi credentials, chipset support, and address conflicts. |
+
+## Collect installer logs without a keyboard
+
+When installation fails, `error-commands` mounts the `CIDATA` volume if necessary and writes:
+
+```text
+CIDATA/
+└── installer-logs/
+    ├── installer/          # Subiquity logs, when available
+    ├── crash/              # Installer crash reports, when available
+    ├── netplan-debug.log   # Detailed Netplan failure output
+    ├── journal-tail.log
+    ├── ip-address.log
+    └── ip-route.log
+```
+
+Remove the dongle after the error handler finishes, insert it into the administration machine, and inspect `netplan-debug.log` and the relevant installer log first. On macOS, use:
+
+```bash
+open /Volumes/CIDATA/installer-logs
+```
+
+The logs may contain the same sensitive configuration as the seed, including Wi-Fi credentials and password hashes. Keep them private and remove them securely when they are no longer needed. If `installer-logs` is absent, check the screen for `Unable to write installer logs to the CIDATA volume`.
 
 ## Provision another host
 
