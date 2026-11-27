@@ -20,8 +20,8 @@ The mapping below is a **conceptual starting point from the initial notes**, not
 | Separate out-of-band management network | SSH and available remote-management alternatives |
 | 25/100 GbE high-speed connectivity | Initially 1 GbE with selective 2.5/10 GbE |
 | Automated bare-metal provisioning | Ansible-based reusable host provisioning |
-| Multiple availability zones | Simulated host groups and failure domains |
-| Geographically distributed regions | A possible future second location |
+| Multiple availability zones | Simulated host groups and failure domains, initially `de-muc-1a` |
+| Geographically distributed regions | Current Munich region `de-muc-1` and planned Timișoara region `ro-tsr-1` |
 
 The mapping is implemented and tracked through ten [implementation epics](implementation-epics.md). Epic #2 establishes a shared [host-onboarding baseline](host-onboarding.md) for management, Ceph, and compute hosts. The products and quantities in the right-hand column are candidates to evaluate during implementation planning. They are not mandatory SCS components and are not yet final project decisions.
 

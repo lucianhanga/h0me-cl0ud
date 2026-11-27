@@ -7,6 +7,29 @@ autoinstall:
 
   early-commands:
     - |
+      python3 - <<'PY'
+      from pathlib import Path
+      interfaces = sorted(
+          path.name
+          for path in Path("/sys/class/net").iterdir()
+          if (path / "wireless").exists() or (path / "phy80211").exists()
+      )
+      if len(interfaces) != 1:
+          raise SystemExit(
+              "Expected exactly one Wi-Fi interface; found: "
+              + (", ".join(interfaces) or "none")
+          )
+      interface = interfaces[0]
+      if not all(character.isalnum() or character in "_.-" for character in interface):
+          raise SystemExit("Unsupported Wi-Fi interface name")
+      autoinstall = Path("/autoinstall.yaml")
+      text = autoinstall.read_text()
+      placeholder = "REPLACE_WITH_" + "WIFI_INTERFACE"
+      if placeholder in text:
+          autoinstall.write_text(text.replace(placeholder, interface))
+      print(f"Detected Wi-Fi interface: {interface}")
+      PY
+    - |
       for file in /autoinstall.yaml /cdrom/user-data /media/cdrom/user-data; do
         if [ -f "$file" ]; then
           if grep -q 'REPLACE_WITH_[A-Z]' "$file"; then
@@ -56,6 +79,24 @@ autoinstall:
       PY
         mount --bind /tmp/probert-nl80211.py /snap/subiquity/current/lib/python3.10/site-packages/probert/nl80211.py
         touch /tmp/probert-restart-complete
+        systemctl restart snap.subiquity.subiquity-server
+      fi
+    - |
+      set -e
+      if [ ! -f /tmp/subiquity-network-wait-complete ]; then
+        python3 - <<'PY'
+      from pathlib import Path
+      source = Path("/snap/subiquity/current/lib/python3.10/site-packages/subiquity/server/controllers/mirror.py")
+      patched = Path("/tmp/subiquity-mirror.py")
+      original = '        await self.network_configured_event.wait()\n        await self.proxy_configured_event.wait()\n        if self.geoip_enabled:\n'
+      replacement = '        await self.network_configured_event.wait()\n        await self.proxy_configured_event.wait()\n        for _ in range(100):\n            if self.app.base_model.network.has_network:\n                break\n            await asyncio.sleep(0.1)\n        if self.geoip_enabled:\n'
+      text = source.read_text()
+      if original not in text:
+          raise SystemExit("Unsupported Subiquity mirror.py: network wait pattern not found")
+      patched.write_text(text.replace(original, replacement, 1))
+      PY
+        mount --bind /tmp/subiquity-mirror.py /snap/subiquity/current/lib/python3.10/site-packages/subiquity/server/controllers/mirror.py
+        touch /tmp/subiquity-network-wait-complete
         systemctl restart snap.subiquity.subiquity-server
       fi
 

@@ -8,6 +8,30 @@ Establish a repeatable process that takes a new host from initial provisioning t
 
 The process should be implemented as reviewable Infrastructure as Code and changed through GitHub Flow. Reapplying configuration should converge the host to the same declared state rather than depend on undocumented interactive steps.
 
+## Host and topology naming
+
+Hostnames use `<role>-<ordinal>` and remain globally unique across laboratories. The ordinal does not restart when a host belongs to another region, so a future compute host cannot reuse an existing name such as `cmp-01`. Topology changes do not require host renaming.
+
+Regions use `<country>-<site>-<deployment-number>`; availability zones append a zone letter. Both use lowercase DNS-safe identifiers. The assigned values are:
+
+| Location | Region | Initial availability zone | Status |
+| --- | --- | --- | --- |
+| Munich, Germany | `de-muc-1` | `de-muc-1a` | Current |
+| Timișoara, Romania | `ro-tsr-1` | `ro-tsr-1a` | Planned |
+
+A second independent deployment at the same site increments the deployment number, such as `de-muc-2`. Additional zones use successive letters, such as `de-muc-1b`. Availability zones are simulated until their required physical and operational independence exists.
+
+Record topology as Ansible inventory metadata rather than in the autoinstall address ledger:
+
+```yaml
+cmp-01:
+  ansible_host: 192.168.1.202
+  region: de-muc-1
+  availability_zone: de-muc-1a
+```
+
+The address ledger remains responsible for provisioning identity and addresses. Wireless device names are detected at installation and verification time rather than stored as topology or provisioning metadata. Actual OpenStack region configuration belongs to the relevant topology epics, not to initial host installation.
+
 ## Onboarding scope
 
 The epic covers these workstreams:

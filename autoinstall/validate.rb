@@ -37,9 +37,9 @@ ledger_path = File.join(__dir__, "address-ledger.yml")
 
 [user_data_path, meta_data_path].each do |path|
   abort_with("missing file: #{path}") unless File.file?(path)
-  text = File.read(path)
-  placeholder = text.match(/REPLACE_WITH_[A-Z][A-Z0-9_]*/)
-  abort_with("#{path}: unresolved placeholder #{placeholder[0]}") if placeholder
+  placeholders = File.read(path).scan(/REPLACE_WITH_[A-Z][A-Z0-9_]*/).uniq
+  placeholders.delete("REPLACE_WITH_WIFI_INTERFACE") if path == user_data_path
+  abort_with("#{path}: unresolved placeholder #{placeholders.first}") unless placeholders.empty?
 end
 
 user_data_text = File.read(user_data_path)
@@ -63,8 +63,7 @@ end
 
 expected_address = host["address"].to_s
 expected_cidr = "#{expected_address}/#{network.prefix}"
-wifi_interface = host["wifi_interface"].to_s
-abort_with("address ledger has no Wi-Fi interface for #{hostname}") if wifi_interface.empty?
+wifi_interface = "REPLACE_WITH_WIFI_INTERFACE"
 
 abort_with("meta-data local-hostname must be #{hostname}") unless value_at(meta_data, "local-hostname") == hostname
 abort_with("meta-data instance-id does not match the address ledger") unless value_at(meta_data, "instance-id") == host["instance_id"]
@@ -74,11 +73,18 @@ abort_with("user-data has no autoinstall mapping") unless autoinstall.is_a?(Hash
 abort_with("user-data autoinstall version must be 1") unless autoinstall["version"] == 1
 
 early_commands = autoinstall["early-commands"]
-placeholder_guard = early_commands.is_a?(Array) && early_commands.find do |command|
+abort_with("user-data has no early-commands") unless early_commands.is_a?(Array)
+detector = early_commands.find do |command|
+  command.is_a?(String) && command.include?("/sys/class/net") && command.include?("/autoinstall.yaml") && command.include?("WIFI_INTERFACE")
+end
+placeholder_guard = early_commands.find do |command|
   command.is_a?(String) && command.include?("grep -q")
 end
+abort_with("early-commands must render the detected Wi-Fi interface") unless detector
+abort_with("early-commands must include a placeholder guard") unless placeholder_guard
+abort_with("Wi-Fi detection must run before the placeholder guard") unless early_commands.index(detector) < early_commands.index(placeholder_guard)
 guard_pattern = placeholder_guard && placeholder_guard.match(/grep -q '([^']+)'/)&.[](1)
-if guard_pattern && Regexp.new(guard_pattern).match?(user_data_text)
+if guard_pattern && Regexp.new(guard_pattern).match?(placeholder_guard)
   abort_with("user-data placeholder guard matches its own configuration")
 end
 unless early_commands.is_a?(Array) && early_commands.any? { |command| command.to_s.strip == "apt-get install --yes wpasupplicant" }
@@ -89,6 +95,9 @@ unless early_commands.any? { |command| command.to_s.include?("NetlinkDumpInterru
 end
 unless early_commands.join("\n").include?("/tmp/probert-restart-complete")
   abort_with("early-commands must include a guarded Subiquity restart (probert-restart-complete)")
+end
+unless early_commands.any? { |command| command.to_s.include?("controllers/mirror.py") && command.to_s.include?("has_network") && command.to_s.include?("range(100)") }
+  abort_with("early-commands must wait for Subiquity to observe the configured network")
 end
 
 primary_mirrors = value_at(autoinstall, "apt", "mirror-selection", "primary")

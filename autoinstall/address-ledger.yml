@@ -7,7 +7,6 @@ hosts:
   mgmt-01:
     instance_id: h0me-cl0ud-mgmt-01-001
     address: 192.168.1.201
-    wifi_interface: wlp3s0
   cmp-01:
     instance_id: h0me-cl0ud-cmp-01-001
     address: 192.168.1.202
@@ -17,7 +16,6 @@ hosts:
   ceph-01:
     instance_id: h0me-cl0ud-ceph-01-001
     address: 192.168.1.204
-    wifi_interface: wlp3s0
   ceph-02:
     instance_id: h0me-cl0ud-ceph-02-001
     address: 192.168.1.205

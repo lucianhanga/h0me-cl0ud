@@ -53,7 +53,7 @@ install -m 600 autoinstall/meta-data autoinstall/hosts/mgmt-01/meta-data
 
 On Linux, `install` is available from GNU coreutils. On macOS, the command above is also supported.
 
-### 1.2 Supply every placeholder
+### 1.2 Supply host and credential placeholders
 
 Edit the copies, not the checked-in templates:
 
@@ -67,7 +67,7 @@ nano autoinstall/hosts/mgmt-01/meta-data
 | `REPLACE_WITH_UNIQUE_HOST_INSTANCE_ID` | `meta-data` | A unique, stable identifier for this installation. For `mgmt-01`, use `h0me-cl0ud-mgmt-01-001`. Changing it later makes cloud-init treat the system as a new instance. |
 | `REPLACE_WITH_HOSTNAME` | Both files | The same short hostname in both files: `mgmt-01`, `cmp-01`, `cmp-02`, `ceph-01`, or `ceph-02`. |
 | `REPLACE_WITH_STATIC_IPV4_ADDRESS` | `user-data` | The static Wi-Fi IPv4 address without a prefix, such as `192.168.1.201`. The template appends `/24` and uses `192.168.1.1` for the gateway and DNS. |
-| `REPLACE_WITH_WIFI_INTERFACE` | `user-data` | The actual wireless interface name, such as `wlp3s0` for `mgmt-01`. Wi-Fi with the `networkd` backend must be named directly; wildcard `match:` rules are not supported. |
+| `REPLACE_WITH_WIFI_INTERFACE` | `user-data` | Leave this placeholder unchanged. The first early command detects exactly one wireless device and renders its name into `/autoinstall.yaml` before Subiquity applies Netplan. Zero or multiple wireless devices stop with a clear error. Wi-Fi with the `networkd` backend must still be named directly; wildcard `match:` rules are not supported. |
 | `REPLACE_WITH_REAL_SHA512_CRYPT_PASSWORD_HASH` | `user-data` | The complete SHA-512-crypt hash, including one leading `$6$`. Do not paste the plaintext recovery password. |
 | `REPLACE_WITH_YOUR_REAL_PUBLIC_KEY` | `user-data` | Only the long base64 key material from `~/.ssh/h0me_cloud_admin.pub`, or replace the entire list item with the complete public-key line. Never use the private key. |
 | `REPLACE_WITH_FRITZBOX_WIFI_SSID` | `user-data` | The exact, case-sensitive Wi-Fi name. Keep the surrounding double quotes. |
@@ -115,13 +115,13 @@ A completed authorized-key entry has this form:
 
 ### 1.3 Validate before writing USB media
 
-`address-ledger.yml` is the record of host instance IDs, assigned addresses, and Wi-Fi interface names. Keep it updated whenever an assignment changes. Use `ip -br link` on a running system to identify the wireless interface; `mgmt-01` uses `wlp3s0`.
+`address-ledger.yml` is the record of host instance IDs and assigned addresses. Keep it updated whenever an assignment changes. Wireless device names are intentionally absent: the installer detects the single wireless device at runtime instead of relying on model-specific names such as `wlp3s0` or `wlp2s0`.
 
 ```bash
 autoinstall/validate.rb autoinstall/hosts/mgmt-01
 ```
 
-The validator uses Ruby's standard YAML library and checks YAML syntax, unresolved placeholders, host identity, SSH key presence, recovery-password hash structure, installer/target Wi-Fi consistency, Wi-Fi-only installer and target networking, and static network configuration against the ledger. It sanitizes errors and does not print credentials.
+The validator uses Ruby's standard YAML library and checks YAML syntax, unresolved host and credential placeholders, runtime wireless-device detection, host identity, SSH key presence, recovery-password hash structure, installer/target Wi-Fi consistency, Wi-Fi-only installer and target networking, and static network configuration against the ledger. The intentional `REPLACE_WITH_WIFI_INTERFACE` placeholder is allowed only for runtime rendering. The validator sanitizes errors and does not print credentials.
 
 Expected output:
 
@@ -134,10 +134,10 @@ Also check for unresolved placeholders:
 ```bash
 grep -n 'REPLACE_WITH_[A-Z]' \
   autoinstall/hosts/mgmt-01/user-data \
-  autoinstall/hosts/mgmt-01/meta-data
+  autoinstall/hosts/mgmt-01/meta-data | grep -v 'REPLACE_WITH_WIFI_INTERFACE'
 ```
 
-This must produce no output. The intentional early-command safety check remains in the file.
+This must produce no output. `REPLACE_WITH_WIFI_INTERFACE` remains intentionally for runtime detection. The early-command safety check still rejects it if rendering did not occur.
 
 ## 2. Create the CIDATA dongle
 
@@ -173,10 +173,10 @@ Verify the copies before ejecting:
 cmp autoinstall/hosts/mgmt-01/user-data /Volumes/CIDATA/user-data
 cmp autoinstall/hosts/mgmt-01/meta-data /Volumes/CIDATA/meta-data
 head -n 1 /Volumes/CIDATA/user-data
-grep -n 'REPLACE_WITH_[A-Z]' /Volumes/CIDATA/user-data /Volumes/CIDATA/meta-data
+grep -n 'REPLACE_WITH_[A-Z]' /Volumes/CIDATA/user-data /Volumes/CIDATA/meta-data | grep -v 'REPLACE_WITH_WIFI_INTERFACE'
 ```
 
-Both `cmp` commands and the placeholder check must produce no output. The first line of `user-data` must be `#cloud-config`.
+Both `cmp` commands and the filtered placeholder check must produce no output. The first line of `user-data` must be `#cloud-config`; only the runtime Wi-Fi placeholder may remain.
 
 ```bash
 diskutil eject /dev/diskN
@@ -343,7 +343,7 @@ Use the correct main-partition identifier reported by `diskutil list external`.
 
 ## 4. Install without a keyboard
 
-The `early-commands` install `wpasupplicant` from the installer ISO before Netplan starts, preventing the Netplan WPA service from failing with `203/EXEC` while Subiquity installs the package in parallel. They also bind-mount a compatibility copy of Probert's `nl80211.py` that retries interrupted dump requests up to five times and retains an outer `NetlinkDumpInterrupted` guard; the current installer otherwise crashes after Wi-Fi association while retrieving scan results. A one-time guarded Subiquity restart then loads the patched module without creating a restart loop. The top-level `autoinstall.network` section then applies Wi-Fi before package installation. The `apt` section explicitly registers `http://archive.ubuntu.com/ubuntu` instead of relying on Subiquity's early connectivity probe, which can otherwise leave APT with only the CD-ROM when Wi-Fi is still associating. The `late-commands` write only the Wi-Fi configuration to the installed system and restrict its file permissions.
+The first `early-commands` entry detects exactly one wireless device through `/sys/class/net` and replaces `REPLACE_WITH_WIFI_INTERFACE` in `/autoinstall.yaml`. Subiquity reloads that file after early commands, so installer, target, and error-handler references all receive the detected name. The renderer is idempotent across the guarded Subiquity restart and stops without changing the file when zero or multiple wireless devices are present. The remaining early commands install `wpasupplicant` from the installer ISO before Netplan starts, preventing the Netplan WPA service from failing with `203/EXEC` while Subiquity installs the package in parallel. They also bind-mount a compatibility copy of Probert's `nl80211.py` that retries interrupted dump requests up to five times and retains an outer `NetlinkDumpInterrupted` guard; the current installer otherwise crashes after Wi-Fi association while retrieving scan results. A one-time guarded Subiquity restart then loads the patched module without creating a restart loop. The rendered top-level `autoinstall.network` section then applies Wi-Fi before package installation. A second guarded compatibility patch adds a bounded, condition-based wait to Subiquity's mirror selection: after Netplan returns, it waits up to ten seconds for the network model to observe the configured address. This prevents a fast Wi-Fi address update from arriving just after Subiquity has selected the CD-ROM-only installation path. The `apt` section explicitly registers `http://archive.ubuntu.com/ubuntu` instead of relying on Subiquity's early connectivity probe, which can otherwise leave APT with only the CD-ROM when Wi-Fi is still associating. The `late-commands` write only the Wi-Fi configuration to the installed system and restrict its file permissions. The post-install verifier detects the wireless device through SSH rather than reading a stored interface name.
 
 1. Confirm that the mini-PC's internal disk can be completely erased.
 2. Connect a monitor. Leave Ethernet disconnected.
@@ -424,10 +424,11 @@ Validate `mgmt-01` completely before reusing the template for other hosts. Wi-Fi
 | `Replace all autoinstall placeholders first` appears | Run `autoinstall/validate.rb` against the host directory, correct every placeholder, recopy both files, and compare them with `cmp`. |
 | Normal interactive installer screens appear | Confirm the seed label is exactly `CIDATA`, both filenames are exact, both files are in its root, and the unattended installer USB was selected at boot. |
 | macOS does not show the USB | Check `diskutil list external`. No external disk means a physical connection/detection problem; an unmounted ISO9660 partition can be inspected read-only using the mount command above. |
-| `networkd backend does not support wifi with match:` appears | Replace the wildcard `match:` block with the actual interface name, such as `wlp3s0`, in both installer and target Wi-Fi blocks. Record it as `wifi_interface` in the ledger. |
+| `networkd backend does not support wifi with match:` appears | Do not add a wildcard `match:` rule. Keep `REPLACE_WITH_WIFI_INTERFACE` in both Wi-Fi blocks so the early command supplies the detected device name before Netplan runs. |
+| `Expected exactly one Wi-Fi interface` appears | The renderer found zero or multiple wireless devices and left the seed unchanged. Check the hardware and `ip-link.log`; support for selecting among multiple wireless devices requires an explicit policy. |
 | `pyroute2.netlink.exceptions.NetlinkDumpInterrupted` appears | Probert crashed while retrieving Wi-Fi scan results after association. Keep the compatibility patch in `early-commands`; it retries the interrupted dump and leaves Netplan/WPA unchanged. |
 | `netplan-wpa-...service` exits with `203/EXEC` | `wpasupplicant` was not installed before Netplan started. Keep `apt-get install --yes wpasupplicant` in `early-commands` so it is installed from the ISO first. |
-| `Package 'iw' has no installation candidate` appears | The installer has no usable network and APT is using only the CD-ROM source. This does not mean the package name is wrong; check the WPA service and Wi-Fi association first. |
+| `Package 'iw' has no installation candidate` appears | APT is using only the CD-ROM source; this does not mean the package name is wrong. Check WPA and Wi-Fi association first. If the address arrived just after `has_network False` in the Subiquity debug log, keep the bounded mirror-selection wait in `early-commands` so the archive remains available during post-install package downloads. |
 | `/target/etc/apt/sources.list` contains only `file:///cdrom` despite working ping | Subiquity skipped mirror detection while Wi-Fi was not ready. Keep the explicit `apt.mirror-selection` archive entry so the target also uses the Ubuntu archive. |
 | `netplan apply` returns exit status 1 | Let the installer finish its error handler, then inspect `installer-logs` on the `CIDATA` dongle as described below. Do not guess from the exit status alone. |
 | SSH fails after installation | Use the monitor and local recovery account to check `ip -br addr`, `ip route`, and `sudo netplan status`. Check Wi-Fi credentials, chipset support, and address conflicts. |
@@ -498,7 +499,7 @@ Keep the archive private and delete it when it is no longer needed. The archive 
 
 The unattended installer USB is reusable. For each additional host:
 
-1. Add or confirm its instance ID, unique static address, and actual Wi-Fi interface name in `address-ledger.yml`.
+1. Add or confirm its instance ID and unique static address in `address-ledger.yml`. Leave the Wi-Fi device placeholder for runtime detection.
 2. Create and customize `autoinstall/hosts/HOSTNAME/`.
 3. Run `autoinstall/validate.rb autoinstall/hosts/HOSTNAME`.
 4. Replace both files on the `CIDATA` dongle and verify them.

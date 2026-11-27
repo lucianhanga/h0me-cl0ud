@@ -19,12 +19,10 @@ host = ledger.dig("hosts", hostname)
 abort "address ledger has no entry for #{hostname}" unless host.is_a?(Hash)
 
 address = host["address"].to_s
-wifi_interface = host["wifi_interface"].to_s
 network_prefix = ledger.dig("network", "cidr").to_s.split("/").last
 gateway = ledger.dig("network", "gateway").to_s
 dns_servers = ledger.dig("network", "dns_servers") || []
 abort "address ledger has no address for #{hostname}" if address.empty?
-abort "address ledger has no Wi-Fi interface for #{hostname}" if wifi_interface.empty?
 abort "address ledger has no network prefix" if network_prefix.empty?
 abort "address ledger has no default gateway" if gateway.empty?
 abort "address ledger has no DNS servers" if dns_servers.empty?
@@ -55,6 +53,19 @@ unless status.success?
   warn "If this host was just reinstalled, rerun with --reset-host-key."
   exit 1
 end
+
+wifi_stdout, wifi_stderr, wifi_status = run_remote(
+  address, key_path,
+  'for path in /sys/class/net/*; do if [ -d "$path/wireless" ] || [ -e "$path/phy80211" ]; then printf "%s\\n" "${path##*/}"; fi; done'
+)
+wifi_interfaces = wifi_stdout.lines.map(&:strip).reject(&:empty?)
+unless wifi_status.success? && wifi_interfaces.length == 1 && wifi_interfaces.first.match?(/\A[a-zA-Z0-9_.-]+\z/)
+  warn "Expected exactly one Wi-Fi interface on #{hostname}; found: #{wifi_interfaces.join(", ").then { |list| list.empty? ? "none" : list }}"
+  warn wifi_stderr
+  exit 1
+end
+wifi_interface = wifi_interfaces.first
+puts "INFO: detected Wi-Fi interface #{wifi_interface}"
 
 @failures = 0
 
