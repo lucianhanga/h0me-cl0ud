@@ -17,6 +17,7 @@ hosts:
   ceph-01:
     instance_id: h0me-cl0ud-ceph-01-001
     address: 192.168.1.204
+    wifi_interface: wlp3s0
   ceph-02:
     instance_id: h0me-cl0ud-ceph-02-001
     address: 192.168.1.205
