@@ -20,8 +20,14 @@ abort "address ledger has no entry for #{hostname}" unless host.is_a?(Hash)
 
 address = host["address"].to_s
 wifi_interface = host["wifi_interface"].to_s
+network_prefix = ledger.dig("network", "cidr").to_s.split("/").last
+gateway = ledger.dig("network", "gateway").to_s
+dns_servers = ledger.dig("network", "dns_servers") || []
 abort "address ledger has no address for #{hostname}" if address.empty?
 abort "address ledger has no Wi-Fi interface for #{hostname}" if wifi_interface.empty?
+abort "address ledger has no network prefix" if network_prefix.empty?
+abort "address ledger has no default gateway" if gateway.empty?
+abort "address ledger has no DNS servers" if dns_servers.empty?
 
 key_path = File.expand_path("~/.ssh/h0me_cloud_admin")
 abort "SSH private key not found: #{key_path}" unless File.file?(key_path)
@@ -66,13 +72,15 @@ end
 check("hostname is #{hostname}", address, key_path, "hostname") { |out| out.strip == hostname }
 check("current user is cloudadmin", address, key_path, "id -un") { |out| out.strip == "cloudadmin" }
 check("passwordless sudo works", address, key_path, "sudo -n whoami") { |out| out.strip == "root" }
-check("static address is #{address}/24 on #{wifi_interface}", address, key_path, "ip -br addr show dev #{wifi_interface}") do |out|
-  out.include?("#{address}/24")
+check("static address is #{address}/#{network_prefix} on #{wifi_interface}", address, key_path, "ip -br addr show dev #{wifi_interface}") do |out|
+  out.include?("#{address}/#{network_prefix}")
 end
-check("default route uses 192.168.1.1", address, key_path, "ip route show default") do |out|
-  out.include?("default via 192.168.1.1")
+check("default route uses #{gateway}", address, key_path, "ip route show default") do |out|
+  out.include?("default via #{gateway}")
 end
-check("DNS uses 192.168.1.1", address, key_path, "resolvectl status") { |out| out.include?("192.168.1.1") }
+check("DNS uses ledger servers", address, key_path, "resolvectl status") do |out|
+  dns_servers.all? { |server| out.include?(server) }
+end
 check("SSH service is active", address, key_path, "systemctl is-active ssh") { |out| out.strip == "active" }
 check("networkd is active", address, key_path, "systemctl is-active systemd-networkd") { |out| out.strip == "active" }
 check("WPA service is active", address, key_path, "systemctl is-active netplan-wpa-#{wifi_interface}") { |out| out.strip == "active" }
