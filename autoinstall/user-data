@@ -22,12 +22,14 @@ autoinstall:
       from pathlib import Path
       source = Path("/snap/subiquity/current/lib/python3.10/site-packages/probert/nl80211.py")
       patched = Path("/tmp/probert-nl80211.py")
+      dump_request = '        responses = self.nl80211.nlm_request(\n            msg, msg_type=self.nl80211.prid, msg_flags=NLM_F_REQUEST | NLM_F_DUMP\n        )\n'
+      retry_request = '        for attempt in range(5):\n            try:\n                responses = self.nl80211.nlm_request(\n                    msg, msg_type=self.nl80211.prid, msg_flags=NLM_F_REQUEST | NLM_F_DUMP\n                )\n                break\n            except pyroute2.netlink.exceptions.NetlinkDumpInterrupted:\n                if attempt == 4:\n                    raise\n'
       original = '    def data_ready(self) -> None:\n        for event in self.nl80211.get():\n            self.event_handler(event)\n'
       replacement = '    def data_ready(self) -> None:\n        for event in self.nl80211.get():\n            try:\n                self.event_handler(event)\n            except pyroute2.netlink.exceptions.NetlinkDumpInterrupted:\n                continue\n'
       text = source.read_text()
       if original not in text:
           raise SystemExit("Unsupported Probert nl80211.py: data_ready pattern not found")
-      patched.write_text(text.replace(original, replacement, 1))
+      patched.write_text(text.replace(dump_request, retry_request, 1).replace(original, replacement, 1))
       PY
       mount --bind /tmp/probert-nl80211.py /snap/subiquity/current/lib/python3.10/site-packages/probert/nl80211.py
 
