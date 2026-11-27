@@ -16,6 +16,7 @@ autoinstall:
           break
         fi
       done
+    - apt-get install --yes wpasupplicant
 
   storage:
     layout:

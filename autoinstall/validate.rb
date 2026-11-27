@@ -81,6 +81,9 @@ guard_pattern = placeholder_guard && placeholder_guard.match(/grep -q '([^']+)'/
 if guard_pattern && Regexp.new(guard_pattern).match?(user_data_text)
   abort_with("user-data placeholder guard matches its own configuration")
 end
+unless early_commands.is_a?(Array) && early_commands.any? { |command| command.to_s.strip == "apt-get install --yes wpasupplicant" }
+  abort_with("early-commands must install wpasupplicant before Netplan starts")
+end
 
 identity = value_at(autoinstall, "identity")
 abort_with("user-data identity hostname must be #{hostname}") unless value_at(identity, "hostname") == hostname
