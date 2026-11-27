@@ -343,7 +343,7 @@ Use the correct main-partition identifier reported by `diskutil list external`.
 
 ## 4. Install without a keyboard
 
-The top-level `autoinstall.network` section applies Wi-Fi before package installation. The `late-commands` then write only the Wi-Fi configuration to the installed system and restrict its file permissions.
+The `early-commands` install `wpasupplicant` from the installer ISO before Netplan starts, preventing the Netplan WPA service from failing with `203/EXEC` while Subiquity installs the package in parallel. The top-level `autoinstall.network` section then applies Wi-Fi before package installation. The `late-commands` write only the Wi-Fi configuration to the installed system and restrict its file permissions.
 
 1. Confirm that the mini-PC's internal disk can be completely erased.
 2. Connect a monitor. Leave Ethernet disconnected.
@@ -403,6 +403,8 @@ Validate `mgmt-01` completely before reusing the template for other hosts. Wi-Fi
 | Normal interactive installer screens appear | Confirm the seed label is exactly `CIDATA`, both filenames are exact, both files are in its root, and the unattended installer USB was selected at boot. |
 | macOS does not show the USB | Check `diskutil list external`. No external disk means a physical connection/detection problem; an unmounted ISO9660 partition can be inspected read-only using the mount command above. |
 | `networkd backend does not support wifi with match:` appears | Replace the wildcard `match:` block with the actual interface name, such as `wlp3s0`, in both installer and target Wi-Fi blocks. Record it as `wifi_interface` in the ledger. |
+| `netplan-wpa-...service` exits with `203/EXEC` | `wpasupplicant` was not installed before Netplan started. Keep `apt-get install --yes wpasupplicant` in `early-commands` so it is installed from the ISO first. |
+| `Package 'iw' has no installation candidate` appears | The installer has no usable network and APT is using only the CD-ROM source. This does not mean the package name is wrong; check the WPA service and Wi-Fi association first. |
 | `netplan apply` returns exit status 1 | Let the installer finish its error handler, then inspect `installer-logs` on the `CIDATA` dongle as described below. Do not guess from the exit status alone. |
 | SSH fails after installation | Use the monitor and local recovery account to check `ip -br addr`, `ip route`, and `sudo netplan status`. Check Wi-Fi credentials, chipset support, and address conflicts. |
 
