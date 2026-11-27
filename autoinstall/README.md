@@ -477,6 +477,21 @@ The handler copies symlinked logs as regular files for FAT compatibility and unm
 
 The logs may contain the same sensitive configuration as the seed, including Wi-Fi credentials and password hashes. Keep them private and remove them securely when they are no longer needed. If no new timestamped directory appears, check the screen for `Unable to write installer logs to the CIDATA volume`.
 
+### Archive and clear old logs
+
+After troubleshooting, move logs off the dongle so it remains a reusable provisioning medium and does not accumulate credentials. This example creates a verified compressed archive in the Git-ignored local workspace and then removes the logs from `CIDATA`:
+
+```bash
+LOG_ARCHIVE="autoinstall/hosts/installer-logs/mgmt-01-$(date +%Y%m%d-%H%M%S).tar.gz"
+mkdir -p autoinstall/hosts/installer-logs
+tar -czf "$LOG_ARCHIVE" -C /Volumes/CIDATA installer-logs
+tar -tzf "$LOG_ARCHIVE" >/dev/null
+rm -rf /Volumes/CIDATA/installer-logs
+diskutil eject /Volumes/CIDATA
+```
+
+Keep the archive private and delete it when it is no longer needed. The archive directory is under `autoinstall/hosts/`, so Git cannot accidentally include it in a commit.
+
 ## Provision another host
 
 The unattended installer USB is reusable. For each additional host:
