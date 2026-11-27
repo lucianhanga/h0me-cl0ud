@@ -412,26 +412,48 @@ Validate `mgmt-01` completely before reusing the template for other hosts. Wi-Fi
 
 ## Collect installer logs without a keyboard
 
-When installation fails, `error-commands` mounts the `CIDATA` volume if necessary and writes:
+When installation fails, `error-commands` mounts the `CIDATA` volume if necessary and creates a separate directory for that run. Sessions no longer overwrite one another:
 
 ```text
 CIDATA/
 └── installer-logs/
-    ├── installer/          # Subiquity logs, when available
-    ├── crash/              # Installer crash reports, when available
-    ├── netplan-debug.log   # Detailed Netplan failure output
-    ├── journal-tail.log
-    ├── ip-address.log
-    └── ip-route.log
+    └── 20261127-160252/
+        ├── installer/             # Subiquity logs, when available
+        ├── crash/                 # Installer crash reports, when available
+        ├── netplan-debug.log      # Detailed Netplan failure output
+        ├── netplan-effective.yaml
+        ├── wpa-status.log
+        ├── wpa-journal.log
+        ├── network-services.log
+        ├── network-check.log
+        ├── apt-sources.list
+        ├── processes.log
+        ├── waiting-jobs.log
+        ├── storage.log
+        └── journal-tail.log
 ```
 
-Remove the dongle after the error handler finishes, insert it into the administration machine, and inspect `netplan-debug.log` and the relevant installer log first. On macOS, use:
+Find the newest run on macOS:
 
 ```bash
+ls -lt /Volumes/CIDATA/installer-logs
 open /Volumes/CIDATA/installer-logs
 ```
 
-The logs may contain the same sensitive configuration as the seed, including Wi-Fi credentials and password hashes. Keep them private and remove them securely when they are no longer needed. If `installer-logs` is absent, check the screen for `Unable to write installer logs to the CIDATA volume`.
+Use this table to choose where to look first:
+
+| Failure area | Diagnostic files |
+| --- | --- |
+| Netplan and Wi-Fi association | `netplan-debug.log`, `network-services.log`, `wpa-status.log`, `wpa-journal.log` |
+| Address, route, DNS, and external connectivity | `ip-address.log`, `ip-route.log`, `dns-status.log`, `network-check.log` |
+| APT sources and package downloads | `apt-sources.list`, `sources.list.d/`, `curtin-install.log` under `installer/` |
+| Idle or waiting installer processes | `processes.log`, `waiting-jobs.log`, `journal-tail.log` |
+| Disk and storage problems | `storage.log`, `disk-space.log` |
+| Subiquity and Probert crashes | `subiquity-traceback.txt` and the timestamped files under `crash/` |
+
+The handler copies symlinked logs as regular files for FAT compatibility and unmounts the seed after synchronizing it. Remove the dongle only after the error handler finishes.
+
+The logs may contain the same sensitive configuration as the seed, including Wi-Fi credentials and password hashes. Keep them private and remove them securely when they are no longer needed. If no new timestamped directory appears, check the screen for `Unable to write installer logs to the CIDATA volume`.
 
 ## Provision another host
 
