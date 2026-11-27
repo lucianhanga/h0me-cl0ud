@@ -30,7 +30,7 @@ cmp-01:
   availability_zone: de-muc-1a
 ```
 
-The address ledger remains responsible for provisioning identity, addresses, and Wi-Fi interfaces. Actual OpenStack region configuration belongs to the relevant topology epics, not to initial host installation.
+The address ledger remains responsible for provisioning identity and addresses. Wireless device names are detected at installation and verification time rather than stored as topology or provisioning metadata. Actual OpenStack region configuration belongs to the relevant topology epics, not to initial host installation.
 
 ## Onboarding scope
 

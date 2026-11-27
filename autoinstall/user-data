@@ -7,6 +7,29 @@ autoinstall:
 
   early-commands:
     - |
+      python3 - <<'PY'
+      from pathlib import Path
+      interfaces = sorted(
+          path.name
+          for path in Path("/sys/class/net").iterdir()
+          if (path / "wireless").exists() or (path / "phy80211").exists()
+      )
+      if len(interfaces) != 1:
+          raise SystemExit(
+              "Expected exactly one Wi-Fi interface; found: "
+              + (", ".join(interfaces) or "none")
+          )
+      interface = interfaces[0]
+      if not all(character.isalnum() or character in "_.-" for character in interface):
+          raise SystemExit("Unsupported Wi-Fi interface name")
+      autoinstall = Path("/autoinstall.yaml")
+      text = autoinstall.read_text()
+      placeholder = "REPLACE_WITH_" + "WIFI_INTERFACE"
+      if placeholder in text:
+          autoinstall.write_text(text.replace(placeholder, interface))
+      print(f"Detected Wi-Fi interface: {interface}")
+      PY
+    - |
       for file in /autoinstall.yaml /cdrom/user-data /media/cdrom/user-data; do
         if [ -f "$file" ]; then
           if grep -q 'REPLACE_WITH_[A-Z]' "$file"; then

@@ -15,13 +15,13 @@
 - Current hosts use `region: de-muc-1` and `availability_zone: de-muc-1a`.
 - Timișoara is documented as planned `ro-tsr-1`, initially `ro-tsr-1a`; no nonexistent hosts are inventoried.
 - Hostnames remain `<role>-<ordinal>` and globally unique; availability zones remain documented as simulated until independent.
-- `cmp-01` uses `192.168.1.202` and `h0me-cl0ud-cmp-01-001`; its Wi-Fi interface must be identified, not assumed.
+- `cmp-01` uses `192.168.1.202` and `h0me-cl0ud-cmp-01-001`; all host seeds retain `REPLACE_WITH_WIFI_INTERFACE` for runtime detection of exactly one wireless device.
 - Private host files remain under Git-ignored `autoinstall/hosts/` with mode `0600`; never print or commit credentials or logs.
 - Do not rebuild the installer or configure VLANs, OpenStack, or Ceph in this work.
 
 ## Review Focus
 
-- Unknown `cmp-01` interface: generation must leave exactly that placeholder unresolved and validation must fail until it is replaced; Task 2 pins this.
+- Wireless device naming: runtime rendering must detect one device, remain idempotent after the Subiquity restart, and reject zero or multiple devices without changing the seed; Tasks 2 and 3 pin this.
 - Existing-host synchronization: only the template-owned early-command block may change; Task 2 compares host identity and all other YAML values before and after.
 - Inventory topology: every existing host needs the Munich metadata and address consistency; Task 1 pins all five entries.
 - Future topology documentation: Timișoara must be marked planned and simulated zones must not be described as independent; Task 1 checks the exact terms.
@@ -80,32 +80,33 @@ Expected: `mgmt-01` early commands differ from the current template; `cmp-01` do
 
 Replace only the text from `  early-commands:` through the next top-level `  storage:` section in the two existing host files with the template's corresponding block. Create mode-`0600` `cmp-01` copies from the templates. Substitute the fixed hostname, address, and instance ID; reuse the parsed recovery-password hash, first authorized key, Wi-Fi SSID, and Wi-Fi password from `mgmt-01`, using JSON-compatible double-quote escaping for SSID/password. Do not substitute `REPLACE_WITH_WIFI_INTERFACE` and do not modify `autoinstall/address-ledger.yml` yet.
 
-- [ ] **Step 3: Verify synchronization and the explicit interface blocker**
+- [ ] **Step 3: Verify synchronization and the intentional interface placeholder**
 
-Run `autoinstall/validate.rb` for `mgmt-01` and `ceph-01`; compare their non-early-command YAML values with the snapshots and confirm template early-command equality. Confirm `cmp-01` has mode `0600`, fixed identity values, no unresolved placeholder other than `REPLACE_WITH_WIFI_INTERFACE`, and that validation fails only for that placeholder. Confirm `git status` lists no private host files.
+Run `autoinstall/validate.rb` for `mgmt-01` and `ceph-01`; compare their non-early-command YAML values with the snapshots and confirm template early-command equality. Confirm `cmp-01` has mode `0600`, fixed identity values, and no unresolved placeholder other than the intentional `REPLACE_WITH_WIFI_INTERFACE`. Confirm `git status` lists no private host files.
 
-Expected: existing hosts PASS; `cmp-01` validation reports the unresolved Wi-Fi placeholder.
+Expected: all three host validators accept the generic seeds.
 
-### Task 3: Complete and install cmp-01 after interface identification
+### Task 3: Complete and install cmp-01 with runtime device detection
 
 **Files:**
-- Modify: `autoinstall/address-ledger.yml`
+- Modify: `autoinstall/user-data`, `autoinstall/validate.rb`, and `autoinstall/verify-host.rb`
+- Modify: `autoinstall/address-ledger.yml` to remove obsolete interface fields
 - Modify ignored: `autoinstall/hosts/cmp-01/user-data`
 - Modify external seed when ready: `/Volumes/CIDATA/user-data` and `/Volumes/CIDATA/meta-data`
 
 **Interfaces:**
-- Consumes: the real `cmp-01` wireless interface name and the Task 2 private seed.
-- Produces: a fully validated `cmp-01` installation and updated ledger record.
+- Consumes: the Task 2 private seed and exactly one wireless device discovered through `/sys/class/net`.
+- Produces: generic host seeds, runtime rendering before Netplan, SSH-side device discovery, and a fully validated `cmp-01` installation.
 
-- [x] **Step 1: Record the identified interface and validate**
+- [x] **Step 1: Implement and validate runtime device detection**
 
-Replace every remaining `REPLACE_WITH_WIFI_INTERFACE`, add the same value as `hosts.cmp-01.wifi_interface` in the ledger, and run `autoinstall/validate.rb autoinstall/hosts/cmp-01` plus the Task 1 inventory/address consistency check.
+Add an idempotent early command that renders the detected device into `/autoinstall.yaml` before the placeholder guard. Allow only the intentional Wi-Fi placeholder in validation, require detector/guard ordering, remove interface fields from the ledger, and detect the device over SSH in `verify-host.rb`. Test `wlp2s0` rendering, a repeated run, zero devices, and multiple devices; run all three host validators and the Task 1 inventory/address consistency check.
 
-Expected: `Valid cmp-01: user-data and meta-data match the address ledger (192.168.1.202/24).`
+Expected: `Valid cmp-01: user-data and meta-data match the address ledger (192.168.1.202/24).` All detection cases behave as specified.
 
 - [ ] **Step 2: Prepare CIDATA and perform the physical installation**
 
-Copy both validated files to the `CIDATA` root, run `cmp` for both, confirm `#cloud-config` and no unresolved placeholders, then synchronize before removal. Boot `cmp-01` from the existing unattended installer with the seed attached; preserve any timestamped failure logs for diagnosis.
+Copy both validated files to the `CIDATA` root, run `cmp` for both, confirm `#cloud-config` and no unresolved placeholders other than the intentional Wi-Fi device placeholder, then synchronize before removal. Boot `cmp-01` from the existing unattended installer with the seed attached; preserve any timestamped failure logs for diagnosis.
 
 Expected: installation completes and reboots from the internal disk. This physical step requires the user if the host is not remotely controllable.
 
