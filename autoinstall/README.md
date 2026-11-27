@@ -482,6 +482,8 @@ The logs may contain the same sensitive configuration as the seed, including Wi-
 After troubleshooting, move logs off the dongle so it remains a reusable provisioning medium and does not accumulate credentials. This example creates a verified compressed archive in the Git-ignored local workspace and then removes the logs from `CIDATA`:
 
 ```bash
+set -e
+umask 077
 LOG_ARCHIVE="autoinstall/hosts/installer-logs/mgmt-01-$(date +%Y%m%d-%H%M%S).tar.gz"
 mkdir -p autoinstall/hosts/installer-logs
 tar -czf "$LOG_ARCHIVE" -C /Volumes/CIDATA installer-logs
