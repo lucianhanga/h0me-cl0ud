@@ -24,13 +24,6 @@ autoinstall:
   network:
     version: 2
     renderer: networkd
-    ethernets:
-      installer_wired:
-        match:
-          name: "en*"
-        dhcp4: true
-        dhcp6: false
-        optional: true
     wifis:
       oob_wifi:
         match:
