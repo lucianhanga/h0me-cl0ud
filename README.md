@@ -31,4 +31,4 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Iteration 1 implementation is in progress.**
 
-The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [Ansible host monitoring](ansible/README.md). Unattended installer boot has been validated on the laboratory hardware; post-install connectivity and Ansible monitoring remain to be validated. Wired VLANs, Grafana, Ceph, and OpenStack remain later work.
+The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [Ansible host monitoring](ansible/README.md). Unattended installer boot and post-install Wi-Fi/SSH verification have been validated on the laboratory hardware; Ansible monitoring remains to be validated. Wired VLANs, Grafana, Ceph, and OpenStack remain later work.
