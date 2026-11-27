@@ -108,9 +108,9 @@ end
 unless value_at(autoinstall, "network", "wifis") == value_at(netplan, "network", "wifis")
   abort_with("installer-phase Wi-Fi must match the embedded target Wi-Fi")
 end
-installer_wired = value_at(autoinstall, "network", "ethernets", "installer_wired")
-unless installer_wired.is_a?(Hash) && installer_wired["dhcp4"] == true
-  abort_with("installer-phase wired fallback must enable DHCPv4")
+installer_network_keys = value_at(autoinstall, "network")&.keys&.sort
+unless installer_network_keys == ["renderer", "version", "wifis"]
+  abort_with("installer network must contain only Wi-Fi configuration")
 end
 wifi = value_at(netplan, "network", "wifis", "oob_wifi")
 abort_with("embedded netplan has no oob_wifi configuration") unless wifi.is_a?(Hash)

@@ -5,7 +5,7 @@ This guide creates a keyboard-free Ubuntu Server 24.04 LTS installation using tw
 - an **unattended installer USB** with `autoinstall` in its GRUB kernel command line; and
 - a **NoCloud seed USB** labelled `CIDATA`, containing the host-specific `user-data` and `meta-data` files.
 
-The installation creates the `cloudadmin` account, enables SSH public-key authentication and passwordless sudo, installs administration packages, and configures static Wi-Fi addressing for simulated out-of-band access. Wi-Fi is available during installation as well as in the installed system. Wired DHCP is available only as an installer fallback; wired interfaces in the installed system remain unconfigured until their VLANs are assigned through Ansible.
+The installation creates the `cloudadmin` account, enables SSH public-key authentication and passwordless sudo, installs administration packages, and configures static Wi-Fi addressing for simulated out-of-band access. Wi-Fi is the only network configured during installation and in the installed system. Wired interfaces remain unconfigured until their VLANs are assigned through Ansible.
 
 > **Hardware status:** Unattended GRUB boot and automatic continuation without a keyboard have been validated on the laboratory mini-PC. Post-install Wi-Fi, SSH, and Ansible validation are still pending.
 >
@@ -22,11 +22,10 @@ flowchart LR
     BOOT --> HOST["Mini-PC<br/>headless installation"]
     SEED --> HOST
     WLAN["FRITZ!Box Wi-Fi<br/>installer + installed host"] --> HOST
-    LAN["Optional wired DHCP<br/>installer fallback"] -.-> HOST
     HOST --> WIFI["Static Wi-Fi address<br/>SSH as cloudadmin"]
 ```
 
-The installer applies the static Wi-Fi configuration before downloading packages and can also use wired DHCP if Ethernet is connected. The installed host retains only the static Wi-Fi configuration.
+The installer applies the static Wi-Fi configuration before downloading packages. The installed host retains that same Wi-Fi-only configuration.
 
 ## Before you begin
 
@@ -35,7 +34,7 @@ You need:
 - two USB flash drives: one for the Ubuntu installer and a smaller one for `CIDATA`;
 - the official [Ubuntu Server 24.04 LTS AMD64 installer](https://releases.ubuntu.com/24.04/), or an existing bootable installer USB;
 - a monitor for visual status checks, but no keyboard;
-- FRITZ!Box Wi-Fi access during installation, with optional Ethernet as a download fallback; and
+- FRITZ!Box Wi-Fi access during installation; and
 - an SSH key, local recovery password, Wi-Fi credentials, and a static address for the host.
 
 Run repository commands from the repository root. Local working files belong under `autoinstall/hosts/`, which is Git-ignored. **Never commit customized `user-data`, recovery-password hashes, private keys, or Wi-Fi credentials.**
@@ -121,7 +120,7 @@ A completed authorized-key entry has this form:
 autoinstall/validate.rb autoinstall/hosts/mgmt-01
 ```
 
-The validator uses Ruby's standard YAML library and checks YAML syntax, unresolved placeholders, host identity, SSH key presence, recovery-password hash structure, installer/target Wi-Fi consistency, Wi-Fi-only target networking, wired installer fallback, and static network configuration against the ledger. It sanitizes errors and does not print credentials.
+The validator uses Ruby's standard YAML library and checks YAML syntax, unresolved placeholders, host identity, SSH key presence, recovery-password hash structure, installer/target Wi-Fi consistency, Wi-Fi-only installer and target networking, and static network configuration against the ledger. It sanitizes errors and does not print credentials.
 
 Expected output:
 
@@ -343,10 +342,10 @@ Use the correct main-partition identifier reported by `diskutil list external`.
 
 ## 4. Install without a keyboard
 
-The top-level `autoinstall.network` section applies Wi-Fi before package installation and provides optional wired DHCP while the installer is running. The `late-commands` then write only the Wi-Fi configuration to the installed system and restrict its file permissions.
+The top-level `autoinstall.network` section applies Wi-Fi before package installation. The `late-commands` then write only the Wi-Fi configuration to the installed system and restrict its file permissions.
 
 1. Confirm that the mini-PC's internal disk can be completely erased.
-2. Connect a monitor. Optionally connect Ethernet to a FRITZ!Box LAN port as a package-download fallback.
+2. Connect a monitor. Leave Ethernet disconnected.
 3. Disconnect any external storage that must not be modified.
 4. Insert both the unattended installer USB and the `CIDATA` dongle.
 5. Boot the mini-PC from the installer USB.
@@ -368,7 +367,7 @@ Ensure these addresses cannot be assigned to another client, either by keeping t
 
 ## 5. Verify the installed host
 
-Remove the temporary Ethernet cable after the first boot to validate Wi-Fi. From the administration machine:
+With Ethernet disconnected, validate the Wi-Fi connection from the administration machine:
 
 ```bash
 ping 192.168.1.201
