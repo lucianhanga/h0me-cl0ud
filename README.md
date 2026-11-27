@@ -14,6 +14,29 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 - [Headless Ubuntu autoinstall](autoinstall/README.md) — unattended installer and NoCloud dongles with static Wi-Fi-based simulated OOB access.
 - [Ansible host monitoring](ansible/README.md) — node exporter installation on all hosts and Prometheus collection on `mgmt-01`.
 
+## Laboratory topology
+
+Hostnames retain the stable `<role>-<ordinal>` form. Regions use `<country>-<site>-<deployment-number>`, and availability zones append a zone letter. The current Munich deployment is `de-muc-1`; the planned Timișoara deployment is `ro-tsr-1`.
+
+```mermaid
+flowchart TB
+    subgraph MUC["Munich, Germany — current region de-muc-1"]
+        subgraph MUC_A["Simulated availability zone de-muc-1a"]
+            MGMT["mgmt-01 · management"]
+            CMP["cmp-01 / cmp-02 · compute"]
+            CEPH["ceph-01 / ceph-02 · Ceph"]
+        end
+    end
+    subgraph TSR["Timișoara, Romania — planned region ro-tsr-1"]
+        subgraph TSR_A["Planned simulated availability zone ro-tsr-1a"]
+            FUTURE["Future hosts"]
+        end
+    end
+    MUC -.->|Planned expansion| TSR
+```
+
+Region and zone labels organize the laboratory; they do not by themselves create independent failure domains. See [Host onboarding](docs/host-onboarding.md#host-and-topology-naming) for the naming rules.
+
 ## Development workflow
 
 All changes to this repository follow **GitHub Flow**:

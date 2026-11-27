@@ -11,6 +11,7 @@ hosts:
   cmp-01:
     instance_id: h0me-cl0ud-cmp-01-001
     address: 192.168.1.202
+    wifi_interface: wlp3s0
   cmp-02:
     instance_id: h0me-cl0ud-cmp-02-001
     address: 192.168.1.203

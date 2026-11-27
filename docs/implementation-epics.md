@@ -16,8 +16,8 @@ The shared objective is to make each physical and software component play the sa
 | [#7 — Remote management access](https://github.com/lucianhanga/h0me-cl0ud/issues/7) | Separate out-of-band management network | SSH and available remote-management alternatives |
 | [#8 — Laboratory network capacity](https://github.com/lucianhanga/h0me-cl0ud/issues/8) | 25/100 GbE high-speed connectivity | Initially 1 GbE with selective 2.5/10 GbE |
 | [#9 — Reusable host provisioning](https://github.com/lucianhanga/h0me-cl0ud/issues/9) | Automated bare-metal provisioning | Ansible-based reusable host provisioning |
-| [#10 — Simulated availability zones](https://github.com/lucianhanga/h0me-cl0ud/issues/10) | Multiple availability zones | Simulated host groups and failure domains |
-| [#11 — Future second location](https://github.com/lucianhanga/h0me-cl0ud/issues/11) | Geographically distributed regions | A possible future second location |
+| [#10 — Simulated availability zones](https://github.com/lucianhanga/h0me-cl0ud/issues/10) | Multiple availability zones | Simulated host groups and failure domains, initially `de-muc-1a` |
+| [#11 — Future second location](https://github.com/lucianhanga/h0me-cl0ud/issues/11) | Geographically distributed regions | Current Munich region `de-muc-1` and planned Timișoara region `ro-tsr-1` |
 
 The laboratory targets describe intended roles and directions. They are not mandatory SCS components, an approved bill of materials, or evidence that production-equivalent redundancy exists.
 
