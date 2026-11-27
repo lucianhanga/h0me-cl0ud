@@ -142,13 +142,12 @@ autoinstall:
 
   error-commands:
     - |
-      seed_mount="$(findmnt -n -o TARGET -L CIDATA || true)"
-      if [ -z "$seed_mount" ]; then
-        mkdir -p /media/cidata
-        mount -L CIDATA /media/cidata || true
-        seed_mount="$(findmnt -n -o TARGET -L CIDATA || true)"
+      seed_mount="/media/cidata"
+      mkdir -p "$seed_mount"
+      if ! mountpoint -q "$seed_mount"; then
+        mount -L CIDATA "$seed_mount" || true
       fi
-      if [ -n "$seed_mount" ] && [ -w "$seed_mount" ]; then
+      if mountpoint -q "$seed_mount" && [ -w "$seed_mount" ]; then
         log_dir="$seed_mount/installer-logs"
         mkdir -p "$log_dir"
         cp -a /var/log/installer "$log_dir/" || true
