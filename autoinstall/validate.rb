@@ -87,6 +87,9 @@ end
 unless early_commands.any? { |command| command.to_s.include?("NetlinkDumpInterrupted") }
   abort_with("early-commands must handle Probert NetlinkDumpInterrupted")
 end
+unless early_commands.join("\n").include?("/tmp/probert-restart-complete")
+  abort_with("early-commands must include a guarded Subiquity restart (probert-restart-complete)")
+end
 
 primary_mirrors = value_at(autoinstall, "apt", "mirror-selection", "primary")
 valid_mirror = primary_mirrors.is_a?(Array) && primary_mirrors.any? do |mirror|
