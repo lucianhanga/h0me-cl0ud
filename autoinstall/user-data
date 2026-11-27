@@ -25,9 +25,7 @@ autoinstall:
     version: 2
     renderer: networkd
     wifis:
-      oob_wifi:
-        match:
-          name: "wl*"
+      REPLACE_WITH_WIFI_INTERFACE:
         dhcp4: false
         dhcp6: false
         addresses: ["REPLACE_WITH_STATIC_IPV4_ADDRESS/24"]
@@ -93,9 +91,7 @@ autoinstall:
         version: 2
         renderer: networkd
         wifis:
-          oob_wifi:
-            match:
-              name: "wl*"
+          REPLACE_WITH_WIFI_INTERFACE:
             dhcp4: false
             dhcp6: false
             addresses: ["REPLACE_WITH_STATIC_IPV4_ADDRESS/24"]
