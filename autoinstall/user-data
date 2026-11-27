@@ -18,20 +18,39 @@ autoinstall:
       done
     - apt-get install --yes wpasupplicant
     - |
+      set -e
       if [ ! -f /tmp/probert-restart-complete ]; then
         python3 - <<'PY'
       from pathlib import Path
       source = Path("/snap/subiquity/current/lib/python3.10/site-packages/probert/nl80211.py")
       patched = Path("/tmp/probert-nl80211.py")
-      dump_request = '        responses = self.nl80211.nlm_request(\n            msg, msg_type=self.nl80211.prid, msg_flags=NLM_F_REQUEST | NLM_F_DUMP\n        )\n'
-      retry_request = '        for attempt in range(5):\n            try:\n                responses = self.nl80211.nlm_request(\n                    msg, msg_type=self.nl80211.prid, msg_flags=NLM_F_REQUEST | NLM_F_DUMP\n                )\n                break\n            except pyroute2.netlink.exceptions.NetlinkDumpInterrupted:\n                if attempt == 4:\n                    raise\n'
+      dump_requests = [
+          '        responses = self.nl80211.nlm_request(\n            msg, msg_type=self.nl80211.prid, msg_flags=NLM_F_REQUEST | NLM_F_DUMP\n        )\n',
+          '        responses = self.nl80211.nlm_request(\n            msg, msg_type=self.nl80211.prid,\n            msg_flags=NLM_F_REQUEST | NLM_F_DUMP\n        )\n',
+      ]
       original = '    def data_ready(self) -> None:\n        for event in self.nl80211.get():\n            self.event_handler(event)\n'
       replacement = '    def data_ready(self) -> None:\n        for event in self.nl80211.get():\n            try:\n                self.event_handler(event)\n            except pyroute2.netlink.exceptions.NetlinkDumpInterrupted:\n                continue\n'
       text = source.read_text()
-      if dump_request not in text or original not in text:
-          raise SystemExit("Unsupported Probert nl80211.py: required patterns not found")
       method_start = text.index("    def dump_scan_results")
-      request_start = text.index(dump_request, method_start)
+      method_end = text.index("    def event_handler", method_start)
+      method = text[method_start:method_end]
+      matching_requests = [request for request in dump_requests if request in method]
+      if original not in text or len(matching_requests) != 1:
+          raise SystemExit("Unsupported Probert nl80211.py: required patterns not found")
+      dump_request = matching_requests[0]
+      indented_request = "".join(
+          f"        {line}" for line in dump_request.splitlines(keepends=True)
+      )
+      retry_request = (
+          "        for attempt in range(5):\n"
+          "            try:\n"
+          f"{indented_request}"
+          "                break\n"
+          "            except pyroute2.netlink.exceptions.NetlinkDumpInterrupted:\n"
+          "                if attempt == 4:\n"
+          "                    raise\n"
+      )
+      request_start = method_start + method.index(dump_request)
       updated = text[:request_start] + retry_request + text[request_start + len(dump_request):]
       patched.write_text(updated.replace(original, replacement, 1))
       PY
