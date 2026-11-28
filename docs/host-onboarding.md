@@ -19,6 +19,13 @@ Regions use `<country>-<site>-<deployment-number>`; availability zones append a 
 | Munich, Germany | `de-muc-1` | `de-muc-1a` | Current |
 | Timișoara, Romania | `ro-tsr-1` | `ro-tsr-1a` | Planned |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/cloud-topology-dark.svg">
+  <img src="images/cloud-topology-light.svg" alt="Current Munich and planned Timișoara regions, their simulated availability zones, and the hosts assigned to each infrastructure role.">
+</picture>
+
+The diagram summarizes the current host inventory and the planned second location. It does not imply independent availability zones or regions beyond the laboratory's actual physical and operational isolation.
+
 A second independent deployment at the same site increments the deployment number, such as `de-muc-2`. Additional zones use successive letters, such as `de-muc-1b`. Availability zones are simulated until their required physical and operational independence exists.
 
 Record topology as Ansible inventory metadata rather than in the autoinstall address ledger:

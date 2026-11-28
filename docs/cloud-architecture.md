@@ -183,3 +183,10 @@ These concepts describe different scopes:
 For geographical resilience, providers often operate independent storage clusters at each site and replicate selected data or applications between them. Stretching one Ceph cluster across distant sites introduces latency and quorum constraints and is not the default answer to multi-region resilience.
 
 Simulated host groups can help a laboratory understand failure domains and AZ behavior, but they do not create independent physical infrastructure by themselves.
+
+The h0me-cl0ud topology below places all current hosts in Munich and identifies the planned Timișoara expansion. Its zones are simulated, not evidence of independent physical infrastructure.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/cloud-topology-dark.svg">
+  <img src="images/cloud-topology-light.svg" alt="h0me-cl0ud region-card diagram showing Munich's current management, compute, and Ceph hosts and the planned Timișoara region.">
+</picture>
