@@ -400,7 +400,7 @@ From the repository root, run:
 autoinstall/verify-host.rb
 ```
 
-The verifier reads the address ledger and checks SSH key access, hostname, `cloudadmin`, passwordless sudo, static address, default route, DNS, SSH and WPA services, the hardening drop-in, public-key-only SSH authentication, required packages, and cloud-init service success. It prints `PASS`, `FAIL`, and `INFO` lines and exits nonzero if any check fails.
+The verifier reads the address ledger and checks SSH key access, hostname, `cloudadmin`, passwordless sudo, static address, default route, DNS, SSH and WPA services, the hardening drop-in, public-key-only SSH authentication, and required packages. It also confirms that cloud-init completed successfully or was intentionally disabled by Subiquity after the first boot (`boot_status_code: disabled-by-marker-file`). It prints `PASS`, `FAIL`, and `INFO` lines and exits nonzero if any check fails.
 
 After a reinstallation, the host's SSH host key changes. Remove the stale entry for that host only and rerun the checks:
 
