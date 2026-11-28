@@ -29,10 +29,10 @@ The mapping is implemented and tracked through ten [implementation epics](implem
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/cloud-topology-dark.svg">
-  <img src="images/cloud-topology-light.svg" alt="Geographic topology of the current Munich and planned Timișoara laboratories. Munich uses mgmt-01 for management, cmp-01 and cmp-02 for compute, and ceph-01 and ceph-02 for Ceph.">
+  <img src="images/cloud-topology-light.svg" alt="Geographic topology of Munich and Timișoara. Current Munich hosts: mgmt-01, cmp-01, ceph-01. Planned Munich hosts: mgmt-02, cmp-02, ceph-02, ceph-03.">
 </picture>
 
-Munich contains all current hosts in `de-muc-1` and simulated zone `de-muc-1a`. The smaller Timișoara deployment is planned as `ro-tsr-1` with initial simulated zone `ro-tsr-1a`. These logical groupings support learning about failure domains; they do not by themselves establish independent infrastructure.
+Munich contains current hosts `mgmt-01`, `cmp-01`, and `ceph-01` in `de-muc-1` and simulated zone `de-muc-1a`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. The smaller Timișoara deployment is planned as `ro-tsr-1` with initial simulated zone `ro-tsr-1a`. These logical groupings support learning about failure domains; they do not by themselves establish independent infrastructure.
 
 ## What the lab can demonstrate
 

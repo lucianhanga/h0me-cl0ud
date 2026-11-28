@@ -12,7 +12,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 - [Implementation epics](docs/implementation-epics.md) — the ten project epics that implement the laboratory role mapping.
 - [Host onboarding](docs/host-onboarding.md) — epic #2's baseline for automated provisioning, secure access, role-specific VLANs, and monitoring.
 - [Headless Ubuntu autoinstall](autoinstall/README.md) — unattended installer and NoCloud dongles with static Wi-Fi-based simulated OOB access.
-- [Ansible host monitoring](ansible/README.md) — node exporter installation on all hosts and Prometheus collection on `mgmt-01`.
+- [Ansible host monitoring](ansible/README.md) — node exporter installation on current hosts and Prometheus collection on `mgmt-01`.
 
 ## Laboratory topology
 
@@ -20,10 +20,10 @@ Hostnames retain the stable `<role>-<ordinal>` form. Regions use `<country>-<sit
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/cloud-topology-dark.svg">
-  <img src="docs/images/cloud-topology-light.svg" alt="Cloud topology: Munich currently uses mgmt-01 for management, cmp-01 and cmp-02 for compute, and ceph-01 and ceph-02 for Ceph. Timișoara is planned for future hosts.">
+  <img src="docs/images/cloud-topology-light.svg" alt="Cloud topology. Current Munich hosts: mgmt-01, cmp-01, and ceph-01. Planned Munich hosts: mgmt-02, cmp-02, ceph-02, and ceph-03. Timișoara is a planned region.">
 </picture>
 
-Munich currently uses `de-muc-1` and simulated zone `de-muc-1a` for all existing hosts: `mgmt-01` (management), `cmp-01` and `cmp-02` (compute), and `ceph-01` and `ceph-02` (Ceph). Timișoara is planned as `ro-tsr-1`, initially `ro-tsr-1a`, with no hosts deployed yet. Region and zone labels organize the laboratory; they do not by themselves create independent failure domains. See [Host onboarding](docs/host-onboarding.md#host-and-topology-naming) for the naming rules.
+Munich currently uses `de-muc-1` and simulated zone `de-muc-1a`. Current hosts are `mgmt-01` (management), `cmp-01` (compute), and `ceph-01` (Ceph). Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`; outlined chips in the diagram mark them as planned. Timișoara is planned as `ro-tsr-1`, initially `ro-tsr-1a`, with no hosts deployed yet. Region and zone labels organize the laboratory; they do not by themselves create independent failure domains. See [Host onboarding](docs/host-onboarding.md#host-and-topology-naming) for the naming rules.
 
 ## Development workflow
 

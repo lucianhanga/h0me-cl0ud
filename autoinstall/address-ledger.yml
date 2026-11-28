@@ -7,6 +7,9 @@ hosts:
   mgmt-01:
     instance_id: h0me-cl0ud-mgmt-01-001
     address: 192.168.1.201
+  mgmt-02:
+    instance_id: h0me-cl0ud-mgmt-02-001
+    address: 192.168.1.206
   cmp-01:
     instance_id: h0me-cl0ud-cmp-01-001
     address: 192.168.1.202
@@ -19,3 +22,6 @@ hosts:
   ceph-02:
     instance_id: h0me-cl0ud-ceph-02-001
     address: 192.168.1.205
+  ceph-03:
+    instance_id: h0me-cl0ud-ceph-03-001
+    address: 192.168.1.207

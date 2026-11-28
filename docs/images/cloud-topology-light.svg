@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="800" viewBox="0 0 1440 800" role="img" aria-labelledby="title description">
   <title id="title">h0me-cl0ud geographic topology</title>
-  <desc id="description">Munich is the current region de-muc-1 with simulated availability zone de-muc-1a. Its hosts are mgmt-01 for management, cmp-01 and cmp-02 for compute, and ceph-01 and ceph-02 for Ceph. Timișoara is the planned region ro-tsr-1 with simulated availability zone ro-tsr-1a and no deployed hosts.</desc>
+  <desc id="description">Munich is the current region de-muc-1 with simulated availability zone de-muc-1a. Current hosts are mgmt-01 for management, cmp-01 for compute, and ceph-01 for Ceph. Planned Munich hosts are mgmt-02, cmp-02, ceph-02, and ceph-03. Timișoara is the planned region ro-tsr-1 with simulated availability zone ro-tsr-1a and no deployed hosts.</desc>
   <defs>
     <radialGradient id="backdrop" cx="50%" cy="0%" r="85%">
       <stop offset="0%" stop-color="#e4eefb"/>
@@ -28,6 +28,7 @@
       .zone { fill: #2563b8; font: 500 16px ui-monospace, SFMono-Regular, Consolas, monospace; }
       .role { fill: #18344f; font: 650 16px Inter, system-ui, sans-serif; }
       .host { fill: #102039; font: 500 16px ui-monospace, SFMono-Regular, Consolas, monospace; }
+      .planned-host { fill: #9a610b; }
       .note { fill: #52657a; font: 400 15px Inter, system-ui, sans-serif; }
     </style>
   </defs>
@@ -67,22 +68,27 @@
   <text x="145" y="498" class="role">Management</text>
   <rect x="260" y="474" width="122" height="36" rx="8" fill="#e3eef9"/>
   <text x="278" y="498" class="host">mgmt-01</text>
+  <rect x="392" y="474" width="122" height="36" rx="8" fill="#fffaf0" stroke="#d39b3e" stroke-dasharray="4 3"/>
+  <text x="408" y="498" class="host planned-host">mgmt-02</text>
 
   <rect x="112" y="530" width="132" height="36" rx="9" fill="#e0f3f7"/>
   <circle cx="132" cy="548" r="5" fill="#13839c"/>
   <text x="145" y="554" class="role">Compute</text>
   <rect x="260" y="530" width="112" height="36" rx="8" fill="#e0f3f7"/>
   <text x="276" y="554" class="host">cmp-01</text>
-  <rect x="382" y="530" width="112" height="36" rx="8" fill="#e0f3f7"/>
-  <text x="398" y="554" class="host">cmp-02</text>
+  <rect x="382" y="530" width="112" height="36" rx="8" fill="#fffaf0" stroke="#d39b3e" stroke-dasharray="4 3"/>
+  <text x="398" y="554" class="host planned-host">cmp-02</text>
 
   <rect x="112" y="586" width="132" height="36" rx="9" fill="#eee9f7"/>
   <circle cx="132" cy="604" r="5" fill="#7956b3"/>
   <text x="145" y="610" class="role">Ceph</text>
   <rect x="260" y="586" width="112" height="36" rx="8" fill="#eee9f7"/>
   <text x="276" y="610" class="host">ceph-01</text>
-  <rect x="382" y="586" width="112" height="36" rx="8" fill="#eee9f7"/>
-  <text x="398" y="610" class="host">ceph-02</text>
+  <rect x="382" y="586" width="112" height="36" rx="8" fill="#fffaf0" stroke="#d39b3e" stroke-dasharray="4 3"/>
+  <text x="398" y="610" class="host planned-host">ceph-02</text>
+  <rect x="504" y="586" width="112" height="36" rx="8" fill="#fffaf0" stroke="#d39b3e" stroke-dasharray="4 3"/>
+  <text x="520" y="610" class="host planned-host">ceph-03</text>
+  <text x="668" y="647" text-anchor="end" class="note">Filled = current · outlined = planned</text>
 
   <rect x="740" y="184" width="620" height="484" rx="24" fill="url(#timisoara-card)" stroke="#ded5c2" stroke-width="1.5"/>
   <path d="M764 184h572" stroke="#d39b3e" stroke-width="5" stroke-linecap="round"/>

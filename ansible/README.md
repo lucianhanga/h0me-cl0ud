@@ -2,11 +2,11 @@
 
 This Ansible configuration supports epic #2's initial monitoring increment:
 
-- installs Ubuntu's `prometheus-node-exporter` package on every inventory host;
+- installs Ubuntu's `prometheus-node-exporter` package on every current inventory host;
 - enables the exporter on TCP port `9100`; and
-- installs Prometheus on hosts in the `management` group and configures it to scrape every inventory host.
+- installs Prometheus on current hosts in the `management` group and configures it to scrape every current inventory host.
 
-The current inventory contains `mgmt-01`, `cmp-01`, `cmp-02`, `ceph-01`, and `ceph-02`. Grafana, alerting, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
+The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, and `ceph-01`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Grafana, alerting, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
 
 ## Prerequisites
 
@@ -24,7 +24,7 @@ Run commands from this `ansible/` directory:
 
 ```bash
 ansible-inventory --graph
-ansible all -m ping --private-key ~/.ssh/h0me_cloud_admin
+ansible current -m ping --private-key ~/.ssh/h0me_cloud_admin
 ansible-playbook playbooks/site.yml --check --diff --private-key ~/.ssh/h0me_cloud_admin
 ansible-playbook playbooks/site.yml --private-key ~/.ssh/h0me_cloud_admin
 ```
@@ -48,6 +48,6 @@ curl http://192.168.1.204:9100/metrics
 curl http://192.168.1.201:9090/-/ready
 ```
 
-Open `http://192.168.1.201:9090/targets` and verify that all five `node` targets are `UP`. A successful Ansible run alone does not prove that all scrape targets are reachable.
+Open `http://192.168.1.201:9090/targets` and verify that all three current `node` targets are `UP`. Planned hosts must not appear as scrape targets until their status changes to `current`. A successful Ansible run alone does not prove that all scrape targets are reachable.
 
 Both node exporter and this initial Prometheus configuration listen without authentication. Use them only on the trusted laboratory network and restrict their exposure when the management VLAN and firewall design is implemented.
