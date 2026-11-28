@@ -18,24 +18,12 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 
 Hostnames retain the stable `<role>-<ordinal>` form. Regions use `<country>-<site>-<deployment-number>`, and availability zones append a zone letter. The current Munich deployment is `de-muc-1`; the planned Timișoara deployment is `ro-tsr-1`.
 
-```mermaid
-flowchart TB
-    subgraph MUC["Munich, Germany — current region de-muc-1"]
-        subgraph MUC_A["Simulated availability zone de-muc-1a"]
-            MGMT["mgmt-01 · management"]
-            CMP["cmp-01 / cmp-02 · compute"]
-            CEPH["ceph-01 / ceph-02 · Ceph"]
-        end
-    end
-    subgraph TSR["Timișoara, Romania — planned region ro-tsr-1"]
-        subgraph TSR_A["Planned simulated availability zone ro-tsr-1a"]
-            FUTURE["Future hosts"]
-        end
-    end
-    MUC -.->|Planned expansion| TSR
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cloud-topology-dark.svg">
+  <img src="docs/images/cloud-topology-light.svg" alt="Cloud topology: Munich currently uses mgmt-01 for management, cmp-01 and cmp-02 for compute, and ceph-01 and ceph-02 for Ceph. Timișoara is planned for future hosts.">
+</picture>
 
-Region and zone labels organize the laboratory; they do not by themselves create independent failure domains. See [Host onboarding](docs/host-onboarding.md#host-and-topology-naming) for the naming rules.
+Munich currently uses `de-muc-1` and simulated zone `de-muc-1a` for all existing hosts: `mgmt-01` (management), `cmp-01` and `cmp-02` (compute), and `ceph-01` and `ceph-02` (Ceph). Timișoara is planned as `ro-tsr-1`, initially `ro-tsr-1a`, with no hosts deployed yet. Region and zone labels organize the laboratory; they do not by themselves create independent failure domains. See [Host onboarding](docs/host-onboarding.md#host-and-topology-naming) for the naming rules.
 
 ## Development workflow
 

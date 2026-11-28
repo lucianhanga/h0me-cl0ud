@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="800" viewBox="0 0 1440 800" role="img" aria-labelledby="title description">
+  <title id="title">h0me-cl0ud geographic topology</title>
+  <desc id="description">Munich is the current region de-muc-1 with simulated availability zone de-muc-1a. Its hosts are mgmt-01 for management, cmp-01 and cmp-02 for compute, and ceph-01 and ceph-02 for Ceph. Timișoara is the planned region ro-tsr-1 with simulated availability zone ro-tsr-1a and no deployed hosts.</desc>
+  <defs>
+    <radialGradient id="backdrop" cx="50%" cy="0%" r="85%">
+      <stop offset="0%" stop-color="#17365a"/>
+      <stop offset="100%" stop-color="#07111f"/>
+    </radialGradient>
+    <linearGradient id="munich-card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#142a42"/>
+      <stop offset="100%" stop-color="#0c1b2d"/>
+    </linearGradient>
+    <linearGradient id="timisoara-card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#202b3a"/>
+      <stop offset="100%" stop-color="#111d2c"/>
+    </linearGradient>
+    <style>
+      .eyebrow { fill: #61e5b1; font: 750 15px Inter, system-ui, sans-serif; letter-spacing: 3px; }
+      .title { fill: #eff6ff; font: 700 38px Inter, system-ui, sans-serif; letter-spacing: -1px; }
+      .subtitle { fill: #9db0c8; font: 400 18px Inter, system-ui, sans-serif; }
+      .summary { fill: #eff6ff; font: 700 17px Inter, system-ui, sans-serif; }
+      .summary-muted { fill: #9db0c8; font: 400 14px Inter, system-ui, sans-serif; }
+      .location { fill: #eff6ff; font: 700 27px Inter, system-ui, sans-serif; }
+      .country { fill: #9db0c8; font: 400 16px Inter, system-ui, sans-serif; }
+      .status { font: 800 12px Inter, system-ui, sans-serif; letter-spacing: 1.2px; }
+      .section { fill: #9db0c8; font: 750 12px Inter, system-ui, sans-serif; letter-spacing: 1.4px; }
+      .code { fill: #9db0c8; font: 500 16px ui-monospace, SFMono-Regular, Consolas, monospace; }
+      .zone { fill: #70a7ff; font: 500 16px ui-monospace, SFMono-Regular, Consolas, monospace; }
+      .role { fill: #dceaff; font: 650 16px Inter, system-ui, sans-serif; }
+      .host { fill: #eff6ff; font: 500 16px ui-monospace, SFMono-Regular, Consolas, monospace; }
+      .note { fill: #9db0c8; font: 400 15px Inter, system-ui, sans-serif; }
+    </style>
+  </defs>
+
+  <rect width="1440" height="800" fill="url(#backdrop)"/>
+  <circle cx="1330" cy="40" r="230" fill="#70a7ff" opacity="0.035"/>
+  <circle cx="110" cy="790" r="260" fill="#61e5b1" opacity="0.025"/>
+
+  <text x="80" y="58" class="eyebrow">GEOGRAPHIC CLOUD TOPOLOGY</text>
+  <path d="M84 111c-16 0-18-20-4-25 3-17 25-22 36-10 15-8 32 3 32 16 17 4 16 23 0 24H84z" fill="#70a7ff" opacity="0.9"/>
+  <text x="166" y="110" class="title">h0me-cl0ud</text>
+  <text x="80" y="145" class="subtitle">Regions, availability zones, and deployed infrastructure roles</text>
+
+  <rect x="1132" y="64" width="228" height="76" rx="16" fill="#0d1b2d" stroke="#29415b"/>
+  <text x="1160" y="94" class="summary">2 regions · 2 zones</text>
+  <text x="1160" y="119" class="summary-muted">One current · one planned</text>
+
+  <rect x="80" y="184" width="620" height="484" rx="24" fill="url(#munich-card)" stroke="#355473" stroke-width="1.5"/>
+  <path d="M104 184h572" stroke="#61e5b1" stroke-width="5" stroke-linecap="round"/>
+  <text x="112" y="239" class="location">Munich</text>
+  <text x="112" y="267" class="country">Germany · primary laboratory</text>
+  <rect x="535" y="214" width="132" height="34" rx="17" fill="#61e5b1"/>
+  <circle cx="554" cy="231" r="4" fill="#06231a"/>
+  <text x="565" y="236" class="status" fill="#06231a">CURRENT</text>
+
+  <text x="112" y="315" class="section">REGION</text>
+  <text x="240" y="315" class="code">de-muc-1</text>
+  <text x="112" y="359" class="section">AVAILABILITY ZONE</text>
+  <rect x="112" y="378" width="300" height="44" rx="10" fill="#0a1727" stroke="#29415b"/>
+  <text x="130" y="406" class="zone">de-muc-1a</text>
+  <text x="246" y="406" class="code">· simulated</text>
+
+  <line x1="112" y1="450" x2="668" y2="450" stroke="#29415b"/>
+
+  <rect x="112" y="474" width="132" height="36" rx="9" fill="#213b55"/>
+  <circle cx="132" cy="492" r="5" fill="#70a7ff"/>
+  <text x="145" y="498" class="role">Management</text>
+  <rect x="260" y="474" width="122" height="36" rx="8" fill="#213b55"/>
+  <text x="278" y="498" class="host">mgmt-01</text>
+
+  <rect x="112" y="530" width="132" height="36" rx="9" fill="#173f55"/>
+  <circle cx="132" cy="548" r="5" fill="#70d9ef"/>
+  <text x="145" y="554" class="role">Compute</text>
+  <rect x="260" y="530" width="112" height="36" rx="8" fill="#173f55"/>
+  <text x="276" y="554" class="host">cmp-01</text>
+  <rect x="382" y="530" width="112" height="36" rx="8" fill="#173f55"/>
+  <text x="398" y="554" class="host">cmp-02</text>
+
+  <rect x="112" y="586" width="132" height="36" rx="9" fill="#3a3154"/>
+  <circle cx="132" cy="604" r="5" fill="#c4a5fc"/>
+  <text x="145" y="610" class="role">Ceph</text>
+  <rect x="260" y="586" width="112" height="36" rx="8" fill="#3a3154"/>
+  <text x="276" y="610" class="host">ceph-01</text>
+  <rect x="382" y="586" width="112" height="36" rx="8" fill="#3a3154"/>
+  <text x="398" y="610" class="host">ceph-02</text>
+
+  <rect x="740" y="184" width="620" height="484" rx="24" fill="url(#timisoara-card)" stroke="#4a493f" stroke-width="1.5"/>
+  <path d="M764 184h572" stroke="#f6c76a" stroke-width="5" stroke-linecap="round"/>
+  <text x="772" y="239" class="location">Timișoara</text>
+  <text x="772" y="267" class="country">Romania · second laboratory</text>
+  <rect x="1200" y="214" width="128" height="34" rx="17" fill="#f6c76a"/>
+  <circle cx="1219" cy="231" r="4" fill="#2b210d"/>
+  <text x="1230" y="236" class="status" fill="#2b210d">PLANNED</text>
+
+  <text x="772" y="315" class="section">REGION</text>
+  <text x="900" y="315" class="code">ro-tsr-1</text>
+  <text x="772" y="359" class="section">AVAILABILITY ZONE</text>
+  <rect x="772" y="378" width="300" height="44" rx="10" fill="#111a27" stroke="#4a493f"/>
+  <text x="790" y="406" class="zone" fill="#f6c76a">ro-tsr-1a</text>
+  <text x="906" y="406" class="code">· simulated</text>
+
+  <line x1="772" y1="450" x2="1328" y2="450" stroke="#3a414c"/>
+  <rect x="772" y="478" width="556" height="124" rx="16" fill="#111d2c" stroke="#4a493f" stroke-dasharray="7 7"/>
+  <circle cx="1050" cy="518" r="15" fill="none" stroke="#9db0c8" stroke-width="2"/>
+  <path d="M1043 518h14M1050 511v14" stroke="#9db0c8" stroke-width="2" stroke-linecap="round"/>
+  <text x="1050" y="555" text-anchor="middle" class="role">Future hosts</text>
+  <text x="1050" y="579" text-anchor="middle" class="country">Infrastructure will appear here after deployment</text>
+
+  <line x1="80" y1="714" x2="1360" y2="714" stroke="#29415b"/>
+  <circle cx="91" cy="750" r="5" fill="#70a7ff"/>
+  <text x="108" y="755" class="note">Region and zone labels organize the laboratory; they do not create independent failure domains.</text>
+</svg>

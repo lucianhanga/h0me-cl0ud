@@ -21,6 +21,13 @@ The shared objective is to make each physical and software component play the sa
 
 The laboratory targets describe intended roles and directions. They are not mandatory SCS components, an approved bill of materials, or evidence that production-equivalent redundancy exists.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/cloud-topology-dark.svg">
+  <img src="images/cloud-topology-light.svg" alt="Current Munich and planned Timișoara regions. Munich uses mgmt-01 for management, cmp-01 and cmp-02 for compute, and ceph-01 and ceph-02 for Ceph.">
+</picture>
+
+The current Munich deployment and planned Timișoara deployment provide geographic context for the epics. Simulated zone labels do not satisfy production availability requirements by themselves.
+
 ## Working with epics
 
 - Keep each epic focused on its data-center role and its relationship with the other roles.
