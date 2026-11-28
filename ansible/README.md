@@ -2,9 +2,9 @@
 
 This Ansible configuration supports epic #2's initial monitoring increment:
 
-- installs Ubuntu's `prometheus-node-exporter` package on every inventory host;
+- installs Ubuntu's `prometheus-node-exporter` package on every current inventory host;
 - enables the exporter on TCP port `9100`; and
-- installs Prometheus on hosts in the `management` group and configures it to scrape every inventory host.
+- installs Prometheus on current hosts in the `management` group and configures it to scrape every current inventory host.
 
 The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, and `ceph-01`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Grafana, alerting, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
 
