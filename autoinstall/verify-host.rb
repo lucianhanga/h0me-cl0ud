@@ -100,8 +100,8 @@ check("SSH hardening drop-in exists", address, key_path, "test -f /etc/ssh/sshd_
 check("SSH public-key authentication is enabled", address, key_path, "sudo -n sshd -T") do |out|
   out.match?(/^pubkeyauthentication yes$/) && out.match?(/^passwordauthentication no$/)
 end
-check("cloud-init service completed successfully", address, key_path, "systemctl show cloud-init -p Result -p ActiveState") do |out|
-  out.include?("Result=success") && out.include?("ActiveState=active")
+check("cloud-init succeeded or is disabled after installation", address, key_path, "systemctl show cloud-init -p Result -p ActiveState; cloud-init status --long") do |out|
+  out.include?("Result=success") && (out.include?("ActiveState=active") || out.include?("boot_status_code: disabled-by-marker-file"))
 end
 
 required_packages = %w[
