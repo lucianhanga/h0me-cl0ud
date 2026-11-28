@@ -184,9 +184,9 @@ For geographical resilience, providers often operate independent storage cluster
 
 Simulated host groups can help a laboratory understand failure domains and AZ behavior, but they do not create independent physical infrastructure by themselves.
 
-The h0me-cl0ud topology below places all current hosts in Munich and identifies the planned Timișoara expansion. Its zones are simulated, not evidence of independent physical infrastructure.
+The h0me-cl0ud topology below places current hosts `mgmt-01`, `cmp-01`, and `ceph-01` in Munich, marks `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03` as planned Munich hosts, and identifies the planned Timișoara expansion. Its zones are simulated, not evidence of independent physical infrastructure.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/cloud-topology-dark.svg">
-  <img src="images/cloud-topology-light.svg" alt="h0me-cl0ud region-card diagram: Munich uses mgmt-01 for management, cmp-01 and cmp-02 for compute, and ceph-01 and ceph-02 for Ceph; Timișoara is planned.">
+  <img src="images/cloud-topology-light.svg" alt="h0me-cl0ud region-card diagram. Current Munich hosts: mgmt-01, cmp-01, ceph-01. Planned Munich hosts: mgmt-02, cmp-02, ceph-02, ceph-03. Timișoara is planned.">
 </picture>

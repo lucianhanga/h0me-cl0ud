@@ -21,10 +21,10 @@ Regions use `<country>-<site>-<deployment-number>`; availability zones append a 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/cloud-topology-dark.svg">
-  <img src="images/cloud-topology-light.svg" alt="Current Munich and planned Timișoara regions and zones. Munich hosts are mgmt-01 for management, cmp-01 and cmp-02 for compute, and ceph-01 and ceph-02 for Ceph.">
+  <img src="images/cloud-topology-light.svg" alt="Current Munich hosts are mgmt-01, cmp-01, and ceph-01. Planned Munich hosts are mgmt-02, cmp-02, ceph-02, and ceph-03. Timișoara is a planned region.">
 </picture>
 
-The diagram summarizes the current host inventory and the planned second location. It does not imply independent availability zones or regions beyond the laboratory's actual physical and operational isolation.
+The diagram distinguishes current hosts (`mgmt-01`, `cmp-01`, and `ceph-01`) from planned Munich hosts (`mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`) and shows the planned second location. It does not imply independent availability zones or regions beyond the laboratory's actual physical and operational isolation.
 
 A second independent deployment at the same site increments the deployment number, such as `de-muc-2`. Additional zones use successive letters, such as `de-muc-1b`. Availability zones are simulated until their required physical and operational independence exists.
 
@@ -35,6 +35,7 @@ cmp-01:
   ansible_host: 192.168.1.202
   region: de-muc-1
   availability_zone: de-muc-1a
+  deployment_status: current
 ```
 
 The address ledger remains responsible for provisioning identity and addresses. Wireless device names are detected at installation and verification time rather than stored as topology or provisioning metadata. Actual OpenStack region configuration belongs to the relevant topology epics, not to initial host installation.

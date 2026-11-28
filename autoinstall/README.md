@@ -65,7 +65,7 @@ nano autoinstall/hosts/mgmt-01/meta-data
 | Placeholder | Where it appears | Value to supply |
 | --- | --- | --- |
 | `REPLACE_WITH_UNIQUE_HOST_INSTANCE_ID` | `meta-data` | A unique, stable identifier for this installation. For `mgmt-01`, use `h0me-cl0ud-mgmt-01-001`. Changing it later makes cloud-init treat the system as a new instance. |
-| `REPLACE_WITH_HOSTNAME` | Both files | The same short hostname in both files: `mgmt-01`, `cmp-01`, `cmp-02`, `ceph-01`, or `ceph-02`. |
+| `REPLACE_WITH_HOSTNAME` | Both files | The same short hostname in both files: `mgmt-01`, `mgmt-02`, `cmp-01`, `cmp-02`, `ceph-01`, `ceph-02`, or `ceph-03`. |
 | `REPLACE_WITH_STATIC_IPV4_ADDRESS` | `user-data` | The static Wi-Fi IPv4 address without a prefix, such as `192.168.1.201`. The template appends `/24` and uses `192.168.1.1` for the gateway and DNS. |
 | `REPLACE_WITH_WIFI_INTERFACE` | `user-data` | Leave this placeholder unchanged. The first early command detects exactly one wireless device and renders its name into `/autoinstall.yaml` before Subiquity applies Netplan. Zero or multiple wireless devices stop with a clear error. Wi-Fi with the `networkd` backend must still be named directly; wildcard `match:` rules are not supported. |
 | `REPLACE_WITH_REAL_SHA512_CRYPT_PASSWORD_HASH` | `user-data` | The complete SHA-512-crypt hash, including one leading `$6$`. Do not paste the plaintext recovery password. |
@@ -354,15 +354,17 @@ The first `early-commands` entry detects exactly one wireless device through `/s
 7. The installer should proceed without the `Continue with autoinstall?` prompt, erase the internal disk, install Ubuntu, and reboot.
 8. Remove the installer USB at the final reboot so the host starts from its internal disk. The `CIDATA` dongle can also be removed after installation.
 
-The static addresses are:
+The current and planned static addresses are:
 
-| Host | Wi-Fi static IPv4 address |
-| --- | --- |
-| `mgmt-01` | `192.168.1.201` |
-| `cmp-01` | `192.168.1.202` |
-| `cmp-02` | `192.168.1.203` |
-| `ceph-01` | `192.168.1.204` |
-| `ceph-02` | `192.168.1.205` |
+| Host | Wi-Fi static IPv4 address | Status |
+| --- | --- | --- |
+| `mgmt-01` | `192.168.1.201` | Current |
+| `cmp-01` | `192.168.1.202` | Current |
+| `ceph-01` | `192.168.1.204` | Current |
+| `cmp-02` | `192.168.1.203` | Planned |
+| `ceph-02` | `192.168.1.205` | Planned |
+| `mgmt-02` | `192.168.1.206` | Planned |
+| `ceph-03` | `192.168.1.207` | Planned |
 
 Ensure these addresses cannot be assigned to another client, either by keeping them outside the FRITZ!Box dynamic DHCP pool or by reserving them. The hosts themselves do not request DHCP leases.
 
