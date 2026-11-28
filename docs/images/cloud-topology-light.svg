@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="800" viewBox="0 0 1440 800" role="img" aria-labelledby="title description">
   <title id="title">h0me-cl0ud geographic topology</title>
-  <desc id="description">Munich is the current region de-muc-1 with simulated availability zone de-muc-1a and management, compute, and Ceph hosts. Timișoara is the planned region ro-tsr-1 with simulated availability zone ro-tsr-1a and no deployed hosts.</desc>
+  <desc id="description">Munich is the current region de-muc-1 with simulated availability zone de-muc-1a. Its hosts are mgmt-01 for management, cmp-01 and cmp-02 for compute, and ceph-01 and ceph-02 for Ceph. Timișoara is the planned region ro-tsr-1 with simulated availability zone ro-tsr-1a and no deployed hosts.</desc>
   <defs>
     <radialGradient id="backdrop" cx="50%" cy="0%" r="85%">
       <stop offset="0%" stop-color="#e4eefb"/>

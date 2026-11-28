@@ -23,7 +23,7 @@ The laboratory targets describe intended roles and directions. They are not mand
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/cloud-topology-dark.svg">
-  <img src="images/cloud-topology-light.svg" alt="Current Munich region and planned Timișoara region, including their zones and host roles.">
+  <img src="images/cloud-topology-light.svg" alt="Current Munich and planned Timișoara regions. Munich uses mgmt-01 for management, cmp-01 and cmp-02 for compute, and ceph-01 and ceph-02 for Ceph.">
 </picture>
 
 The current Munich deployment and planned Timișoara deployment provide geographic context for the epics. Simulated zone labels do not satisfy production availability requirements by themselves.

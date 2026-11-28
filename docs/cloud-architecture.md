@@ -188,5 +188,5 @@ The h0me-cl0ud topology below places all current hosts in Munich and identifies 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/cloud-topology-dark.svg">
-  <img src="images/cloud-topology-light.svg" alt="h0me-cl0ud region-card diagram showing Munich's current management, compute, and Ceph hosts and the planned Timișoara region.">
+  <img src="images/cloud-topology-light.svg" alt="h0me-cl0ud region-card diagram: Munich uses mgmt-01 for management, cmp-01 and cmp-02 for compute, and ceph-01 and ceph-02 for Ceph; Timișoara is planned.">
 </picture>
