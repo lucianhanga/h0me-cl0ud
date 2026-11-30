@@ -5,6 +5,19 @@ section() {
   printf '\n== %s ==\n' "$1"
 }
 
+section "Cloud release"
+if [ -f /etc/h0me-cl0ud/release ]; then
+  cat /etc/h0me-cl0ud/release
+else
+  echo "Cloud release is not recorded"
+fi
+for package in prometheus-node-exporter prometheus openssh-server sysstat smartmontools; do
+  version=$(dpkg-query -W -f='${Version}' "$package" 2>/dev/null || true)
+  if [ -n "$version" ]; then
+    printf '%s=%s\n' "$package" "$version"
+  fi
+done
+
 section "System"
 hostname
 uptime

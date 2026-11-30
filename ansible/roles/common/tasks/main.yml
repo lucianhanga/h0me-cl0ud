@@ -70,6 +70,23 @@
     - sysstat
     - unattended-upgrades
 
+- name: Create the cloud release directory
+  ansible.builtin.file:
+    path: /etc/h0me-cl0ud
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Record the host cloud release
+  ansible.builtin.copy:
+    dest: /etc/h0me-cl0ud/release
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      H0ME_CLOUD_RELEASE={{ cloud_release }}
+
 - name: Install the host health command
   ansible.builtin.copy:
     src: h0me-health

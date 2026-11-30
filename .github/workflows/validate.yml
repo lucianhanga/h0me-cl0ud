@@ -1,0 +1,12 @@
+---
+name: Validate
+on:
+  push:
+  pull_request:
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate release and documentation consistency
+        run: ruby script/validate-release.rb

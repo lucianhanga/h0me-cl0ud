@@ -1,0 +1,85 @@
+---
+schema_version: 1
+release:
+  id: cloud-2026.11.0
+  version: 2026.11.0
+  scheme: calver
+  status: supported
+  released_at: "2026-11-30"
+components:
+  - name: common-host-baseline
+    label: common role
+    version: 0.1.0
+    scheme: semver
+    status: supported
+    released_at: "2026-11-30"
+    deployed_on: [mgmt-01, cmp-01, ceph-01]
+  - name: ubuntu
+    label: Ubuntu
+    version: 24.04.5 LTS
+    scheme: upstream
+    status: supported
+    released_at: "2026-11-30"
+    support_ends_at: "2029-05-31"
+    deployed_on: [mgmt-01, cmp-01, ceph-01]
+  - name: kernel
+    label: kernel
+    version: 6.8.0-151-generic
+    scheme: upstream
+    status: supported
+    released_at: "2026-11-30"
+    deployed_on: [mgmt-01, cmp-01, ceph-01]
+  - name: openssh
+    label: OpenSSH
+    version: 9.6p1
+    package_version: 1:9.6p1-3ubuntu13.20
+    scheme: upstream
+    status: supported
+    released_at: "2026-11-30"
+    deployed_on: [mgmt-01, cmp-01, ceph-01]
+  - name: prometheus-node-exporter
+    label: node exporter
+    version: 1.7.0-1ubuntu0.3
+    scheme: upstream
+    status: supported
+    released_at: "2026-11-30"
+    deployed_on: [cmp-01]
+  - name: prometheus
+    label: Prometheus
+    version: unverified
+    scheme: upstream
+    status: supported
+    released_at: "2026-11-30"
+    deployed_on: [mgmt-01]
+  - name: sysstat
+    label: sysstat
+    version: 12.6.1-2
+    scheme: upstream
+    status: supported
+    released_at: "2026-11-30"
+    deployed_on: [mgmt-01, cmp-01, ceph-01]
+  - name: smartmontools
+    label: smartmontools
+    version: 7.4-2build1
+    scheme: upstream
+    status: supported
+    released_at: "2026-11-30"
+    deployed_on: [mgmt-01, cmp-01, ceph-01]
+  - name: ceph
+    label: Ceph
+    version: planned
+    scheme: upstream
+    status: planned
+    deployed_on: []
+  - name: openstack
+    label: OpenStack
+    version: planned
+    scheme: upstream
+    status: planned
+    deployed_on: []
+  - name: kubernetes
+    label: Kubernetes
+    version: planned
+    scheme: upstream
+    status: planned
+    deployed_on: []
