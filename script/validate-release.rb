@@ -3,9 +3,10 @@ require "date"
 require "yaml"
 
 ROOT = File.expand_path("..", __dir__)
-MANIFEST_PATH = File.join(ROOT, "releases/manifest.yml")
-README_PATH = File.join(ROOT, "README.md")
-INVENTORY_PATH = File.join(ROOT, "ansible/inventory/hosts.yml")
+MANIFEST_PATH = ENV.fetch("RELEASE_MANIFEST", File.join(ROOT, "releases/manifest.yml"))
+README_PATH = ENV.fetch("RELEASE_README", File.join(ROOT, "README.md"))
+INVENTORY_PATH = ENV.fetch("RELEASE_INVENTORY", File.join(ROOT, "ansible/inventory/hosts.yml"))
+SEMVER = /\A(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?\z/
 
 def abort_with(message)
   warn "ERROR: #{message}"
@@ -29,20 +30,23 @@ abort_with("unsupported release status") unless valid_statuses.include?(release[
 
 def parse_date(value, field, context)
   return if value.nil?
-  abort_with("#{context}: #{field} must be an ISO date string") unless value.is_a?(String)
-  Date.iso8601(value)
+  abort_with("#{context}: #{field} must be an ISO calendar date") unless value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+  date = Date.iso8601(value)
+  abort_with("#{context}: invalid #{field}") unless date.strftime("%Y-%m-%d") == value
+  date
 rescue Date::Error
   abort_with("#{context}: invalid #{field}")
 end
 
 def validate_dates(item, context)
-  dates = {}
-  %w[released_at support_ends_at deprecated_at eol_at retire_after].each do |field|
-    dates[field] = parse_date(item[field], field, context)
-  end
-  %w[released_at deprecated_at eol_at retire_after].each_cons(2) do |earlier, later|
-    next unless dates[earlier] && dates[later]
+  fields = %w[released_at support_ends_at deprecated_at eol_at retire_after]
+  dates = fields.to_h { |field| [field, parse_date(item[field], field, context)] }
+  %w[released_at deprecated_at eol_at retire_after].select { |field| dates[field] }.each_cons(2) do |earlier, later|
     abort_with("#{context}: #{later} must not precede #{earlier}") if dates[later] < dates[earlier]
+  end
+  if dates["support_ends_at"]
+    abort_with("#{context}: support cannot end before release") if dates["released_at"] && dates["support_ends_at"] < dates["released_at"]
+    abort_with("#{context}: support cannot end after EOL") if dates["eol_at"] && dates["support_ends_at"] > dates["eol_at"]
   end
 end
 
@@ -73,9 +77,20 @@ validate_component = lambda do |component|
   abort_with("#{context}: invalid status") unless valid_statuses.include?(component["status"])
   abort_with("#{context}: invalid version scheme") unless %w[semver calver upstream].include?(component["scheme"])
   abort_with("#{context}: deployed_on must be an array") unless component["deployed_on"].is_a?(Array)
-  abort_with("#{context}: planned components cannot be deployed") if component["status"] == "planned" && !component["deployed_on"].empty?
+  case component["status"]
+  when "planned"
+    abort_with("#{context}: planned components must use version planned") unless component["version"] == "planned"
+    abort_with("#{context}: planned components cannot be deployed") unless component["deployed_on"].empty?
+    abort_with("#{context}: planned components cannot have a release date") if component["released_at"]
+  when "supported"
+    abort_with("#{context}: supported components must be deployed") if component["deployed_on"].empty?
+  when "retired"
+    abort_with("#{context}: retired components cannot remain deployed") unless component["deployed_on"].empty?
+    abort_with("#{context}: retired components require retire_after") unless component["retire_after"]
+  end
+  abort_with("#{context}: non-planned components cannot use version planned") if component["status"] != "planned" && component["version"] == "planned"
   if component["scheme"] == "semver"
-    abort_with("#{context}: invalid SemVer") unless component["version"].match?(/\A(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?\z/)
+    abort_with("#{context}: invalid SemVer") unless component["version"].match?(SEMVER)
   end
   validate_dates(component, context)
   component["deployed_on"].each do |hostname|
