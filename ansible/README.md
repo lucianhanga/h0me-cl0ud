@@ -1,6 +1,17 @@
-# Ansible host monitoring
+# Ansible bare-metal baseline and monitoring
 
-This Ansible configuration supports epic #2's initial monitoring increment:
+The `common` role provides the shared baseline for every current bare-metal host:
+
+- administration and diagnostic tools, including `iotop`, `iftop`, `ncdu`, `mtr`, `dnsutils`, `pciutils`, and `tcpdump`;
+- hardware and performance health collection through `sysstat`, SMART/NVMe, and `lm-sensors`;
+- persistent systemd journal storage;
+- `chrony`, `smartmontools`, `sysstat`, and `unattended-upgrades` services;
+- security updates with automatic reboots explicitly disabled; and
+- `/usr/local/sbin/h0me-health`, a read-only summary of system, filesystem, network, time, sensor, disk, update, and reboot status.
+
+The role never runs `sensors-detect`, changes firewall rules, or installs compute/Ceph services. Unsupported hardware capabilities are reported by the health command rather than treated as installation failures.
+
+This Ansible configuration also supports the monitoring increment:
 
 - installs Ubuntu's `prometheus-node-exporter` package on every current inventory host;
 - enables the exporter on TCP port `9100`; and
@@ -17,6 +28,63 @@ The inventory distinguishes current and planned hosts with `deployment_status`. 
 - Internet access on the hosts for Ubuntu packages.
 
 No private key, Wi-Fi passphrase, sudo password, or other secret is stored in this directory.
+
+## Host-management shortcut
+
+The `h0me-host` wrapper removes the repeated playbook, limit, and private-key parameters:
+
+```bash
+./h0me-host list
+./h0me-host check cmp-01
+./h0me-host apply cmp-01
+./h0me-host site cmp-01
+./h0me-host health cmp-01
+./h0me-host verify cmp-01 --reset-host-key
+```
+
+Use `all` instead of a hostname to target every current host with `check`, `apply`, or `site`; `health` and `verify` require one hostname. Unknown and planned hosts are rejected. The verify action uses the same `.env` private-key override as every other wrapper action.
+
+By default the wrapper uses `~/.ssh/h0me_cloud_admin`. To override it, copy `.env.example` to `.env`, set `H0ME_CLOUD_SSH_PRIVATE_KEY` to the private key's absolute path, and restrict the file to your account:
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+The `.env` file is Git-ignored and is parsed as data, never executed. Store only the key path, not private-key contents or passwords.
+
+## Apply the common baseline
+
+Run commands from this `ansible/` directory. Check one host first, then apply only to that host:
+
+```bash
+ansible-playbook playbooks/common.yml --check --diff --limit cmp-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/common.yml --limit cmp-01 --private-key ~/.ssh/h0me_cloud_admin
+```
+
+Verify the result and repeat the second command to confirm idempotence:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 'sudo h0me-health'
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 'systemctl is-active chrony smartmontools sysstat unattended-upgrades'
+```
+
+After applying `site.yml`, verify the additional monitoring service separately:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 'systemctl is-active prometheus-node-exporter'
+```
+
+Apply the same baseline to the other current hosts independently:
+
+```bash
+ansible-playbook playbooks/common.yml --check --diff --limit ceph-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/common.yml --limit ceph-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/common.yml --check --diff --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/common.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin
+```
+
+Use `playbooks/site.yml` only when also applying monitoring. It imports the common baseline before the monitoring roles, so running both `common.yml` and `site.yml` does not duplicate the role within either playbook.
 
 ## Validate and apply
 
@@ -51,3 +119,43 @@ curl http://192.168.1.201:9090/-/ready
 Open `http://192.168.1.201:9090/targets` and verify that all three current `node` targets are `UP`. Planned hosts must not appear as scrape targets until their status changes to `current`. A successful Ansible run alone does not prove that all scrape targets are reachable.
 
 Both node exporter and this initial Prometheus configuration listen without authentication. Use them only on the trusted laboratory network and restrict their exposure when the management VLAN and firewall design is implemented.
+
+## Connectivity troubleshooting
+
+### Public-key authentication is rejected
+
+`Permission denied (publickey,password)` means the host did not accept the offered key; it is separate from host-key verification. Confirm that the wrapper uses the intended private key and compare its public half with the host's `/home/cloudadmin/.ssh/authorized_keys`. Do not compare against an unrelated key pair generated on the host.
+
+With local access, check the account, permissions, and effective SSH policy:
+
+```bash
+id cloudadmin
+sudo ssh-keygen -lf /home/cloudadmin/.ssh/authorized_keys
+sudo stat -c '%U %G %a %n' /home/cloudadmin/.ssh /home/cloudadmin/.ssh/authorized_keys
+sudo sshd -T | grep -E 'pubkeyauthentication|passwordauthentication|authorizedkeysfile|allowusers|denyusers'
+sudo journalctl _COMM=sshd --since "30 minutes ago" --no-pager
+```
+
+The `.ssh` directory should be owned by `cloudadmin` with mode `700`, and `authorized_keys` with mode `600`. `pubkeyauthentication yes` is effective even when the stock configuration line is commented. If the account or effective policy is still unclear, check `sudo passwd -S cloudadmin`, `sudo chage -l cloudadmin`, and conditional SSH `Match` rules. Never print `/etc/shadow` or private-key contents into an issue.
+
+### The remote host key changed
+
+`REMOTE HOST IDENTIFICATION HAS CHANGED` means the presented host key differs from the cached key. A normal package installation or reboot does not regenerate host keys. Reinstalls intentionally change them; repeated unexplained changes can indicate an IP conflict, another installation, or a different device answering the address.
+
+Before resetting anything, capture the presented key and network mapping:
+
+```bash
+ssh-keyscan -T 3 -t ed25519 192.168.1.201 2>/dev/null | ssh-keygen -lf -
+arp -n 192.168.1.201
+```
+
+Replace the example address with the affected host. Compare the results with the physical host. After confirming an intentional reinstall, remove only that host's cached key and verify it:
+
+```bash
+./h0me-host verify mgmt-01 --reset-host-key
+./h0me-host check mgmt-01
+```
+
+Never use `StrictHostKeyChecking=no`, `UserKnownHostsFile=/dev/null`, or automatic key replacement to suppress this warning. The `common` role does not change host keys, restart SSH, or run cloud-init, so a mismatch after applying it must not be attributed to the role without evidence.
+
+The later SSH certificate work should also evaluate a host certificate authority. Trusted host certificates would allow intentional key replacement after reinstall without manually updating each client's `known_hosts` file.

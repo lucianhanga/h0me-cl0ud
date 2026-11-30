@@ -1,0 +1,82 @@
+#!/usr/bin/env ruby
+require "yaml"
+
+def usage
+  puts <<~USAGE
+    Usage: h0me-host ACTION [HOST|all]
+
+    Actions:
+      check   Preview the common baseline with --check --diff
+      apply   Apply the common baseline
+      site    Apply the common baseline and monitoring roles
+      health  Run sudo h0me-health on one host
+      verify  Verify one host; optionally pass --reset-host-key after reinstall
+      list    List current hosts
+
+    Set H0ME_CLOUD_SSH_PRIVATE_KEY in ansible/.env to override the default key path.
+  USAGE
+end
+
+def load_env(path)
+  return unless File.file?(path)
+
+  File.foreach(path).with_index(1) do |line, line_number|
+    content = line.strip
+    next if content.empty? || content.start_with?("#")
+
+    content = content.sub(/\Aexport\s+/, "")
+    key, value = content.split("=", 2)
+    abort "Invalid .env entry at line #{line_number}" unless key&.match?(/\A[A-Za-z_][A-Za-z0-9_]*\z/) && value
+    parsed = YAML.safe_load("value: #{value.strip}", aliases: false)["value"]
+    abort "Non-string .env value at line #{line_number}" unless parsed.is_a?(String)
+    ENV[key] = parsed
+  end
+end
+
+action = ARGV.shift
+if action.nil? || %w[help --help -h].include?(action)
+  usage
+  exit action.nil? ? 1 : 0
+end
+
+if action == "list"
+  inventory = YAML.safe_load(File.read(File.join(__dir__, "inventory/hosts.yml")), aliases: true)
+  puts inventory.dig("all", "children", "current", "hosts").keys.sort
+  exit 0
+end
+
+hostname = ARGV.shift || "all"
+reset_host_key = ARGV.delete("--reset-host-key")
+abort "usage: h0me-host #{action} [HOST|all]" unless ARGV.empty?
+abort "Unknown action: #{action}" unless %w[check apply site health verify].include?(action)
+abort "--reset-host-key is valid only with verify" if reset_host_key && action != "verify"
+
+Dir.chdir(__dir__)
+inventory = YAML.safe_load(File.read("inventory/hosts.yml"), aliases: true)
+children = inventory.dig("all", "children")
+current_hosts = children.dig("current", "hosts").keys.sort
+abort "Unknown or planned host: #{hostname}" unless hostname == "all" || current_hosts.include?(hostname)
+abort "health requires one hostname" if action == "health" && hostname == "all"
+abort "verify requires one hostname" if action == "verify" && hostname == "all"
+
+load_env(File.join(__dir__, ".env"))
+key_path = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me_cloud_admin"))
+abort "SSH private key not found: #{key_path}" unless File.file?(key_path)
+
+if action == "verify"
+  arguments = [File.join(__dir__, "../autoinstall/verify-host.rb"), hostname]
+  arguments << "--reset-host-key" if reset_host_key
+  exec(*arguments)
+end
+
+if action == "health"
+  address = children.values.map { |group| group.dig("hosts", hostname, "ansible_host") }.compact.first
+  abort "No address for #{hostname}" unless address
+  exec "ssh", "-i", key_path, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "cloudadmin@#{address}", "sudo h0me-health"
+end
+
+playbook = action == "site" ? "playbooks/site.yml" : "playbooks/common.yml"
+arguments = ["ansible-playbook", playbook]
+arguments.concat(["--check", "--diff"]) if action == "check"
+arguments.concat(["--limit", hostname, "--private-key", key_path])
+exec(*arguments)

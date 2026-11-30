@@ -435,6 +435,16 @@ Validate `mgmt-01` completely before reusing the template for other hosts. Wi-Fi
 | `netplan apply` returns exit status 1 | Let the installer finish its error handler, then inspect `installer-logs` on the `CIDATA` dongle as described below. Do not guess from the exit status alone. |
 | SSH fails after installation | Use the monitor and local recovery account to check `ip -br addr`, `ip route`, and `sudo netplan status`. Check Wi-Fi credentials, chipset support, and address conflicts. |
 
+### SSH authentication and host identity
+
+For `Permission denied (publickey,password)`, compare the public half of the configured private key with `/home/cloudadmin/.ssh/authorized_keys` on the host. With local access, verify the account, key fingerprint, ownership, modes (`0700` for `.ssh`, `0600` for `authorized_keys`), effective `sshd` policy, account expiration, and SSH logs. `passwordauthentication no` is intentional, and a commented stock `PubkeyAuthentication yes` line still uses the enabled default.
+
+For `REMOTE HOST IDENTIFICATION HAS CHANGED`, first capture the presented fingerprint and address mapping with `ssh-keyscan` and `arp`. Do not silently disable host-key checking or automatically replace cached keys. Normal package updates and reboots do not regenerate host keys; repeated changes may indicate a reinstall, another installation, or an IP address conflict.
+
+After physically confirming an intentional reinstall, run `./h0me-host verify HOSTNAME --reset-host-key` from the `ansible/` directory to remove only that host's stale entry and verify the current host. This wrapper action honors the same `.env` private-key override as the other host-management actions. Reserve static addresses in the FRITZ!Box and investigate any recurring fingerprint or MAC-address change before resetting trust again.
+
+See `ansible/README.md` for the equivalent `h0me-host` workflow and detailed local diagnostic commands.
+
 ## Collect installer logs without a keyboard
 
 When installation fails, `error-commands` mounts the `CIDATA` volume if necessary and creates a separate directory for that run. Sessions no longer overwrite one another:

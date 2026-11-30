@@ -1,0 +1,11 @@
+---
+- name: Restart systemd journald
+  ansible.builtin.service:
+    name: systemd-journald
+    state: restarted
+
+- name: Restart sysstat
+  ansible.builtin.service:
+    name: sysstat
+    state: restarted
+  when: "'sysstat.service' in ansible_facts.services"
