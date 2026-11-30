@@ -4,6 +4,23 @@ A documentation-first home laboratory for learning about [Sovereign Cloud Stack 
 
 The laboratory aims to reproduce the **roles and interactions** of cloud infrastructure components at home-lab scale. It does not aim to reproduce production capacity, production-grade availability, or an SCS-certified environment.
 
+## Component versions
+
+[![Cloud release 2026.11.0](https://img.shields.io/badge/cloud-2026.11.0-blue.svg)](docs/versioning.md)
+[![Common role 0.1.0](https://img.shields.io/badge/common_role-0.1.0-blue.svg)](docs/versioning.md)
+[![Ubuntu 24.04.5 LTS](https://img.shields.io/badge/ubuntu-24.04.5_lts-orange.svg)](docs/versioning.md)
+[![Kernel 6.8.0-151-generic](https://img.shields.io/badge/kernel-6.8.0--151--generic-blue.svg)](docs/versioning.md)
+[![OpenSSH 9.6p1](https://img.shields.io/badge/openssh-9.6p1-blue.svg)](docs/versioning.md)
+[![Node exporter 1.7.0-1ubuntu0.3](https://img.shields.io/badge/node_exporter-1.7.0--1ubuntu0.3-blue.svg)](docs/versioning.md)
+[![Prometheus unverified](https://img.shields.io/badge/prometheus-unverified-lightgrey.svg)](docs/versioning.md)
+[![sysstat 12.6.1-2](https://img.shields.io/badge/sysstat-12.6.1--2-blue.svg)](docs/versioning.md)
+[![smartmontools 7.4-2build1](https://img.shields.io/badge/smartmontools-7.4--2build1-blue.svg)](docs/versioning.md)
+[![Ceph planned](https://img.shields.io/badge/ceph-planned-lightgrey.svg)](docs/versioning.md)
+[![OpenStack planned](https://img.shields.io/badge/openstack-planned-lightgrey.svg)](docs/versioning.md)
+[![Kubernetes planned](https://img.shields.io/badge/kubernetes-planned-lightgrey.svg)](docs/versioning.md)
+
+Badges reflect the declared release in `releases/manifest.yml`, not live host convergence. See [Versioning and component lifecycle](docs/versioning.md) for the validation and update rules.
+
 ## Documentation
 
 - [Sovereign Cloud Stack overview](docs/scs-overview.md) — digital sovereignty, SCS principles, reference technologies, and the European ecosystem.
@@ -11,6 +28,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 - [Home-lab context](docs/lab-context.md) — the proposed mapping from data-center roles to laboratory roles, limitations, and open decisions.
 - [Implementation epics](docs/implementation-epics.md) — the ten project epics that implement the laboratory role mapping.
 - [Host onboarding](docs/host-onboarding.md) — epic #2's baseline for automated provisioning, secure access, role-specific VLANs, and monitoring.
+- [Versioning and component lifecycle](docs/versioning.md) — component versions, immutable cloud releases, upgrade strategies, and retirement rules.
 - [Headless Ubuntu autoinstall](autoinstall/README.md) — unattended installer and NoCloud dongles with static Wi-Fi-based simulated OOB access.
 - [Ansible bare-metal baseline and monitoring](ansible/README.md) — common host configuration, health collection, node exporter on current hosts, and Prometheus collection on `mgmt-01`.
 

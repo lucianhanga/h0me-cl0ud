@@ -7,7 +7,7 @@ The `common` role provides the shared baseline for every current bare-metal host
 - persistent systemd journal storage;
 - `chrony`, `smartmontools`, `sysstat`, and `unattended-upgrades` services;
 - security updates with automatic reboots explicitly disabled; and
-- `/usr/local/sbin/h0me-health`, a read-only summary of system, filesystem, network, time, sensor, disk, update, and reboot status.
+- `/usr/local/sbin/h0me-health`, a read-only summary of cloud release, component versions, system, filesystem, network, time, sensor, disk, update, and reboot status.
 
 The role never runs `sensors-detect`, changes firewall rules, or installs compute/Ceph services. Unsupported hardware capabilities are reported by the health command rather than treated as installation failures.
 
