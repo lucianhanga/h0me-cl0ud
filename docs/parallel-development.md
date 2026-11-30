@@ -81,4 +81,6 @@ ruby script/worktree.rb remove docs/example-topic
 git branch -d docs/example-topic
 ```
 
-The helper never force-removes a worktree. If removal reports modifications or untracked files, inspect and preserve them before trying again. Do not delete another session's worktree or branch while it is active.
+The helper never force-removes a worktree. It also refuses removal when ignored files are present, because Git can otherwise delete ignored `.env`, private provisioning files, or logs without reporting them as ordinary changes. Preserve or explicitly remove those files before cleanup. If issue integration fails after creation, fix the GitHub problem and rerun the same `new TOPIC --issue NUMBER` command; an existing workspace retries only that integration. Do not delete another session's worktree or branch while it is active.
+
+A squash or rebase merge replaces the topic commits, so `git branch -d` can refuse even after the PR merges. If that happens, verify the PR is `MERGED` with `gh pr view TOPIC --json state`, remove the clean worktree, and use `git branch -D TOPIC` only for that intentionally merged topic. Never force-delete an active or unmerged branch.

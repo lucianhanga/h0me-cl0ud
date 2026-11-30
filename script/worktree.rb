@@ -50,7 +50,7 @@ def project_owner
 end
 
 def project_item(issue_url, owner)
-  items = JSON.parse(capture("gh", "project", "item-list", PROJECT_NUMBER, "--owner", owner, "--format", "json")).fetch("items")
+  items = JSON.parse(capture("gh", "project", "item-list", PROJECT_NUMBER, "--owner", owner, "--limit", "1000", "--format", "json")).fetch("items")
   items.find { |item| item.dig("content", "url") == issue_url }
 end
 
@@ -88,18 +88,27 @@ when "new"
   abort "new requires TOPIC" unless topic
   abort "main is not a topic branch" if topic == "main"
   abort "Invalid topic branch" unless system("git", "-C", ROOT, "check-ref-format", "--branch", topic)
-  issue = ARGV.include?("--issue") ? ARGV[ARGV.index("--issue") + 1] : nil
+  issue_flag = ARGV.include?("--issue")
+  issue = issue_flag ? ARGV[ARGV.index("--issue") + 1] : nil
   remaining = ARGV.reject { |argument| argument == "--issue" || argument == issue }
   abort "Usage: new TOPIC [--issue ISSUE_NUMBER]" unless remaining.empty?
-  abort "--issue requires a numeric issue" if issue && !issue.match?(/\A[1-9]\d*\z/)
+  abort "--issue requires a following numeric issue" if issue_flag && !issue&.match?(/\A[1-9]\d*\z/)
   path = File.join(WORKTREE_ROOT, topic.tr("/", "-"))
-  abort "Workspace already exists: #{path}" if File.exist?(path)
-  abort "Topic is already checked out" if worktrees.any? { |worktree| worktree["branch"] == "refs/heads/#{topic}" }
-  git "fetch", "origin", "main"
-  if branch_exists?(topic)
-    git "worktree", "add", path, topic
+  existing = worktrees.find { |worktree| worktree["branch"] == "refs/heads/#{topic}" }
+  if File.exist?(path) || existing
+    abort "Workspace or branch is already in use" unless issue && existing && existing["worktree"] == path
+    puts "Workspace exists; retrying issue integration"
   else
-    git "worktree", "add", path, "-b", topic, "origin/main"
+    if issue
+      abort "gh is required for --issue" unless system("which", "gh", out: File::NULL, err: File::NULL)
+      run "gh", "issue", "view", issue, "--json", "url", out: File::NULL
+    end
+    git "fetch", "origin", "--prune"
+    if branch_exists?(topic)
+      git "worktree", "add", path, topic
+    else
+      git "worktree", "add", path, "-b", topic, "origin/main"
+    end
   end
   mark_issue_in_progress(issue, topic) if issue
   puts "Workspace ready: #{path}"
@@ -109,7 +118,10 @@ when "remove"
   abort "remove requires one TOPIC" unless topic && ARGV.empty?
   selected = worktrees.select { |worktree| worktree["branch"] == "refs/heads/#{topic}" }
   abort "No worktree for #{topic}" unless selected.length == 1
-  git "worktree", "remove", selected.first.fetch("worktree")
+  path = selected.first.fetch("worktree")
+  ignored = capture("git", "-C", path, "status", "--porcelain", "--ignored")
+  abort "Workspace contains ignored files; preserve or remove them explicitly before cleanup" if ignored.lines.any? { |line| line.start_with?("!!") }
+  git "worktree", "remove", path
   puts "Removed clean workspace for #{topic}; its branch is preserved."
 else
   usage
