@@ -55,11 +55,15 @@
       ENABLED="true"
   notify: Restart sysstat
 
+- name: Load available service units
+  ansible.builtin.service_facts:
+
 - name: Enable common host services
   ansible.builtin.service:
     name: "{{ item }}"
     enabled: true
     state: started
+  when: item + ".service" in ansible_facts.services
   loop:
     - chrony
     - smartd

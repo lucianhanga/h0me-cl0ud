@@ -38,10 +38,14 @@ fi
 
 section "SMART disk health"
 if command -v smartctl >/dev/null 2>&1; then
-  smartctl --scan-open 2>/dev/null | while read -r device _rest; do
-    [ -n "$device" ] || continue
-    printf '\n%s\n' "$device"
-    smartctl -H "$device" 2>&1 || true
+  smartctl --scan-open 2>/dev/null | while IFS= read -r scan; do
+    scan=${scan%%#*}
+    [ -n "${scan//[[:space:]]/}" ] || continue
+    set -f
+    set -- $scan
+    set +f
+    printf '\n%s\n' "$*"
+    smartctl -H "$@" 2>&1 || true
   done
 else
   echo "smartctl is unavailable"

@@ -8,3 +8,4 @@
   ansible.builtin.service:
     name: sysstat
     state: restarted
+  when: "'sysstat.service' in ansible_facts.services"
