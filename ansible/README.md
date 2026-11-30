@@ -29,6 +29,29 @@ The inventory distinguishes current and planned hosts with `deployment_status`. 
 
 No private key, Wi-Fi passphrase, sudo password, or other secret is stored in this directory.
 
+## Host-management shortcut
+
+The `h0me-host` wrapper removes the repeated playbook, limit, and private-key parameters:
+
+```bash
+./h0me-host list
+./h0me-host check cmp-01
+./h0me-host apply cmp-01
+./h0me-host site cmp-01
+./h0me-host health cmp-01
+```
+
+Use `all` instead of a hostname to target every current host with `check`, `apply`, or `site`; `health` requires one hostname. Unknown and planned hosts are rejected.
+
+By default the wrapper uses `~/.ssh/h0me_cloud_admin`. To override it, copy `.env.example` to `.env`, set `H0ME_CLOUD_SSH_PRIVATE_KEY` to the private key's absolute path, and restrict the file to your account:
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+The `.env` file is Git-ignored and is parsed as data, never executed. Store only the key path, not private-key contents or passwords.
+
 ## Apply the common baseline
 
 Run commands from this `ansible/` directory. Check one host first, then apply only to that host:
