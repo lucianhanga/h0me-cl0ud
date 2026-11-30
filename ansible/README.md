@@ -110,13 +110,13 @@ ansible-playbook playbooks/site.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cl
 Check one exporter from each host type, then confirm the Prometheus server:
 
 ```bash
-curl http://192.168.1.201:9100/metrics
+curl http://192.168.1.208:9100/metrics
 curl http://192.168.1.202:9100/metrics
 curl http://192.168.1.204:9100/metrics
-curl http://192.168.1.201:9090/-/ready
+curl http://192.168.1.208:9090/-/ready
 ```
 
-Open `http://192.168.1.201:9090/targets` and verify that all three current `node` targets are `UP`. Planned hosts must not appear as scrape targets until their status changes to `current`. A successful Ansible run alone does not prove that all scrape targets are reachable.
+Open `http://192.168.1.208:9090/targets` and verify that all three current `node` targets are `UP`. Planned hosts must not appear as scrape targets until their status changes to `current`. A successful Ansible run alone does not prove that all scrape targets are reachable.
 
 Both node exporter and this initial Prometheus configuration listen without authentication. Use them only on the trusted laboratory network and restrict their exposure when the management VLAN and firewall design is implemented.
 
@@ -145,8 +145,8 @@ The `.ssh` directory should be owned by `cloudadmin` with mode `700`, and `autho
 Before resetting anything, capture the presented key and network mapping:
 
 ```bash
-ssh-keyscan -T 3 -t ed25519 192.168.1.201 2>/dev/null | ssh-keygen -lf -
-arp -n 192.168.1.201
+ssh-keyscan -T 3 -t ed25519 192.168.1.208 2>/dev/null | ssh-keygen -lf -
+arp -n 192.168.1.208
 ```
 
 Replace the example address with the affected host. Compare the results with the physical host. After confirming an intentional reinstall, remove only that host's cached key and verify it:
