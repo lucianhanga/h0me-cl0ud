@@ -112,3 +112,43 @@ curl http://192.168.1.201:9090/-/ready
 Open `http://192.168.1.201:9090/targets` and verify that all three current `node` targets are `UP`. Planned hosts must not appear as scrape targets until their status changes to `current`. A successful Ansible run alone does not prove that all scrape targets are reachable.
 
 Both node exporter and this initial Prometheus configuration listen without authentication. Use them only on the trusted laboratory network and restrict their exposure when the management VLAN and firewall design is implemented.
+
+## Connectivity troubleshooting
+
+### Public-key authentication is rejected
+
+`Permission denied (publickey,password)` means the host did not accept the offered key; it is separate from host-key verification. Confirm that the wrapper uses the intended private key and compare its public half with the host's `/home/cloudadmin/.ssh/authorized_keys`. Do not compare against an unrelated key pair generated on the host.
+
+With local access, check the account, permissions, and effective SSH policy:
+
+```bash
+id cloudadmin
+sudo ssh-keygen -lf /home/cloudadmin/.ssh/authorized_keys
+sudo stat -c '%U %G %a %n' /home/cloudadmin/.ssh /home/cloudadmin/.ssh/authorized_keys
+sudo sshd -T | grep -E 'pubkeyauthentication|passwordauthentication|authorizedkeysfile|allowusers|denyusers'
+sudo journalctl _COMM=sshd --since "30 minutes ago" --no-pager
+```
+
+The `.ssh` directory should be owned by `cloudadmin` with mode `700`, and `authorized_keys` with mode `600`. `pubkeyauthentication yes` is effective even when the stock configuration line is commented. If the account or effective policy is still unclear, check `sudo passwd -S cloudadmin`, `sudo chage -l cloudadmin`, and conditional SSH `Match` rules. Never print `/etc/shadow` or private-key contents into an issue.
+
+### The remote host key changed
+
+`REMOTE HOST IDENTIFICATION HAS CHANGED` means the presented host key differs from the cached key. A normal package installation or reboot does not regenerate host keys. Reinstalls intentionally change them; repeated unexplained changes can indicate an IP conflict, another installation, or a different device answering the address.
+
+Before resetting anything, capture the presented key and network mapping:
+
+```bash
+ssh-keyscan -T 3 -t ed25519 192.168.1.201 2>/dev/null | ssh-keygen -lf -
+arp -n 192.168.1.201
+```
+
+Replace the example address with the affected host. Compare the results with the physical host. After confirming an intentional reinstall, remove only that host's cached key and verify it:
+
+```bash
+../autoinstall/verify-host.rb mgmt-01 --reset-host-key
+./h0me-host check mgmt-01
+```
+
+Never use `StrictHostKeyChecking=no`, `UserKnownHostsFile=/dev/null`, or automatic key replacement to suppress this warning. The `common` role does not change host keys, restart SSH, or run cloud-init, so a mismatch after applying it must not be attributed to the role without evidence.
+
+The later SSH certificate work should also evaluate a host certificate authority. Trusted host certificates would allow intentional key replacement after reinstall without manually updating each client's `known_hosts` file.

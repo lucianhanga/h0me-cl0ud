@@ -62,6 +62,8 @@ Detailed tasks and implementation choices will be refined in issues linked to ep
 
 SSH certificate authentication is the intended mechanism for administrative and Ansible access. The implementation must define how the SSH certificate authority is protected and how certificates are issued, rotated, and revoked.
 
+The certificate design should also evaluate host certificates signed by a trusted host CA. That would let an intentionally reinstalled host replace its SSH key without requiring every administration machine to replace a cached host key. Until then, `verify-host.rb --reset-host-key` is the explicit recovery path after physical confirmation; automation must never bypass host-key verification or replace keys automatically.
+
 Certificate authentication replaces ordinary password-based automation access; it should not be treated as a substitute for protecting the signing authority or the automation account.
 
 ### Passwordless sudo for automation
