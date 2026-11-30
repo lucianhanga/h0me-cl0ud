@@ -66,7 +66,7 @@ nano autoinstall/hosts/mgmt-01/meta-data
 | --- | --- | --- |
 | `REPLACE_WITH_UNIQUE_HOST_INSTANCE_ID` | `meta-data` | A unique, stable identifier for this installation. For `mgmt-01`, use `h0me-cl0ud-mgmt-01-001`. Changing it later makes cloud-init treat the system as a new instance. |
 | `REPLACE_WITH_HOSTNAME` | Both files | The same short hostname in both files: `mgmt-01`, `mgmt-02`, `cmp-01`, `cmp-02`, `ceph-01`, `ceph-02`, or `ceph-03`. |
-| `REPLACE_WITH_STATIC_IPV4_ADDRESS` | `user-data` | The static Wi-Fi IPv4 address without a prefix, such as `192.168.1.201`. The template appends `/24` and uses `192.168.1.1` for the gateway and DNS. |
+| `REPLACE_WITH_STATIC_IPV4_ADDRESS` | `user-data` | The static Wi-Fi IPv4 address without a prefix, such as `192.168.1.208`. The template appends `/24` and uses `192.168.1.1` for the gateway and DNS. |
 | `REPLACE_WITH_WIFI_INTERFACE` | `user-data` | Leave this placeholder unchanged. The first early command detects exactly one wireless device and renders its name into `/autoinstall.yaml` before Subiquity applies Netplan. Zero or multiple wireless devices stop with a clear error. Wi-Fi with the `networkd` backend must still be named directly; wildcard `match:` rules are not supported. |
 | `REPLACE_WITH_REAL_SHA512_CRYPT_PASSWORD_HASH` | `user-data` | The complete SHA-512-crypt hash, including one leading `$6$`. Do not paste the plaintext recovery password. |
 | `REPLACE_WITH_YOUR_REAL_PUBLIC_KEY` | `user-data` | Only the long base64 key material from `~/.ssh/h0me_cloud_admin.pub`, or replace the entire list item with the complete public-key line. Never use the private key. |
@@ -126,7 +126,7 @@ The validator uses Ruby's standard YAML library and checks YAML syntax, unresolv
 Expected output:
 
 ```text
-Valid mgmt-01: user-data and meta-data match the address ledger (192.168.1.201/24).
+Valid mgmt-01: user-data and meta-data match the address ledger (192.168.1.208/24).
 ```
 
 Also check for unresolved placeholders:
@@ -358,7 +358,7 @@ The current and planned static addresses are:
 
 | Host | Wi-Fi static IPv4 address | Status |
 | --- | --- | --- |
-| `mgmt-01` | `192.168.1.201` | Current |
+| `mgmt-01` | `192.168.1.208` | Current |
 | `cmp-01` | `192.168.1.202` | Current |
 | `ceph-01` | `192.168.1.204` | Current |
 | `cmp-02` | `192.168.1.203` | Planned |
@@ -373,8 +373,8 @@ Ensure these addresses cannot be assigned to another client, either by keeping t
 With Ethernet disconnected, validate the Wi-Fi connection from the administration machine:
 
 ```bash
-ping 192.168.1.201
-ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.201
+ping 192.168.1.208
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208
 ```
 
 On the installed host:
@@ -389,7 +389,7 @@ sudo -n whoami
 
 Expected results:
 
-- Wi-Fi address `192.168.1.201/24`;
+- Wi-Fi address `192.168.1.208/24`;
 - default route through `192.168.1.1`;
 - DNS server `192.168.1.1`; and
 - `sudo -n whoami` prints `root`.
@@ -413,7 +413,7 @@ autoinstall/verify-host.rb mgmt-01 --reset-host-key
 A successful run ends with:
 
 ```text
-All host verification checks passed for mgmt-01 (192.168.1.201).
+All host verification checks passed for mgmt-01 (192.168.1.208).
 ```
 
 Validate `mgmt-01` completely before reusing the template for other hosts. Wi-Fi success still depends on a supported chipset, correct credentials, and the FRITZ!Box accepting the connection.

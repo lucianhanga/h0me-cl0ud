@@ -6,7 +6,7 @@ network:
 hosts:
   mgmt-01:
     instance_id: h0me-cl0ud-mgmt-01-001
-    address: 192.168.1.201
+    address: 192.168.1.208
   mgmt-02:
     instance_id: h0me-cl0ud-mgmt-02-001
     address: 192.168.1.206
