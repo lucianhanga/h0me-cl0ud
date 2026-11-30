@@ -120,6 +120,16 @@ Open `http://192.168.1.208:9090/targets` and verify that all three current `node
 
 Both node exporter and this initial Prometheus configuration listen without authentication. Use them only on the trusted laboratory network and restrict their exposure when the management VLAN and firewall design is implemented.
 
+### Host variables are missing during a playbook run
+
+Shared variables belong in `inventory/group_vars/all.yml`, alongside the inventory's variable-resolution path. Playbooks under `playbooks/` do not load `group_vars/all.yml` from the Ansible root merely because the commands run from that directory. If a template reports that `HostVarsVars` has no `node_exporter_port`, verify the resolved variables with:
+
+```bash
+ansible-inventory --host cmp-01 --yaml
+```
+
+Keep shared variables in the inventory-relative location so ad-hoc commands and all playbooks resolve them consistently.
+
 ## Connectivity troubleshooting
 
 ### Public-key authentication is rejected
