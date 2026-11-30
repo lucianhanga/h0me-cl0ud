@@ -27,7 +27,7 @@ abort "address ledger has no network prefix" if network_prefix.empty?
 abort "address ledger has no default gateway" if gateway.empty?
 abort "address ledger has no DNS servers" if dns_servers.empty?
 
-key_path = File.expand_path("~/.ssh/h0me_cloud_admin")
+key_path = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me_cloud_admin"))
 abort "SSH private key not found: #{key_path}" unless File.file?(key_path)
 
 if reset_host_key

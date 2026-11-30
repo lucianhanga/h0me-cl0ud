@@ -10,6 +10,7 @@ def usage
       apply   Apply the common baseline
       site    Apply the common baseline and monitoring roles
       health  Run sudo h0me-health on one host
+      verify  Verify one host; optionally pass --reset-host-key after reinstall
       list    List current hosts
 
     Set H0ME_CLOUD_SSH_PRIVATE_KEY in ansible/.env to override the default key path.
@@ -45,8 +46,10 @@ if action == "list"
 end
 
 hostname = ARGV.shift || "all"
+reset_host_key = ARGV.delete("--reset-host-key")
 abort "usage: h0me-host #{action} [HOST|all]" unless ARGV.empty?
-abort "Unknown action: #{action}" unless %w[check apply site health].include?(action)
+abort "Unknown action: #{action}" unless %w[check apply site health verify].include?(action)
+abort "--reset-host-key is valid only with verify" if reset_host_key && action != "verify"
 
 Dir.chdir(__dir__)
 inventory = YAML.safe_load(File.read("inventory/hosts.yml"), aliases: true)
@@ -54,10 +57,17 @@ children = inventory.dig("all", "children")
 current_hosts = children.dig("current", "hosts").keys.sort
 abort "Unknown or planned host: #{hostname}" unless hostname == "all" || current_hosts.include?(hostname)
 abort "health requires one hostname" if action == "health" && hostname == "all"
+abort "verify requires one hostname" if action == "verify" && hostname == "all"
 
 load_env(File.join(__dir__, ".env"))
 key_path = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me_cloud_admin"))
 abort "SSH private key not found: #{key_path}" unless File.file?(key_path)
+
+if action == "verify"
+  arguments = [File.join(__dir__, "../autoinstall/verify-host.rb"), hostname]
+  arguments << "--reset-host-key" if reset_host_key
+  exec(*arguments)
+end
 
 if action == "health"
   address = children.values.map { |group| group.dig("hosts", hostname, "ansible_host") }.compact.first

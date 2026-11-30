@@ -441,7 +441,7 @@ For `Permission denied (publickey,password)`, compare the public half of the con
 
 For `REMOTE HOST IDENTIFICATION HAS CHANGED`, first capture the presented fingerprint and address mapping with `ssh-keyscan` and `arp`. Do not silently disable host-key checking or automatically replace cached keys. Normal package updates and reboots do not regenerate host keys; repeated changes may indicate a reinstall, another installation, or an IP address conflict.
 
-After physically confirming an intentional reinstall, use `autoinstall/verify-host.rb HOSTNAME --reset-host-key` to remove only that host's stale entry and verify the current host. Reserve static addresses in the FRITZ!Box and investigate any recurring fingerprint or MAC-address change before resetting trust again.
+After physically confirming an intentional reinstall, run `./h0me-host verify HOSTNAME --reset-host-key` from the `ansible/` directory to remove only that host's stale entry and verify the current host. This wrapper action honors the same `.env` private-key override as the other host-management actions. Reserve static addresses in the FRITZ!Box and investigate any recurring fingerprint or MAC-address change before resetting trust again.
 
 See `ansible/README.md` for the equivalent `h0me-host` workflow and detailed local diagnostic commands.
 

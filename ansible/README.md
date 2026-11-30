@@ -5,7 +5,7 @@ The `common` role provides the shared baseline for every current bare-metal host
 - administration and diagnostic tools, including `iotop`, `iftop`, `ncdu`, `mtr`, `dnsutils`, `pciutils`, and `tcpdump`;
 - hardware and performance health collection through `sysstat`, SMART/NVMe, and `lm-sensors`;
 - persistent systemd journal storage;
-- `chrony`, `smartd`, `sysstat`, and `unattended-upgrades` services;
+- `chrony`, `smartmontools`, `sysstat`, and `unattended-upgrades` services;
 - security updates with automatic reboots explicitly disabled; and
 - `/usr/local/sbin/h0me-health`, a read-only summary of system, filesystem, network, time, sensor, disk, update, and reboot status.
 
@@ -39,9 +39,10 @@ The `h0me-host` wrapper removes the repeated playbook, limit, and private-key pa
 ./h0me-host apply cmp-01
 ./h0me-host site cmp-01
 ./h0me-host health cmp-01
+./h0me-host verify cmp-01 --reset-host-key
 ```
 
-Use `all` instead of a hostname to target every current host with `check`, `apply`, or `site`; `health` requires one hostname. Unknown and planned hosts are rejected.
+Use `all` instead of a hostname to target every current host with `check`, `apply`, or `site`; `health` and `verify` require one hostname. Unknown and planned hosts are rejected. The verify action uses the same `.env` private-key override as every other wrapper action.
 
 By default the wrapper uses `~/.ssh/h0me_cloud_admin`. To override it, copy `.env.example` to `.env`, set `H0ME_CLOUD_SSH_PRIVATE_KEY` to the private key's absolute path, and restrict the file to your account:
 
@@ -65,7 +66,13 @@ Verify the result and repeat the second command to confirm idempotence:
 
 ```bash
 ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 'sudo h0me-health'
-ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 'systemctl is-active chrony smartd sysstat unattended-upgrades prometheus-node-exporter'
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 'systemctl is-active chrony smartmontools sysstat unattended-upgrades'
+```
+
+After applying `site.yml`, verify the additional monitoring service separately:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 'systemctl is-active prometheus-node-exporter'
 ```
 
 Apply the same baseline to the other current hosts independently:
@@ -145,7 +152,7 @@ arp -n 192.168.1.201
 Replace the example address with the affected host. Compare the results with the physical host. After confirming an intentional reinstall, remove only that host's cached key and verify it:
 
 ```bash
-../autoinstall/verify-host.rb mgmt-01 --reset-host-key
+./h0me-host verify mgmt-01 --reset-host-key
 ./h0me-host check mgmt-01
 ```
 
