@@ -1,8 +1,9 @@
 #!/usr/bin/env ruby
+require "fileutils"
 require "json"
 
 ROOT = File.expand_path("..", __dir__)
-WORKTREE_ROOT = File.join(ROOT, ".worktrees")
+WORKSPACE_ROOT = File.expand_path(ENV.fetch("H0ME_CLOUD_WORKSPACE_ROOT", "~/workspaces/h0me-cl0ud"))
 PROJECT_NUMBER = ENV.fetch("H0ME_CLOUD_PROJECT_NUMBER", "20")
 
 def usage
@@ -12,7 +13,8 @@ def usage
       ruby script/worktree.rb list
       ruby script/worktree.rb remove TOPIC
 
-    TOPIC is a branch such as docs/networking. Workspaces live under .worktrees/.
+    TOPIC is a branch such as docs/networking. Workspaces default to ~/workspaces/h0me-cl0ud/.
+    Override the parent with H0ME_CLOUD_WORKSPACE_ROOT.
   USAGE
 end
 
@@ -93,7 +95,7 @@ when "new"
   remaining = ARGV.reject { |argument| argument == "--issue" || argument == issue }
   abort "Usage: new TOPIC [--issue ISSUE_NUMBER]" unless remaining.empty?
   abort "--issue requires a following numeric issue" if issue_flag && !issue&.match?(/\A[1-9]\d*\z/)
-  path = File.join(WORKTREE_ROOT, topic.tr("/", "-"))
+  path = File.join(WORKSPACE_ROOT, topic.tr("/", "-"))
   existing = worktrees.find { |worktree| worktree["branch"] == "refs/heads/#{topic}" }
   if File.exist?(path) || existing
     abort "Workspace or branch is already in use" unless issue && existing && existing["worktree"] == path
@@ -104,6 +106,7 @@ when "new"
       run "gh", "issue", "view", issue, "--json", "url", out: File::NULL
     end
     git "fetch", "origin", "--prune"
+    FileUtils.mkdir_p(WORKSPACE_ROOT)
     if branch_exists?(topic)
       git "worktree", "add", path, topic
     else

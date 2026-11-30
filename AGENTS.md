@@ -19,7 +19,7 @@ Read the relevant source instead of duplicating volatile values in new context f
 ## Development workflow
 
 1. Use a ticket-linked topic branch and an isolated worktree for each topic.
-2. Create or inspect workspaces with `ruby script/worktree.rb`.
+2. Create or inspect workspaces with `ruby script/worktree.rb`. External workspaces default to `~/workspaces/h0me-cl0ud/`; use `H0ME_CLOUD_WORKSPACE_ROOT` to override their parent.
 3. Set an active ticket to In Progress on project #20.
 4. Keep changes focused, validate them, and open a pull request.
 5. Resolve reviews and merge only with the user's approval. Delete merged topic branches and remove their clean worktrees.

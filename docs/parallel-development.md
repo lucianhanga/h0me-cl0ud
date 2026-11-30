@@ -20,6 +20,21 @@ Follow the existing GitHub Flow: focused branches, reviewed pull requests, and b
 
 When a change alters behavior, update the corresponding document in the same branch. Do not create parallel context files with copied inventory or credentials.
 
+## Storage boundaries
+
+### Versioned and shared through Git
+
+Keep non-sensitive project knowledge in the repository: `AGENTS.md`, architecture and operations documentation, release manifests, scripts, tests, inventory metadata, and the changelog. Every worktree receives the same committed version of these files. GitHub issues and project #20 hold task scope, discussion, and status.
+
+### Local and outside Git
+
+- Workspaces default to `~/workspaces/h0me-cl0ud/`, outside the repository. Set `H0ME_CLOUD_WORKSPACE_ROOT` to use another parent directory.
+- Kimi sessions live under `~/.kimi-code/sessions/`, grouped by working directory. They are local conversation state, not project documentation and never Git content.
+- Private keys, `.env` files, Wi-Fi credentials, password hashes, private autoinstall seeds, and logs remain local and Git-ignored. The helper does not copy them between workspaces.
+- Host fingerprints, MAC addresses, and other sensitive hardware identifiers must not become shared documentation.
+
+There is deliberately no shared mutable Kimi context file. Shared understanding comes from reviewed Git content and the project board; conversation history remains local to each session.
+
 ## Create a workspace
 
 From the repository root:
@@ -28,12 +43,12 @@ From the repository root:
 ruby script/worktree.rb new docs/example-topic --issue 123
 ```
 
-This creates `.worktrees/docs-example-topic` and branch `docs/example-topic` from `origin/main`. If the branch already exists, the helper opens that branch instead of resetting it. `--issue` is optional; when supplied, it adds the issue to project #20 if needed, marks it In Progress, and records the topic in an issue comment.
+This creates `~/workspaces/h0me-cl0ud/docs-example-topic` and branch `docs/example-topic` from `origin/main`. If the branch already exists, the helper opens that branch instead of resetting it. `--issue` is optional; when supplied, it adds the issue to project #20 if needed, marks it In Progress, and records the topic in an issue comment.
 
 Start a separate session in that directory:
 
 ```bash
-cd .worktrees/docs-example-topic
+cd ~/workspaces/h0me-cl0ud/docs-example-topic
 kimi
 ```
 
