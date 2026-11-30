@@ -1,0 +1,59 @@
+# Shared agent guidance
+
+## Project intent
+
+h0me-cl0ud is a documentation-first home laboratory for learning how cloud infrastructure roles fit together. Do not claim production-grade availability, independent regions or zones, or SCS certification from logical labels alone.
+
+## Sources of truth
+
+- `docs/cloud-architecture.md`: architecture concepts and constraints.
+- `docs/host-onboarding.md`: host identity, topology naming, access, and onboarding rules.
+- `docs/versioning.md`: component versions, release strategy, and lifecycle policy.
+- `releases/manifest.yml`: declared cloud release and component versions.
+- `ansible/inventory/hosts.yml`: host addresses, roles, regions, zones, and current/planned status.
+- `autoinstall/address-ledger.yml`: provisioning identities and assigned addresses.
+- GitHub issues and project #20: task scope and current status.
+
+Read the relevant source instead of duplicating volatile values in new context files. Update documentation whenever behavior changes.
+
+## Development workflow
+
+1. Use a ticket-linked topic branch and an isolated worktree for each topic.
+2. Create or inspect workspaces with `ruby script/worktree.rb`.
+3. Set an active ticket to In Progress on project #20.
+4. Keep changes focused, validate them, and open a pull request.
+5. Resolve reviews and merge only with the user's approval. Delete merged topic branches and remove their clean worktrees.
+
+Never commit directly to `main`, force-push, or delete unreviewed work. Do not merge or push a shared branch unless the user requested it.
+
+## Validation
+
+Run the checks relevant to the change:
+
+```bash
+ruby script/validate-release.rb
+ruby -c autoinstall/validate.rb
+ruby -c autoinstall/verify-host.rb
+ruby -c ansible/h0me-host
+bash -n ansible/roles/common/files/h0me-health
+```
+
+From `ansible/` for Ansible changes:
+
+```bash
+ansible-inventory --graph
+ansible-playbook playbooks/common.yml --syntax-check
+ansible-playbook playbooks/site.yml --syntax-check
+ansible-lint playbooks/common.yml playbooks/site.yml
+```
+
+Use existing host validators for provisioning changes and test on one current host before expanding. Never contact planned hosts.
+
+## Safety and secrets
+
+- Private autoinstall files under `autoinstall/hosts/` are local-only and Git-ignored.
+- `.env` files are Git-ignored. Store only non-secret settings or a private-key path; never store private-key contents, passwords, or tokens.
+- Do not commit installer logs, credentials, Wi-Fi passphrases, password hashes, host fingerprints, MAC addresses, or other sensitive hardware identifiers.
+- Do not disable SSH host-key checking or automatically replace host keys. After an intentional reinstall, use `h0me-host verify HOSTNAME --reset-host-key` only after physical confirmation.
+- Do not erase disks, reboot hosts, change firewall rules, or apply configuration outside the explicitly authorized host scope.
+- Leave unrelated files and existing user changes untouched.

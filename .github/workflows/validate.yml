@@ -10,3 +10,7 @@ jobs:
       - uses: actions/checkout@v6
       - name: Validate release and documentation consistency
         run: ruby script/validate-release.rb
+      - name: Validate workspace helper
+        run: |
+          ruby -c script/worktree.rb
+          ruby script/worktree.rb list
