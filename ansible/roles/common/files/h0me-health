@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -u
+
+section() {
+  printf '\n== %s ==\n' "$1"
+}
+
+section "System"
+hostname
+uptime
+systemctl --failed --no-pager || true
+
+section "Memory"
+free -h
+
+section "Filesystems"
+df -h -x tmpfs -x devtmpfs -x overlay
+df -i -x tmpfs -x devtmpfs -x overlay
+
+section "Network"
+ip -br addr
+ip route
+ip -br link
+
+section "Time synchronization"
+if command -v chronyc >/dev/null 2>&1; then
+  chronyc tracking || true
+else
+  echo "chronyc is unavailable"
+fi
+
+section "Hardware sensors"
+if command -v sensors >/dev/null 2>&1; then
+  sensors || true
+else
+  echo "sensors is unavailable"
+fi
+
+section "SMART disk health"
+if command -v smartctl >/dev/null 2>&1; then
+  smartctl --scan-open 2>/dev/null | while read -r device _rest; do
+    [ -n "$device" ] || continue
+    printf '\n%s\n' "$device"
+    smartctl -H "$device" 2>&1 || true
+  done
+else
+  echo "smartctl is unavailable"
+fi
+
+section "NVMe devices"
+if command -v nvme >/dev/null 2>&1; then
+  nvme list 2>&1 || true
+else
+  echo "nvme is unavailable"
+fi
+
+section "Package updates"
+if command -v apt >/dev/null 2>&1; then
+  apt list --upgradable 2>/dev/null || true
+fi
+
+section "Reboot status"
+if [ -f /var/run/reboot-required ]; then
+  cat /var/run/reboot-required
+else
+  echo "No reboot is required"
+fi

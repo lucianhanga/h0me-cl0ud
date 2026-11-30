@@ -48,7 +48,7 @@ The epic covers these workstreams:
 2. **Certificate authentication:** configure SSH certificate authentication for administrative and automation access.
 3. **Automation privileges:** configure a dedicated Ansible automation account with passwordless sudo through managed sudoers configuration.
 4. **Simulated OOB access:** provide a management-access path over the home WLAN and document its dependencies and limitations.
-5. **Ansible IaC:** prepare inventory, role-aware variables, and reusable baseline configuration for management, Ceph, and compute hosts.
+5. **Ansible IaC:** prepare inventory, role-aware variables, and reusable baseline configuration for management, Ceph, and compute hosts. The `common` role applies shared packages, health collection, persistent logs, and security updates before role-specific configuration.
 6. **Switch partitioning:** configure the required VLANs on the managed switch.
 7. **Role-specific networking:** configure host LAN interfaces and VLANs according to the assigned host type.
 8. **Host metrics:** enable Prometheus metrics collection on every onboarded host.

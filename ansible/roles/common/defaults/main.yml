@@ -1,0 +1,31 @@
+---
+common_packages:
+  - ca-certificates
+  - chrony
+  - curl
+  - dnsutils
+  - ethtool
+  - git
+  - htop
+  - iftop
+  - iotop
+  - iproute2
+  - iw
+  - jq
+  - lm-sensors
+  - mtr-tiny
+  - ncdu
+  - nvme-cli
+  - openssh-server
+  - pciutils
+  - procps
+  - python3
+  - smartmontools
+  - sudo
+  - sysstat
+  - tcpdump
+  - unattended-upgrades
+  - vim
+  - wpasupplicant
+common_journald_storage: persistent
+common_health_command: /usr/local/sbin/h0me-health

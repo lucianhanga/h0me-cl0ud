@@ -1,12 +1,17 @@
 ---
+- name: Apply the common baseline
+  ansible.builtin.import_playbook: common.yml
+
 - name: Install host metric collectors
   hosts: current
+  remote_user: cloudadmin
   become: true
   roles:
     - node_exporter
 
 - name: Install the Prometheus collection server
   hosts: management:&current
+  remote_user: cloudadmin
   become: true
   roles:
     - prometheus

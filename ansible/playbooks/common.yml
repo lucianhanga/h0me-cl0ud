@@ -1,0 +1,7 @@
+---
+- name: Apply the common bare-metal baseline
+  hosts: current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - common

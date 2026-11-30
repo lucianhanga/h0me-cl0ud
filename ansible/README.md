@@ -1,6 +1,17 @@
-# Ansible host monitoring
+# Ansible bare-metal baseline and monitoring
 
-This Ansible configuration supports epic #2's initial monitoring increment:
+The `common` role provides the shared baseline for every current bare-metal host:
+
+- administration and diagnostic tools, including `iotop`, `iftop`, `ncdu`, `mtr`, `dnsutils`, `pciutils`, and `tcpdump`;
+- hardware and performance health collection through `sysstat`, SMART/NVMe, and `lm-sensors`;
+- persistent systemd journal storage;
+- `chrony`, `smartd`, `sysstat`, and `unattended-upgrades` services;
+- security updates with automatic reboots explicitly disabled; and
+- `/usr/local/sbin/h0me-health`, a read-only summary of system, filesystem, network, time, sensor, disk, update, and reboot status.
+
+The role never runs `sensors-detect`, changes firewall rules, or installs compute/Ceph services. Unsupported hardware capabilities are reported by the health command rather than treated as installation failures.
+
+This Ansible configuration also supports the monitoring increment:
 
 - installs Ubuntu's `prometheus-node-exporter` package on every current inventory host;
 - enables the exporter on TCP port `9100`; and
@@ -17,6 +28,33 @@ The inventory distinguishes current and planned hosts with `deployment_status`. 
 - Internet access on the hosts for Ubuntu packages.
 
 No private key, Wi-Fi passphrase, sudo password, or other secret is stored in this directory.
+
+## Apply the common baseline
+
+Run commands from this `ansible/` directory. Check one host first, then apply only to that host:
+
+```bash
+ansible-playbook playbooks/common.yml --check --diff --limit cmp-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/common.yml --limit cmp-01 --private-key ~/.ssh/h0me_cloud_admin
+```
+
+Verify the result and repeat the second command to confirm idempotence:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 'sudo h0me-health'
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 'systemctl is-active chrony smartd sysstat unattended-upgrades prometheus-node-exporter'
+```
+
+Apply the same baseline to the other current hosts independently:
+
+```bash
+ansible-playbook playbooks/common.yml --check --diff --limit ceph-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/common.yml --limit ceph-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/common.yml --check --diff --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/common.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin
+```
+
+Use `playbooks/site.yml` only when also applying monitoring. It imports the common baseline before the monitoring roles, so running both `common.yml` and `site.yml` does not duplicate the role within either playbook.
 
 ## Validate and apply
 

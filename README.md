@@ -12,7 +12,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 - [Implementation epics](docs/implementation-epics.md) — the ten project epics that implement the laboratory role mapping.
 - [Host onboarding](docs/host-onboarding.md) — epic #2's baseline for automated provisioning, secure access, role-specific VLANs, and monitoring.
 - [Headless Ubuntu autoinstall](autoinstall/README.md) — unattended installer and NoCloud dongles with static Wi-Fi-based simulated OOB access.
-- [Ansible host monitoring](ansible/README.md) — node exporter installation on current hosts and Prometheus collection on `mgmt-01`.
+- [Ansible bare-metal baseline and monitoring](ansible/README.md) — common host configuration, health collection, node exporter on current hosts, and Prometheus collection on `mgmt-01`.
 
 ## Laboratory topology
 
