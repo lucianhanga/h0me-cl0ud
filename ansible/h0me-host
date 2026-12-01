@@ -9,6 +9,7 @@ def usage
       check   Preview the common baseline with --check --diff
       apply   Apply the common baseline
       site    Apply the common baseline and monitoring roles
+      audit   Audit common and monitoring features without changing the host
       health  Run sudo h0me-health on one host
       verify  Verify one host; optionally pass --reset-host-key after reinstall
       list    List current hosts
@@ -48,7 +49,7 @@ end
 hostname = ARGV.shift || "all"
 reset_host_key = ARGV.delete("--reset-host-key")
 abort "usage: h0me-host #{action} [HOST|all]" unless ARGV.empty?
-abort "Unknown action: #{action}" unless %w[check apply site health verify].include?(action)
+abort "Unknown action: #{action}" unless %w[check apply site audit health verify].include?(action)
 abort "--reset-host-key is valid only with verify" if reset_host_key && action != "verify"
 
 Dir.chdir(__dir__)
@@ -75,7 +76,7 @@ if action == "health"
   exec "ssh", "-i", key_path, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "cloudadmin@#{address}", "sudo h0me-health"
 end
 
-playbook = action == "site" ? "playbooks/site.yml" : "playbooks/common.yml"
+playbook = { "site" => "playbooks/site.yml", "audit" => "playbooks/audit.yml" }.fetch(action, "playbooks/common.yml")
 arguments = ["ansible-playbook", playbook]
 arguments.concat(["--check", "--diff"]) if action == "check"
 arguments.concat(["--limit", hostname, "--private-key", key_path])

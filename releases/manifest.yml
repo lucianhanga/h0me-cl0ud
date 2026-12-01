@@ -1,18 +1,18 @@
 ---
 schema_version: 1
 release:
-  id: cloud-2026.11.0
-  version: 2026.11.0
+  id: cloud-2026.12.0
+  version: 2026.12.0
   scheme: calver
   status: supported
   released_at: "2026-11-30"
 components:
   - name: common-host-baseline
     label: common role
-    version: 0.1.0
+    version: 0.2.0
     scheme: semver
     status: supported
-    released_at: "2026-11-30"
+    released_at: "2026-12-01"
     deployed_on: [mgmt-01, cmp-01, ceph-01]
   - name: ubuntu
     label: Ubuntu

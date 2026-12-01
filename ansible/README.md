@@ -53,6 +53,19 @@ chmod 600 .env
 
 The `.env` file is Git-ignored and is parsed as data, never executed. Store only the key path, not private-key contents or passwords.
 
+## Audit installed features
+
+Use the read-only audit action after applying `common.yml` and `site.yml`:
+
+```bash
+./h0me-host audit cmp-01
+./h0me-host audit all
+```
+
+The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, and the HTTP metrics endpoint. It changes nothing. A missing package, stopped service, absent file, incorrect release, or unreachable metrics endpoint fails the audit and exits nonzero.
+
+`all` means every current host. Planned hosts are rejected. If node exporter is missing, the error tells you to run `h0me-host site HOSTNAME`; after applying it, rerun the audit.
+
 ## Apply the common baseline
 
 Run commands from this `ansible/` directory. Check one host first, then apply only to that host:

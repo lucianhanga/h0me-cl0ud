@@ -6,8 +6,8 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 
 ## Component versions
 
-[![Cloud release 2026.11.0](https://img.shields.io/badge/cloud-2026.11.0-blue.svg)](docs/versioning.md)
-[![Common role 0.1.0](https://img.shields.io/badge/common_role-0.1.0-blue.svg)](docs/versioning.md)
+[![Cloud release 2026.11.0](https://img.shields.io/badge/cloud-2026.12.0-blue.svg)](docs/versioning.md)
+[![Common role 0.1.0](https://img.shields.io/badge/common_role-0.2.0-blue.svg)](docs/versioning.md)
 [![Ubuntu 24.04.5 LTS](https://img.shields.io/badge/ubuntu-24.04.5_lts-orange.svg)](docs/versioning.md)
 [![Kernel 6.8.0-151-generic](https://img.shields.io/badge/kernel-6.8.0--151--generic-blue.svg)](docs/versioning.md)
 [![OpenSSH 9.6p1](https://img.shields.io/badge/openssh-9.6p1-blue.svg)](docs/versioning.md)

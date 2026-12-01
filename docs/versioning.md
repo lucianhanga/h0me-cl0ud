@@ -37,7 +37,7 @@ Each component keeps its own upstream or semantic version. A CalVer cloud releas
 
 The repository remains in `0.y.z` during initial development. A stable operational contract is required before `1.0.0`.
 
-[Calendar Versioning](https://calver.org/) communicates release age rather than compatibility. Cloud releases use `cloud-YYYY.0M.MICRO`, such as `cloud-2026.11.0`. Compatibility and migration requirements remain explicit in release notes.
+[Calendar Versioning](https://calver.org/) communicates release age rather than compatibility. Cloud releases use `cloud-YYYY.0M.MICRO`, such as `cloud-2026.12.0`. Compatibility and migration requirements remain explicit in release notes.
 
 ## Coexistence and replacement
 
