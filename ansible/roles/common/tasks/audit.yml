@@ -73,7 +73,9 @@
     url: "http://{{ ansible_host }}:9100/metrics"
     method: GET
     status_code: 200
+    return_content: true
     timeout: 10
+  register: common_node_metrics
 
 - name: Read the cloud release record
   ansible.builtin.slurp:
@@ -115,6 +117,47 @@
         (common_reboot_effective.stdout | regex_findall('(?m)^' + common_reboot_users_setting + ' "[^"]*";$') | last)
         == common_reboot_users_setting + ' "false";'
     fail_msg: "The effective APT configuration does not disable automatic reboots"
+
+- name: Check the host metrics output file
+  ansible.builtin.stat:
+    path: /var/lib/h0me-cl0ud/metrics/health.prom
+  register: common_health_metrics_file
+
+- name: Check whether the host metrics timer is active
+  ansible.builtin.command: systemctl is-active h0me-host-metrics.timer
+  register: common_metrics_timer_active
+  changed_when: false
+
+- name: Check whether the host metrics timer is enabled
+  ansible.builtin.command: systemctl is-enabled h0me-host-metrics.timer
+  register: common_metrics_timer_enabled
+  changed_when: false
+
+- name: Check host metrics timer and output
+  ansible.builtin.assert:
+    that:
+      - common_metrics_timer_active.stdout == "active"
+      - common_metrics_timer_enabled.stdout == "enabled"
+      - common_health_metrics_file.stat.exists
+    fail_msg: "Host health metrics timer or output file is missing"
+
+- name: Read the generated host health metrics
+  ansible.builtin.slurp:
+    path: /var/lib/h0me-cl0ud/metrics/health.prom
+  register: common_health_metrics
+
+- name: Check local and exported host health metrics
+  vars:
+    common_expected_health_metrics:
+      - h0me_host_smart_healthy
+      - h0me_host_reboot_required
+      - h0me_host_pending_updates
+      - h0me_host_metrics_last_run_timestamp_seconds
+  ansible.builtin.assert:
+    that:
+      - common_expected_health_metrics | reject('in', common_health_metrics.content | b64decode) | list | length == 0
+      - common_expected_health_metrics | reject('in', common_node_metrics.content) | list | length == 0
+    fail_msg: "Host health metrics are missing locally or from node exporter"
 
 - name: Report the completed audit
   ansible.builtin.debug:
