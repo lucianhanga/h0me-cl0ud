@@ -1,0 +1,95 @@
+rule_files:
+  - /etc/prometheus/rules/host.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: HostDown respects its two-minute duration
+    interval: 1m
+    input_series:
+      - series: 'up{job="node",hostname="cmp-01"}'
+        values: '1 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HostDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HostDown
+        exp_alerts:
+          - exp_labels:
+              hostname: cmp-01
+              job: node
+              severity: critical
+            exp_annotations:
+              summary: "cmp-01 is unavailable"
+              description: "Prometheus has been unable to scrape cmp-01 for more than two minutes."
+              dashboard_url: "http://localhost:3000/d/h0me-bare-metal-hosts/bare-metal-hosts"
+
+  - name: ClockNotSynchronized respects its two-minute duration
+    interval: 1m
+    input_series:
+      - series: 'node_timex_sync_status{job="node",hostname="cmp-01"}'
+        values: '1 0 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ClockNotSynchronized
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ClockNotSynchronized
+        exp_alerts:
+          - exp_labels:
+              hostname: cmp-01
+              job: node
+              severity: critical
+            exp_annotations:
+              summary: "Clock is not synchronized on cmp-01"
+              description: "The kernel has reported an unsynchronized clock for more than two minutes on cmp-01."
+              dashboard_url: "http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources"
+
+  - name: RootFilesystemSpaceLow respects its fifteen-minute duration
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{job="node",hostname="cmp-01",mountpoint="/",fstype="ext4"}'
+        values: '10x15'
+      - series: 'node_filesystem_size_bytes{job="node",hostname="cmp-01",mountpoint="/",fstype="ext4"}'
+        values: '100x15'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: RootFilesystemSpaceLow
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: RootFilesystemSpaceLow
+        exp_alerts:
+          - exp_labels:
+              hostname: cmp-01
+              job: node
+              mountpoint: /
+              fstype: ext4
+              severity: warning
+            exp_annotations:
+              summary: "Root filesystem space is low on cmp-01"
+              description: "Root filesystem utilization has exceeded 85% for more than 15 minutes on cmp-01."
+              dashboard_url: "http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources"
+
+  - name: HostServiceFailed respects its two-minute duration
+    interval: 1m
+    input_series:
+      - series: 'node_systemd_unit_state{job="node",hostname="cmp-01",name="example.service",state="failed"}'
+        values: '0 1 1 1'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HostServiceFailed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: HostServiceFailed
+        exp_alerts:
+          - exp_labels:
+              hostname: cmp-01
+              job: node
+              name: example.service
+              state: failed
+              severity: critical
+            exp_annotations:
+              summary: "example.service failed on cmp-01"
+              description: "The systemd unit example.service has been failed for more than two minutes on cmp-01."
+              dashboard_url: "http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources"
