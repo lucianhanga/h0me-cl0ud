@@ -13,13 +13,13 @@ The role never runs `sensors-detect`, changes firewall rules, or installs comput
 
 The deployed monitoring baseline also:
 
-- installs Ubuntu's `prometheus-node-exporter` package on every current inventory host;
-- enables the exporter on TCP port `9100`; and
-- installs Prometheus on current hosts in the `management` group and configures it to scrape every current inventory host every 15 seconds.
+- installs Ubuntu's `prometheus-node-exporter` package on every current inventory host and enables it on TCP port `9100`;
+- installs Prometheus on current management hosts to scrape every current inventory host every 15 seconds with host, role, region, and zone labels; and
+- installs Grafana OSS on current management hosts with a provisioned Prometheus data source and bare-metal dashboard.
 
-See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the architecture, end-to-end verification, PromQL examples, and operational limitations.
+Prometheus and Grafana listen only on loopback and are accessed through SSH forwarding. See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the architecture, dashboard access, end-to-end verification, and operational limitations.
 
-The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, and `ceph-01`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Grafana, alerting, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
+The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, and `ceph-01`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Alerting, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
 
 ## Prerequisites
 
