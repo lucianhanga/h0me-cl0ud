@@ -1,0 +1,9 @@
+---
+grafana_package: grafana=13.3.2
+grafana_version: 13.3.2
+grafana_listen_address: 127.0.0.1
+grafana_port: 3000
+grafana_admin_user: admin
+grafana_apt_key_url: https://apt.grafana.com/gpg-full.key
+grafana_apt_key_path: /etc/apt/keyrings/grafana.asc
+grafana_apt_repository: https://apt.grafana.com

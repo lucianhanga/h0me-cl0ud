@@ -10,6 +10,7 @@ def usage
       apply   Apply the common baseline
       site    Apply the common baseline and monitoring roles
       audit   Audit common and monitoring features without changing the host
+      tunnel  Forward Grafana and Prometheus to localhost (default: mgmt-01)
       health  Run sudo h0me-health on one host
       verify  Verify one host; optionally pass --reset-host-key after reinstall
       list    List current hosts
@@ -46,10 +47,10 @@ if action == "list"
   exit 0
 end
 
-hostname = ARGV.shift || "all"
+hostname = ARGV.shift || (action == "tunnel" ? "mgmt-01" : "all")
 reset_host_key = ARGV.delete("--reset-host-key")
 abort "usage: h0me-host #{action} [HOST|all]" unless ARGV.empty?
-abort "Unknown action: #{action}" unless %w[check apply site audit health verify].include?(action)
+abort "Unknown action: #{action}" unless %w[check apply site audit tunnel health verify].include?(action)
 abort "--reset-host-key is valid only with verify" if reset_host_key && action != "verify"
 
 Dir.chdir(__dir__)
@@ -59,6 +60,9 @@ current_hosts = children.dig("current", "hosts").keys.sort
 abort "Unknown or planned host: #{hostname}" unless hostname == "all" || current_hosts.include?(hostname)
 abort "health requires one hostname" if action == "health" && hostname == "all"
 abort "verify requires one hostname" if action == "verify" && hostname == "all"
+if action == "tunnel"
+  abort "tunnel requires one current management host" unless children.dig("management", "hosts").keys.include?(hostname)
+end
 
 load_env(File.join(__dir__, ".env"))
 key_path = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me_cloud_admin"))
@@ -68,6 +72,24 @@ if action == "verify"
   arguments = [File.join(__dir__, "../autoinstall/verify-host.rb"), hostname]
   arguments << "--reset-host-key" if reset_host_key
   exec(*arguments)
+end
+
+if action == "tunnel"
+  address = children.dig("management", "hosts", hostname, "ansible_host")
+  abort "No address for #{hostname}" unless address
+  puts "Grafana: http://localhost:3000"
+  puts "Prometheus: http://localhost:9090/classic/targets"
+  puts "Press Ctrl+C to close both tunnels."
+  exec "ssh", "-N", "-i", key_path,
+    "-o", "BatchMode=yes",
+    "-o", "ConnectTimeout=5",
+    "-o", "ExitOnForwardFailure=yes",
+    "-o", "StrictHostKeyChecking=yes",
+    "-o", "ServerAliveInterval=5",
+    "-o", "ServerAliveCountMax=2",
+    "-L", "3000:127.0.0.1:3000",
+    "-L", "9090:127.0.0.1:9090",
+    "cloudadmin@#{address}"
 end
 
 if action == "health"

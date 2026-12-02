@@ -1,0 +1,87 @@
+---
+- name: Collect Prometheus package information
+  ansible.builtin.package_facts:
+
+- name: Collect Prometheus service information
+  ansible.builtin.service_facts:
+
+- name: Check the Prometheus package and service
+  ansible.builtin.assert:
+    that:
+      - "'prometheus' in ansible_facts.packages"
+      - "'prometheus.service' in ansible_facts.services"
+      - ansible_facts.services["prometheus.service"].state == "running"
+      - ansible_facts.services["prometheus.service"].status == "enabled"
+    fail_msg: "Prometheus is not installed, running, and enabled"
+
+- name: Read the Prometheus listener configuration
+  ansible.builtin.slurp:
+    path: /etc/default/prometheus
+  register: prometheus_default_config
+
+- name: Check the configured Prometheus listener
+  ansible.builtin.assert:
+    that: "'--web.listen-address=' + prometheus_listen_address + ':' + (prometheus_port | string) in (prometheus_default_config.content | b64decode)"
+    fail_msg: "Prometheus is not configured on its loopback listener"
+
+- name: Read listening TCP sockets
+  ansible.builtin.command: ss -Hltn
+  register: prometheus_listening_sockets
+  changed_when: false
+
+- name: Select sockets for the Prometheus port
+  ansible.builtin.set_fact:
+    prometheus_listening_endpoints: >-
+      {{ prometheus_listening_sockets.stdout_lines | map('split') | map(attribute=3) |
+         select('match', '.*:' + (prometheus_port | string) + '$') | list }}
+
+- name: Check that Prometheus listens only on its loopback endpoint
+  ansible.builtin.assert:
+    that:
+      - prometheus_listening_endpoints | length == 1
+      - prometheus_listening_endpoints[0] == prometheus_listen_address + ':' + (prometheus_port | string)
+    fail_msg: "Prometheus must have exactly one listener on its configured loopback endpoint"
+
+- name: Check Prometheus readiness locally
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/-/ready"
+    method: GET
+    status_code: 200
+    timeout: 10
+
+- name: Read Prometheus targets locally
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/targets"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_targets
+
+- name: Select the current node targets
+  ansible.builtin.set_fact:
+    prometheus_node_targets: >-
+      {{ prometheus_targets.json.data.activeTargets | default([]) |
+         selectattr('labels.job', 'equalto', 'node') | list }}
+
+- name: Check that every current host has one healthy target
+  ansible.builtin.assert:
+    that:
+      - prometheus_node_targets | length == groups['current'] | length
+      - (prometheus_node_targets | map(attribute='labels.hostname') | sort) == (groups['current'] | sort)
+      - (prometheus_node_targets | selectattr('health', 'equalto', 'up') | list | length) == (groups['current'] | length)
+    fail_msg: "Not every current host has exactly one healthy Prometheus target"
+
+- name: Check Prometheus target metadata
+  ansible.builtin.assert:
+    that:
+      - item.labels.hostname in groups['current']
+      - item.labels.role in ['management', 'compute', 'ceph']
+      - item.labels.region == hostvars[item.labels.hostname]['region']
+      - item.labels.availability_zone == hostvars[item.labels.hostname]['availability_zone']
+    fail_msg: "A Prometheus target has incorrect inventory labels"
+  loop: "{{ prometheus_node_targets }}"
+
+- name: Validate the effective Prometheus configuration
+  ansible.builtin.command: promtool check config /etc/prometheus/prometheus.yml
+  register: prometheus_config_check
+  changed_when: false

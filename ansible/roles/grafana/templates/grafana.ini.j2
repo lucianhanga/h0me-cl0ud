@@ -1,0 +1,23 @@
+[server]
+http_addr = {{ grafana_listen_address }}
+http_port = {{ grafana_port }}
+domain = localhost
+root_url = http://localhost:{{ grafana_port }}
+
+[security]
+admin_user = {{ grafana_admin_user }}
+admin_password = {{ grafana_admin_password }}
+secret_key = {{ grafana_secret_key }}
+cookie_secure = false
+cookie_samesite = strict
+content_security_policy = true
+
+[auth.anonymous]
+enabled = false
+hide_version = true
+
+[users]
+allow_sign_up = false
+
+[analytics]
+reporting_enabled = false

@@ -1,0 +1,135 @@
+---
+- name: Collect Grafana package information
+  ansible.builtin.package_facts:
+
+- name: Collect Grafana service information
+  ansible.builtin.service_facts:
+
+- name: Check the Grafana package and service
+  ansible.builtin.assert:
+    that:
+      - "'grafana' in ansible_facts.packages"
+      - ansible_facts.packages["grafana"][0].version == grafana_version
+      - "'grafana-server.service' in ansible_facts.services"
+      - ansible_facts.services["grafana-server.service"].state == "running"
+      - ansible_facts.services["grafana-server.service"].status == "enabled"
+    fail_msg: "Grafana is not installed at the declared version, running, and enabled"
+
+- name: Read listening TCP sockets for Grafana
+  ansible.builtin.command: ss -Hltn
+  register: grafana_listening_sockets
+  changed_when: false
+
+- name: Select sockets for the Grafana port
+  ansible.builtin.set_fact:
+    grafana_listening_endpoints: >-
+      {{ grafana_listening_sockets.stdout_lines | map('split') | map(attribute=3) |
+         select('match', '.*:' + (grafana_port | string) + '$') | list }}
+
+- name: Check that Grafana listens only on its loopback endpoint
+  ansible.builtin.assert:
+    that:
+      - grafana_listening_endpoints | length == 1
+      - grafana_listening_endpoints[0] == grafana_listen_address + ':' + (grafana_port | string)
+    fail_msg: "Grafana must have exactly one listener on its configured loopback endpoint"
+
+- name: Read the Grafana configuration without exposing secrets
+  ansible.builtin.slurp:
+    path: /etc/grafana/grafana.ini
+  register: grafana_audit_config
+  no_log: true
+
+- name: Check Grafana security settings
+  ansible.builtin.assert:
+    that:
+      - "'http_addr = ' + grafana_listen_address in (grafana_audit_config.content | b64decode)"
+      - "'allow_sign_up = false' in (grafana_audit_config.content | b64decode)"
+      - "'enabled = false' in (grafana_audit_config.content | b64decode)"
+      - "'admin_password = admin' not in (grafana_audit_config.content | b64decode)"
+      - "'secret_key = SW2YcwTIb9zpOOhoPsMm' not in (grafana_audit_config.content | b64decode)"
+    fail_msg: "Grafana does not retain the required listener and security settings"
+  no_log: true
+
+- name: Check Grafana health locally
+  ansible.builtin.uri:
+    url: "http://{{ grafana_listen_address }}:{{ grafana_port }}/api/health"
+    method: GET
+    status_code: 200
+    timeout: 10
+
+- name: Check the provisioned Prometheus data source
+  ansible.builtin.uri:
+    url: "http://{{ grafana_listen_address }}:{{ grafana_port }}/api/datasources/uid/prometheus"
+    method: GET
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_audit_config.content | b64decode | regex_findall('(?m)^admin_password\\s*=\\s*(\\S+)\\s*$', '\\1') | first }}"
+    force_basic_auth: true
+    status_code: 200
+    timeout: 10
+  no_log: true
+
+- name: Check the provisioned bare-metal dashboard
+  ansible.builtin.uri:
+    url: "http://{{ grafana_listen_address }}:{{ grafana_port }}/api/dashboards/uid/h0me-bare-metal-hosts"
+    method: GET
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_audit_config.content | b64decode | regex_findall('(?m)^admin_password\\s*=\\s*(\\S+)\\s*$', '\\1') | first }}"
+    force_basic_auth: true
+    status_code: 200
+    timeout: 10
+  no_log: true
+
+- name: Check the provisioned bare-metal resource dashboard
+  ansible.builtin.uri:
+    url: "http://{{ grafana_listen_address }}:{{ grafana_port }}/api/dashboards/uid/h0me-bare-metal-resources"
+    method: GET
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_audit_config.content | b64decode | regex_findall('(?m)^admin_password\\s*=\\s*(\\S+)\\s*$', '\\1') | first }}"
+    force_basic_auth: true
+    status_code: 200
+    timeout: 10
+  no_log: true
+
+- name: Query Prometheus through Grafana
+  ansible.builtin.uri:
+    url: "http://{{ grafana_listen_address }}:{{ grafana_port }}/api/datasources/proxy/uid/prometheus/api/v1/query?query=up%7Bjob%3D%22node%22%7D"
+    method: GET
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_audit_config.content | b64decode | regex_findall('(?m)^admin_password\\s*=\\s*(\\S+)\\s*$', '\\1') | first }}"
+    force_basic_auth: true
+    status_code: 200
+    timeout: 10
+  register: grafana_up_query
+  no_log: true
+
+- name: Check that Grafana returns every current host
+  ansible.builtin.assert:
+    that:
+      - grafana_up_query.json.data.result | length == groups['current'] | length
+      - (grafana_up_query.json.data.result | map(attribute='metric.hostname') | sort) == (groups['current'] | sort)
+    fail_msg: "Grafana does not return every current host through Prometheus"
+  no_log: true
+
+- name: Check Grafana host health values
+  ansible.builtin.assert:
+    that: item.value[1] == '1'
+    fail_msg: "Grafana reports an unhealthy host"
+  loop: "{{ grafana_up_query.json.data.result }}"
+  no_log: true
+
+- name: Check that anonymous data-source access is rejected
+  ansible.builtin.uri:
+    url: "http://{{ grafana_listen_address }}:{{ grafana_port }}/api/datasources/uid/prometheus"
+    method: GET
+    status_code: 401
+    timeout: 10
+
+- name: Check that the default admin password is rejected
+  ansible.builtin.uri:
+    url: "http://{{ grafana_listen_address }}:{{ grafana_port }}/api/datasources/uid/prometheus"
+    method: GET
+    url_username: admin
+    url_password: admin
+    force_basic_auth: true
+    status_code: 401
+    timeout: 10

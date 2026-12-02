@@ -1,8 +1,8 @@
 ---
 schema_version: 1
 release:
-  id: cloud-2026.12.1
-  version: 2026.12.1
+  id: cloud-2026.12.2
+  version: 2026.12.2
   scheme: calver
   status: supported
   released_at: "2026-12-02"
@@ -50,6 +50,13 @@ components:
     scheme: upstream
     status: supported
     released_at: "2026-11-30"
+    deployed_on: [mgmt-01]
+  - name: grafana
+    label: Grafana
+    version: 13.3.2
+    scheme: upstream
+    status: supported
+    released_at: "2026-12-02"
     deployed_on: [mgmt-01]
   - name: sysstat
     label: sysstat

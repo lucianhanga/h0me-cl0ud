@@ -13,13 +13,13 @@ The role never runs `sensors-detect`, changes firewall rules, or installs comput
 
 The deployed monitoring baseline also:
 
-- installs Ubuntu's `prometheus-node-exporter` package on every current inventory host;
-- enables the exporter on TCP port `9100`; and
-- installs Prometheus on current hosts in the `management` group and configures it to scrape every current inventory host every 15 seconds.
+- installs Ubuntu's `prometheus-node-exporter` package on every current inventory host and enables it on TCP port `9100`;
+- installs Prometheus on current management hosts to scrape every current inventory host every 15 seconds with host, role, region, and zone labels; and
+- installs Grafana OSS on current management hosts with a provisioned Prometheus data source and bare-metal dashboard.
 
-See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the architecture, end-to-end verification, PromQL examples, and operational limitations.
+Prometheus and Grafana listen only on loopback and are accessed through SSH forwarding. See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the architecture, dashboard access, end-to-end verification, and operational limitations.
 
-The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, and `ceph-01`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Grafana, alerting, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
+The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, and `ceph-01`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Alerting, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
 
 ## Prerequisites
 
@@ -41,6 +41,7 @@ The `h0me-host` wrapper removes the repeated playbook, limit, and private-key pa
 ./h0me-host apply cmp-01
 ./h0me-host site cmp-01
 ./h0me-host health cmp-01
+./h0me-host tunnel
 ./h0me-host verify cmp-01 --reset-host-key
 ```
 
@@ -64,7 +65,7 @@ Use the read-only audit action after applying `common.yml` and `site.yml`:
 ./h0me-host audit all
 ```
 
-The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, and the HTTP metrics endpoint. It changes nothing. A missing package, stopped service, absent file, incorrect release, or unreachable metrics endpoint fails the audit and exits nonzero.
+The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, and the HTTP metrics endpoint. On current management hosts it also checks local Prometheus readiness and target labels, local Grafana health and authentication, loopback listeners, provisioned resources, and queries through Grafana to Prometheus. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, or failed security assertion fails the audit and exits nonzero.
 
 `all` means every current host. Planned hosts are rejected. If node exporter is missing, the error tells you to run `h0me-host site HOSTNAME`; after applying it, rerun the audit.
 
@@ -122,20 +123,27 @@ ansible-playbook playbooks/site.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cl
 
 ## Verify collection
 
-Check one exporter from each host type, then confirm the Prometheus server:
+Check one exporter from each host type:
 
 ```bash
 curl http://192.168.1.208:9100/metrics
 curl http://192.168.1.202:9100/metrics
 curl http://192.168.1.204:9100/metrics
-curl http://192.168.1.208:9090/-/ready
 ```
 
-Open `http://192.168.1.208:9090/classic/targets` and verify that all three current `node` targets are `UP`. The installed Prometheus 2.45 package returns 404 at `/targets`; scripts should use `/api/v1/targets` instead of the HTML interface. Planned hosts must not appear as scrape targets until their status changes to `current`. A successful Ansible run alone does not prove that all scrape targets are reachable.
+Prometheus and Grafana listen only on the management host's loopback interface. Forward both browser ports through SSH with the wrapper:
 
-See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md#3-check-every-prometheus-scrape-target) for API checks and PromQL verification.
+```bash
+./h0me-host tunnel
+```
 
-Both node exporter and this initial Prometheus configuration listen without authentication or TLS. Use them only on the trusted laboratory network, never expose them to the internet, and restrict their exposure when the management VLAN and firewall design is implemented.
+The wrapper defaults to `mgmt-01`, reads its address from inventory, and uses the configured private key. `./h0me-host tunnel HOSTNAME` selects another current management host. Compute, Ceph, unknown, and planned hosts are rejected.
+
+Keep that session open, then use `http://localhost:9090/classic/targets` for Prometheus and `http://localhost:3000` for Grafana. The Prometheus API is available at `http://localhost:9090/api/v1/targets`; Grafana health is at `http://localhost:3000/api/health`. Direct access to `192.168.1.208:9090` is intentionally unavailable. Planned hosts must not appear as scrape targets until their status changes to `current`.
+
+See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the full verification and dashboard workflow.
+
+Node exporters listen without authentication or TLS on the trusted laboratory network. Never expose them to the internet; restrict their exposure when the management VLAN and firewall design is implemented.
 
 ### Host variables are missing during a playbook run
 
