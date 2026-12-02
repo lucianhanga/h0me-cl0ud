@@ -85,3 +85,36 @@
   ansible.builtin.command: promtool check config /etc/prometheus/prometheus.yml
   register: prometheus_config_check
   changed_when: false
+
+- name: Read the Prometheus alert rules locally
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/rules"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_rules
+
+- name: Select the Prometheus alert rule names
+  ansible.builtin.set_fact:
+    prometheus_alert_rule_names: >-
+      {{ prometheus_rules.json.data.groups | map(attribute='rules') | flatten |
+         selectattr('type', 'equalto', 'alerting') | map(attribute='name') | list }}
+
+- name: Check that every baseline alert rule is loaded
+  vars:
+    prometheus_expected_alerts:
+      - HostDown
+      - HostMetricsMissing
+      - RootFilesystemSpaceLow
+      - RootFilesystemInodeLow
+      - ClockNotSynchronized
+      - HostServiceFailed
+      - PrometheusScrapeFailing
+  ansible.builtin.assert:
+    that: prometheus_expected_alerts | difference(prometheus_alert_rule_names) | length == 0
+    fail_msg: "One or more baseline alert rules are not loaded"
+
+- name: Run the synthetic alert tests during the audit
+  ansible.builtin.command: promtool test rules /etc/prometheus/tests/host-alerts.test.yml
+  register: prometheus_audit_rule_tests
+  changed_when: false

@@ -1,0 +1,80 @@
+---
+- name: Collect Alertmanager package information
+  ansible.builtin.package_facts:
+
+- name: Collect Alertmanager service information
+  ansible.builtin.service_facts:
+
+- name: Check the Alertmanager package and service
+  ansible.builtin.assert:
+    that:
+      - "'prometheus-alertmanager' in ansible_facts.packages"
+      - ansible_facts.packages["prometheus-alertmanager"][0].version == alertmanager_version
+      - "'prometheus-alertmanager.service' in ansible_facts.services"
+      - ansible_facts.services["prometheus-alertmanager.service"].state == "running"
+      - ansible_facts.services["prometheus-alertmanager.service"].status == "enabled"
+    fail_msg: "Alertmanager is not installed at the declared version, running, and enabled"
+
+- name: Read the Alertmanager listener configuration
+  ansible.builtin.slurp:
+    path: /etc/default/prometheus-alertmanager
+  register: alertmanager_default_config
+
+- name: Check the configured Alertmanager listener
+  ansible.builtin.assert:
+    that:
+      - "'--web.listen-address=' + alertmanager_listen_address + ':' + (alertmanager_port | string) in (alertmanager_default_config.content | b64decode)"
+      - "'--cluster.listen-address=' in (alertmanager_default_config.content | b64decode)"
+    fail_msg: "Alertmanager does not have its loopback listener and disabled cluster listener"
+
+- name: Read Alertmanager listening TCP sockets
+  ansible.builtin.command: ss -Hltn
+  register: alertmanager_listening_sockets
+  changed_when: false
+
+- name: Select sockets for the Alertmanager port
+  ansible.builtin.set_fact:
+    alertmanager_listening_endpoints: >-
+      {{ alertmanager_listening_sockets.stdout_lines | map('split') | map(attribute=3) |
+         select('match', '.*:' + (alertmanager_port | string) + '$') | list }}
+
+- name: Check that Alertmanager listens only on its loopback endpoint
+  ansible.builtin.assert:
+    that:
+      - alertmanager_listening_endpoints | length == 1
+      - alertmanager_listening_endpoints[0] == alertmanager_listen_address + ':' + (alertmanager_port | string)
+    fail_msg: "Alertmanager must have exactly one listener on its configured loopback endpoint"
+
+- name: Read the Alertmanager routing configuration
+  ansible.builtin.slurp:
+    path: /etc/prometheus/alertmanager.yml
+  register: alertmanager_routing_config
+
+- name: Check that no external notification receiver is configured
+  ansible.builtin.assert:
+    that:
+      - "'receiver: \"null\"' in (alertmanager_routing_config.content | b64decode)"
+      - "'- name: \"null\"' in (alertmanager_routing_config.content | b64decode)"
+      - "'webhook_configs:' not in (alertmanager_routing_config.content | b64decode)"
+      - "'email_configs:' not in (alertmanager_routing_config.content | b64decode)"
+      - "'slack_configs:' not in (alertmanager_routing_config.content | b64decode)"
+    fail_msg: "Alertmanager must retain the internal-only null receiver"
+
+- name: Check Alertmanager readiness locally
+  ansible.builtin.uri:
+    url: "http://{{ alertmanager_listen_address }}:{{ alertmanager_port }}/-/ready"
+    method: GET
+    status_code: 200
+    timeout: 10
+
+- name: Check Alertmanager status locally
+  ansible.builtin.uri:
+    url: "http://{{ alertmanager_listen_address }}:{{ alertmanager_port }}/api/v2/status"
+    method: GET
+    status_code: 200
+    timeout: 10
+
+- name: Validate the effective Alertmanager configuration
+  ansible.builtin.command: amtool check-config /etc/prometheus/alertmanager.yml
+  register: alertmanager_config_check
+  changed_when: false

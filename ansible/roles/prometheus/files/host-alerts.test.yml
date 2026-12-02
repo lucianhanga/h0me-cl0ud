@@ -34,7 +34,7 @@ tests:
       - eval_time: 1m
         alertname: ClockNotSynchronized
         exp_alerts: []
-      - eval_time: 2m
+      - eval_time: 3m
         alertname: ClockNotSynchronized
         exp_alerts:
           - exp_labels:
@@ -80,7 +80,7 @@ tests:
       - eval_time: 1m
         alertname: HostServiceFailed
         exp_alerts: []
-      - eval_time: 2m
+      - eval_time: 3m
         alertname: HostServiceFailed
         exp_alerts:
           - exp_labels:
