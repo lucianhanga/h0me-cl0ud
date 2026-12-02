@@ -149,6 +149,15 @@
     mode: "0640"
   notify: Restart Grafana
 
+- name: Install the bare-metal resource dashboard
+  ansible.builtin.copy:
+    src: bare-metal-resources.json
+    dest: /var/lib/grafana/dashboards/h0me-cl0ud/bare-metal-resources.json
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
 - name: Enable Grafana
   ansible.builtin.service:
     name: grafana-server

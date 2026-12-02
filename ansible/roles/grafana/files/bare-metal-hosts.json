@@ -5,7 +5,18 @@
   "editable": false,
   "graphTooltip": 1,
   "id": null,
-  "links": [],
+  "links": [
+    {
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Resource details",
+      "type": "link",
+      "url": "/d/h0me-bare-metal-resources"
+    }
+  ],
   "panels": [
     {
       "datasource": {
