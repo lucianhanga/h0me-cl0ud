@@ -63,7 +63,7 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Iteration 1 implementation is in progress.**
 
-The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus on `mgmt-01` scrapes all three successfully, and Grafana provides a provisioned bare-metal dashboard. Prometheus and Grafana are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. Wired VLANs, alerting, Ceph, and OpenStack remain later work.
+The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus on `mgmt-01` scrapes all three successfully, and Grafana provides provisioned overview and resource dashboards. Prometheus and Grafana are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. Wired VLANs, alerting, Ceph, and OpenStack remain later work.
 
 ## Access Prometheus and Grafana
 
@@ -79,6 +79,7 @@ The wrapper reads the management host's address from inventory and the SSH key p
 Then open:
 
 - **Grafana:** http://localhost:3000
+- **Bare-metal resource dashboard:** http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources
 - **Prometheus targets:** http://localhost:9090/classic/targets
 - **Prometheus API:** http://localhost:9090/api/v1/targets
 - **Grafana health:** http://localhost:3000/api/health

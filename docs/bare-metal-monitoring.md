@@ -123,9 +123,21 @@ In the **Bare metal** folder, open **Bare-metal hosts**. The dashboard provides:
 - disk and network throughput; and
 - clock offset.
 
+For detailed diagnosis, follow the dashboard's **Resource details** link or open **Bare-metal resources** directly at **http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources**. This second view follows the [USE method](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/best-practices/) for infrastructure resources and provides:
+
+- load per CPU core and CPU/memory/I/O pressure;
+- swap usage;
+- disk utilization, latency, and IOPS;
+- network errors and drops;
+- hardware temperatures;
+- clock synchronization; and
+- common and management-specific service health.
+
+The **Host overview** link returns to the first dashboard. Links preserve the selected time range and host, region, and zone variables. The resource dashboard queries only metrics verified on the current hosts; missing role-specific services are expected rather than shown as failures.
+
 Grafana health is available at `http://localhost:3000/api/health`. Its Prometheus data source uses `http://127.0.0.1:9090` on `mgmt-01`, not on the operator laptop.
 
-The dashboard and data source are owned by Ansible file provisioning. UI edits are disabled; change `ansible/roles/grafana/files/bare-metal-hosts.json` or the provisioning templates through Git and apply `site mgmt-01` again.
+The dashboards and data source are owned by Ansible file provisioning. UI edits are disabled; change the dashboard JSON in `ansible/roles/grafana/files/` or the provisioning templates through Git and apply `site mgmt-01` again.
 
 ## Current limitations and security boundary
 
