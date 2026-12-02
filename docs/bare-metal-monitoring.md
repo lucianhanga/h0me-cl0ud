@@ -76,16 +76,13 @@ These checks prove that the exporters respond. They do not replace checking Prom
 
 ### 3. Forward the management interfaces through SSH
 
-Run this command and keep the session open while using the browser interfaces:
+Run this shortcut from the `ansible/` directory and keep the session open while using the browser interfaces:
 
 ```bash
-ssh -N -i ~/.ssh/h0me_cloud_admin \
-  -L 3000:127.0.0.1:3000 \
-  -L 9090:127.0.0.1:9090 \
-  cloudadmin@192.168.1.208
+./h0me-host tunnel
 ```
 
-The `-N` option keeps this as a forwarding-only session. Both destination `127.0.0.1` addresses are evaluated on `mgmt-01`; the matching browser addresses below are evaluated on your laptop. Direct access to `192.168.1.208:9090` or port `3000` is intentionally unavailable.
+The wrapper defaults to `mgmt-01`, reads its address from inventory, and opens forwarding-only SSH connections for both services using the configured private key. `./h0me-host tunnel HOSTNAME` selects another current management host; non-management, unknown, and planned hosts are rejected. Both destination `127.0.0.1` addresses are evaluated on the management host; the matching browser addresses below are evaluated on your laptop. Direct access to `192.168.1.208:9090` or port `3000` is intentionally unavailable. Press Ctrl+C to close both tunnels.
 
 ### 4. Check every Prometheus scrape target
 

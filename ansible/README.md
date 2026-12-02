@@ -41,6 +41,7 @@ The `h0me-host` wrapper removes the repeated playbook, limit, and private-key pa
 ./h0me-host apply cmp-01
 ./h0me-host site cmp-01
 ./h0me-host health cmp-01
+./h0me-host tunnel
 ./h0me-host verify cmp-01 --reset-host-key
 ```
 
@@ -130,14 +131,13 @@ curl http://192.168.1.202:9100/metrics
 curl http://192.168.1.204:9100/metrics
 ```
 
-Prometheus and Grafana listen only on the management host's loopback interface. Forward both browser ports through SSH:
+Prometheus and Grafana listen only on the management host's loopback interface. Forward both browser ports through SSH with the wrapper:
 
 ```bash
-ssh -N -i ~/.ssh/h0me_cloud_admin \
-  -L 3000:127.0.0.1:3000 \
-  -L 9090:127.0.0.1:9090 \
-  cloudadmin@192.168.1.208
+./h0me-host tunnel
 ```
+
+The wrapper defaults to `mgmt-01`, reads its address from inventory, and uses the configured private key. `./h0me-host tunnel HOSTNAME` selects another current management host. Compute, Ceph, unknown, and planned hosts are rejected.
 
 Keep that session open, then use `http://localhost:9090/classic/targets` for Prometheus and `http://localhost:3000` for Grafana. The Prometheus API is available at `http://localhost:9090/api/v1/targets`; Grafana health is at `http://localhost:3000/api/health`. Direct access to `192.168.1.208:9090` is intentionally unavailable. Planned hosts must not appear as scrape targets until their status changes to `current`.
 

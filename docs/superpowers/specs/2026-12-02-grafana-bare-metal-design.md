@@ -49,7 +49,7 @@ Add a reproducible Grafana visualization layer to the existing bare-metal monito
 
 - Extend the read-only audit so Prometheus health and labels are checked locally on `mgmt-01` rather than through its former LAN address.
 - Add Grafana service, local HTTP health, data source, dashboard, listener, and anonymous-access checks.
-- Document one SSH command forwarding local ports `3000` and `9090`, local browser URLs, admin-password retrieval, verification, limitations, and recovery.
+- Provide `./h0me-host tunnel` to forward local ports `3000` and `9090` using inventory and the configured private key, and document local browser URLs, admin-password retrieval, verification, limitations, and recovery.
 - Update the release manifest, inventory release assignment, and README badges only after the deployed result is verified. Host release records must then be converged with the existing wrapper.
 
 ## Security and secret handling

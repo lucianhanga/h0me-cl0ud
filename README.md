@@ -67,14 +67,14 @@ The initial implementation provides [headless Ubuntu autoinstall media](autoinst
 
 ## Access Prometheus and Grafana
 
-Create both encrypted tunnels with one SSH command and keep that session open:
+Create both encrypted tunnels with one shortcut and keep that session open:
 
 ```bash
-ssh -N -i ~/.ssh/h0me_cloud_admin \
-  -L 3000:127.0.0.1:3000 \
-  -L 9090:127.0.0.1:9090 \
-  cloudadmin@192.168.1.208
+cd ansible
+./h0me-host tunnel
 ```
+
+The wrapper reads the management host's address from inventory and the SSH key path from `ansible/.env` (defaulting to `~/.ssh/h0me_cloud_admin`). It prints both local URLs and closes the tunnels when you press Ctrl+C. You can also name another current management host with `./h0me-host tunnel HOSTNAME`.
 
 Then open:
 
