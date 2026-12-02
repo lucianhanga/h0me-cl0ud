@@ -262,7 +262,7 @@ Always perform the start and recovery checks even if the test is interrupted. Th
 
    The SSH command is expected to disconnect during reboot.
 
-3. Watch `HostDown{hostname="cmp-01"}` become pending and then firing in Prometheus, and appear active in Alertmanager/Grafana. This proves the complete failure-detection path during a real host interruption.
+3. Watch `HostDown{hostname="cmp-01"}` in Prometheus. If the outage lasts long enough, it becomes pending and can then fire and reach Alertmanager/Grafana. A fast reboot can recover before firing. **Do not delay recovery to force an alert.** Level 2 is the deterministic firing and Alertmanager-delivery test; Level 3 verifies reboot detection as observed plus complete recovery.
 4. Wait for `cmp-01` to boot, return to SSH, and start its services. Do not assume that a successful SSH connection alone proves that metrics have recovered.
 5. Confirm the Prometheus target is `UP`, the alert resolves, and the host passes its audit:
 

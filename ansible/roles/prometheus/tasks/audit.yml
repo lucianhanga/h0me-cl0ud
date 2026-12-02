@@ -94,11 +94,17 @@
     timeout: 10
   register: prometheus_rules
 
-- name: Select the Prometheus alert rule names
+- name: Select the Prometheus alert rules
   ansible.builtin.set_fact:
-    prometheus_alert_rule_names: >-
+    prometheus_alert_rules: >-
       {{ prometheus_rules.json.data.groups | map(attribute='rules') | flatten |
-         selectattr('type', 'equalto', 'alerting') | map(attribute='name') | list }}
+         selectattr('type', 'equalto', 'alerting') | list }}
+
+- name: Select the Prometheus alert names and missing-host rules
+  ansible.builtin.set_fact:
+    prometheus_alert_rule_names: "{{ prometheus_alert_rules | map(attribute='name') | list }}"
+    prometheus_missing_host_rules: >-
+      {{ prometheus_alert_rules | selectattr('name', 'equalto', 'HostMetricsMissing') | list }}
 
 - name: Check that every baseline alert rule is loaded
   vars:
@@ -113,6 +119,13 @@
   ansible.builtin.assert:
     that: prometheus_expected_alerts | difference(prometheus_alert_rule_names) | length == 0
     fail_msg: "One or more baseline alert rules are not loaded"
+
+- name: Check missing-series coverage for every current host
+  ansible.builtin.assert:
+    that:
+      - prometheus_missing_host_rules | length == groups['current'] | length
+      - (prometheus_missing_host_rules | map(attribute='labels.hostname') | sort) == (groups['current'] | sort)
+    fail_msg: "HostMetricsMissing must have exactly one correctly labeled rule per current host"
 
 - name: Run the synthetic alert tests during the audit
   ansible.builtin.command: promtool test rules /etc/prometheus/tests/host-alerts.test.yml

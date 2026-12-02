@@ -24,7 +24,7 @@
   ansible.builtin.assert:
     that:
       - "'--web.listen-address=' + alertmanager_listen_address + ':' + (alertmanager_port | string) in (alertmanager_default_config.content | b64decode)"
-      - "'--cluster.listen-address=' in (alertmanager_default_config.content | b64decode)"
+      - (alertmanager_default_config.content | b64decode | regex_findall('(?m)(?:^|\s)--cluster\.listen-address=(?:\s|$)')) | length == 1
     fail_msg: "Alertmanager does not have its loopback listener and disabled cluster listener"
 
 - name: Read Alertmanager listening TCP sockets
@@ -51,14 +51,15 @@
   register: alertmanager_routing_config
 
 - name: Check that no external notification receiver is configured
+  vars:
+    alertmanager_effective_routing: "{{ alertmanager_routing_config.content | b64decode | from_yaml }}"
   ansible.builtin.assert:
     that:
-      - "'receiver: \"null\"' in (alertmanager_routing_config.content | b64decode)"
-      - "'- name: \"null\"' in (alertmanager_routing_config.content | b64decode)"
-      - "'webhook_configs:' not in (alertmanager_routing_config.content | b64decode)"
-      - "'email_configs:' not in (alertmanager_routing_config.content | b64decode)"
-      - "'slack_configs:' not in (alertmanager_routing_config.content | b64decode)"
-    fail_msg: "Alertmanager must retain the internal-only null receiver"
+      - alertmanager_effective_routing.route.receiver == "null"
+      - alertmanager_effective_routing.receivers | length == 1
+      - alertmanager_effective_routing.receivers[0].name == "null"
+      - alertmanager_effective_routing.receivers[0].keys() | length == 1
+    fail_msg: "Alertmanager must retain exactly one integration-free null receiver"
 
 - name: Check Alertmanager readiness locally
   ansible.builtin.uri:
@@ -73,6 +74,12 @@
     method: GET
     status_code: 200
     timeout: 10
+  register: alertmanager_status
+
+- name: Check that Alertmanager clustering is disabled at runtime
+  ansible.builtin.assert:
+    that: alertmanager_status.json.cluster.status == "disabled"
+    fail_msg: "Alertmanager clustering is not disabled at runtime"
 
 - name: Validate the effective Alertmanager configuration
   ansible.builtin.command: amtool check-config /etc/prometheus/alertmanager.yml
