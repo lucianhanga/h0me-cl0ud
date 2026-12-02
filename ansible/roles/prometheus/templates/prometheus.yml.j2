@@ -5,7 +5,19 @@ global:
 scrape_configs:
   - job_name: node
     static_configs:
-      - targets:
 {% for host in groups['current'] | sort %}
+{% if host in groups['management'] %}
+{% set host_role = 'management' %}
+{% elif host in groups['compute'] %}
+{% set host_role = 'compute' %}
+{% else %}
+{% set host_role = 'ceph' %}
+{% endif %}
+      - targets:
           - "{{ hostvars[host]['ansible_host'] }}:{{ hostvars[host]['node_exporter_port'] }}"
+        labels:
+          hostname: "{{ host }}"
+          role: "{{ host_role }}"
+          region: "{{ hostvars[host]['region'] }}"
+          availability_zone: "{{ hostvars[host]['availability_zone'] }}"
 {% endfor %}
