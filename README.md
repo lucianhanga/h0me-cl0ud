@@ -64,3 +64,23 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 **Iteration 1 implementation is in progress.**
 
 The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus on `mgmt-01` scrapes all three successfully, and Grafana provides a provisioned bare-metal dashboard. Prometheus and Grafana are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. Wired VLANs, alerting, Ceph, and OpenStack remain later work.
+
+## Access Prometheus and Grafana
+
+Create both encrypted tunnels with one SSH command and keep that session open:
+
+```bash
+ssh -N -i ~/.ssh/h0me_cloud_admin \
+  -L 3000:127.0.0.1:3000 \
+  -L 9090:127.0.0.1:9090 \
+  cloudadmin@192.168.1.208
+```
+
+Then open:
+
+- **Grafana:** http://localhost:3000
+- **Prometheus targets:** http://localhost:9090/classic/targets
+- **Prometheus API:** http://localhost:9090/api/v1/targets
+- **Grafana health:** http://localhost:3000/api/health
+
+The destination `127.0.0.1` addresses are evaluated on `mgmt-01`; the browser `localhost` addresses are evaluated on your laptop. Direct access to ports `3000` and `9090` on `192.168.1.208` is intentionally unavailable. See [Bare-metal host monitoring](docs/bare-metal-monitoring.md#3-forward-the-management-interfaces-through-ssh) for dashboard login, password retrieval, and verification.
