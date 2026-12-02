@@ -85,27 +85,36 @@
     that: "(common_release_record.content | b64decode | trim) == 'H0ME_CLOUD_RELEASE=' + cloud_release"
     fail_msg: "The host does not report its assigned cloud release"
 
-- name: Read the persistent journal configuration
-  ansible.builtin.slurp:
-    path: /etc/systemd/journald.conf.d/90-h0me-cl0ud.conf
-  register: common_journald_record
+# Read-only merged configuration query; this does not change journald.
+- name: Read effective journal configuration  # noqa: command-instead-of-module
+  ansible.builtin.command: systemd-analyze cat-config systemd/journald.conf
+  register: common_journald_effective
+  changed_when: false
 
-- name: Check persistent journal storage
+- name: Check effective persistent journal storage
   ansible.builtin.assert:
-    that: '"Storage=persistent" in (common_journald_record.content | b64decode)'
-    fail_msg: "Persistent journal storage is not configured"
+    that: "(common_journald_effective.stdout | regex_findall('(?m)^Storage=.*$') | last) == 'Storage=persistent'"
+    fail_msg: "The effective journal configuration does not end with Storage=persistent"
 
-- name: Read the automatic-reboot policy
-  ansible.builtin.slurp:
-    path: /etc/apt/apt.conf.d/52-h0me-cl0ud-unattended-upgrades
-  register: common_reboot_policy
+# apt-config dump reads merged configuration without changing packages or services.
+- name: Read effective automatic-reboot policy  # noqa: command-instead-of-module
+  ansible.builtin.command: apt-config dump
+  register: common_reboot_effective
+  changed_when: false
 
-- name: Check that automatic reboots are disabled
+- name: Check effective automatic-reboot policy
+  vars:
+    common_reboot_setting: Unattended-Upgrade::Automatic-Reboot
+    common_reboot_users_setting: Unattended-Upgrade::Automatic-Reboot-WithUsers
   ansible.builtin.assert:
     that:
-      - "'Automatic-Reboot \"false\"' in (common_reboot_policy.content | b64decode)"
-      - "'Automatic-Reboot-WithUsers \"false\"' in (common_reboot_policy.content | b64decode)"
-    fail_msg: "Automatic reboots are not disabled"
+      - >-
+        (common_reboot_effective.stdout | regex_findall('(?m)^' + common_reboot_setting + ' "[^"]*";$') | last)
+        == common_reboot_setting + ' "false";'
+      - >-
+        (common_reboot_effective.stdout | regex_findall('(?m)^' + common_reboot_users_setting + ' "[^"]*";$') | last)
+        == common_reboot_users_setting + ' "false";'
+    fail_msg: "The effective APT configuration does not disable automatic reboots"
 
 - name: Report the completed audit
   ansible.builtin.debug:

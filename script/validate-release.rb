@@ -34,7 +34,7 @@ def parse_date(value, field, context)
   date = Date.iso8601(value)
   abort_with("#{context}: invalid #{field}") unless date.strftime("%Y-%m-%d") == value
   date
-rescue Date::Error
+rescue ArgumentError
   abort_with("#{context}: invalid #{field}")
 end
 
@@ -93,6 +93,9 @@ validate_component = lambda do |component|
     abort_with("#{context}: invalid SemVer") unless component["version"].match?(SEMVER)
   end
   validate_dates(component, context)
+  if component["released_at"] && Date.iso8601(component["released_at"]) > Date.iso8601(release["released_at"])
+    abort_with("#{context}: component release date is after the cloud release")
+  end
   component["deployed_on"].each do |hostname|
     abort_with("#{context}: unknown deployment host #{hostname}") unless current_hosts.include?(hostname)
   end
@@ -101,6 +104,12 @@ validate_component = lambda do |component|
   version = component["version"].to_s.downcase.tr(" ", "_").gsub("-", "--")
   badge = "https://img.shields.io/badge/#{label}-#{version}"
   abort_with("#{context}: README badge does not match the manifest") unless readme.include?(badge)
+  alt_label = label.tr("_", " ")
+  alt_texts = readme.scan(/alt="([^"]+)"/).flatten +
+              readme.scan(/!\[([^\]]+)\]/).flatten
+  unless alt_texts.any? { |text| text.downcase.include?(alt_label) && text.include?(component["version"].to_s) }
+    abort_with("#{context}: README badge alt text does not match the manifest")
+  end
 end
 
 validate_component.call(release.merge("name" => "cloud release", "label" => "cloud", "scheme" => "calver", "deployed_on" => current_hosts))
