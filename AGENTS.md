@@ -8,6 +8,7 @@ h0me-cl0ud is a documentation-first home laboratory for learning how cloud infra
 
 - `docs/cloud-architecture.md`: architecture concepts and constraints.
 - `docs/host-onboarding.md`: host identity, topology naming, access, and onboarding rules.
+- `docs/mikrotik-switching.md`: MikroTik discovery, management access, recovery, and switching rules.
 - `docs/versioning.md`: component versions, release strategy, and lifecycle policy.
 - `releases/manifest.yml`: declared cloud release and component versions.
 - `ansible/inventory/hosts.yml`: host addresses, roles, regions, zones, and current/planned status.
