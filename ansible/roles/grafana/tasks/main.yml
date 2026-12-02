@@ -32,6 +32,10 @@
     owner: root
     group: root
     mode: "0644"
+  notify: Refresh Grafana APT cache
+
+- name: Apply the new repository before installing packages
+  ansible.builtin.meta: flush_handlers
 
 - name: Create the Grafana system group
   ansible.builtin.group:
@@ -44,7 +48,7 @@
     state: directory
     owner: root
     group: grafana
-    mode: "0750"
+    mode: "0755"
 
 - name: Check for an existing Grafana configuration
   ansible.builtin.stat:

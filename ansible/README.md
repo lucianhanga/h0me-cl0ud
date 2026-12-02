@@ -64,7 +64,7 @@ Use the read-only audit action after applying `common.yml` and `site.yml`:
 ./h0me-host audit all
 ```
 
-The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, and the HTTP metrics endpoint. It changes nothing. A missing package, stopped service, absent file, incorrect release, or unreachable metrics endpoint fails the audit and exits nonzero.
+The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, and the HTTP metrics endpoint. On current management hosts it also checks local Prometheus readiness and target labels, local Grafana health and authentication, loopback listeners, provisioned resources, and queries through Grafana to Prometheus. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, or failed security assertion fails the audit and exits nonzero.
 
 `all` means every current host. Planned hosts are rejected. If node exporter is missing, the error tells you to run `h0me-host site HOSTNAME`; after applying it, rerun the audit.
 
@@ -122,20 +122,28 @@ ansible-playbook playbooks/site.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cl
 
 ## Verify collection
 
-Check one exporter from each host type, then confirm the Prometheus server:
+Check one exporter from each host type:
 
 ```bash
 curl http://192.168.1.208:9100/metrics
 curl http://192.168.1.202:9100/metrics
 curl http://192.168.1.204:9100/metrics
-curl http://192.168.1.208:9090/-/ready
 ```
 
-Open `http://192.168.1.208:9090/classic/targets` and verify that all three current `node` targets are `UP`. The installed Prometheus 2.45 package returns 404 at `/targets`; scripts should use `/api/v1/targets` instead of the HTML interface. Planned hosts must not appear as scrape targets until their status changes to `current`. A successful Ansible run alone does not prove that all scrape targets are reachable.
+Prometheus and Grafana listen only on the management host's loopback interface. Forward both browser ports through SSH:
 
-See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md#3-check-every-prometheus-scrape-target) for API checks and PromQL verification.
+```bash
+ssh -N -i ~/.ssh/h0me_cloud_admin \
+  -L 3000:127.0.0.1:3000 \
+  -L 9090:127.0.0.1:9090 \
+  cloudadmin@192.168.1.208
+```
 
-Both node exporter and this initial Prometheus configuration listen without authentication or TLS. Use them only on the trusted laboratory network, never expose them to the internet, and restrict their exposure when the management VLAN and firewall design is implemented.
+Keep that session open, then use `http://localhost:9090/classic/targets` for Prometheus and `http://localhost:3000` for Grafana. The Prometheus API is available at `http://localhost:9090/api/v1/targets`; Grafana health is at `http://localhost:3000/api/health`. Direct access to `192.168.1.208:9090` is intentionally unavailable. Planned hosts must not appear as scrape targets until their status changes to `current`.
+
+See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the full verification and dashboard workflow.
+
+Node exporters listen without authentication or TLS on the trusted laboratory network. Never expose them to the internet; restrict their exposure when the management VLAN and firewall design is implemented.
 
 ### Host variables are missing during a playbook run
 
