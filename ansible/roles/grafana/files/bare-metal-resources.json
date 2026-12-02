@@ -45,17 +45,17 @@
       },
       "targets": [
         {
-          "expr": "node_load1{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / count by (hostname) (node_cpu_seconds_total{job=\"node\",mode=\"idle\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+          "expr": "node_load1{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / on(hostname) group_left() count by (hostname) (node_cpu_seconds_total{job=\"node\",mode=\"idle\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
           "legendFormat": "{{hostname}} 1 minute",
           "refId": "A"
         },
         {
-          "expr": "node_load5{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / count by (hostname) (node_cpu_seconds_total{job=\"node\",mode=\"idle\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+          "expr": "node_load5{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / on(hostname) group_left() count by (hostname) (node_cpu_seconds_total{job=\"node\",mode=\"idle\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
           "legendFormat": "{{hostname}} 5 minutes",
           "refId": "B"
         },
         {
-          "expr": "node_load15{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / count by (hostname) (node_cpu_seconds_total{job=\"node\",mode=\"idle\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+          "expr": "node_load15{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / on(hostname) group_left() count by (hostname) (node_cpu_seconds_total{job=\"node\",mode=\"idle\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
           "legendFormat": "{{hostname}} 15 minutes",
           "refId": "C"
         }
