@@ -1,0 +1,5 @@
+---
+alertmanager_package: prometheus-alertmanager=0.26.0+ds-1ubuntu0.3
+alertmanager_version: 0.26.0+ds-1ubuntu0.3
+alertmanager_listen_address: 127.0.0.1
+alertmanager_port: 9093

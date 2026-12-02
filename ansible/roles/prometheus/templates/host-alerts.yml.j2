@@ -1,0 +1,76 @@
+groups:
+  - name: bare-metal-hosts
+    rules:
+{% raw %}
+      - alert: HostDown
+        expr: up{job="node"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.hostname }} is unavailable"
+          description: "Prometheus has been unable to scrape {{ $labels.hostname }} for more than two minutes."
+          dashboard_url: "http://localhost:3000/d/h0me-bare-metal-hosts/bare-metal-hosts"
+
+      - alert: RootFilesystemSpaceLow
+        expr: (1 - node_filesystem_avail_bytes{job="node",mountpoint="/",fstype!~"tmpfs|devtmpfs|overlay"} / node_filesystem_size_bytes{job="node",mountpoint="/",fstype!~"tmpfs|devtmpfs|overlay"}) > 0.85
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Root filesystem space is low on {{ $labels.hostname }}"
+          description: "Root filesystem utilization has exceeded 85% for more than 15 minutes on {{ $labels.hostname }}."
+          dashboard_url: "http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources"
+
+      - alert: RootFilesystemInodeLow
+        expr: (1 - node_filesystem_files_free{job="node",mountpoint="/",fstype!~"tmpfs|devtmpfs|overlay"} / node_filesystem_files{job="node",mountpoint="/",fstype!~"tmpfs|devtmpfs|overlay"}) > 0.85
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Root filesystem inodes are low on {{ $labels.hostname }}"
+          description: "Root filesystem inode utilization has exceeded 85% for more than 15 minutes on {{ $labels.hostname }}."
+          dashboard_url: "http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources"
+
+      - alert: ClockNotSynchronized
+        expr: node_timex_sync_status{job="node"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Clock is not synchronized on {{ $labels.hostname }}"
+          description: "The kernel has reported an unsynchronized clock for more than two minutes on {{ $labels.hostname }}."
+          dashboard_url: "http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources"
+
+      - alert: HostServiceFailed
+        expr: node_systemd_unit_state{job="node",state="failed"} == 1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.name }} failed on {{ $labels.hostname }}"
+          description: "The systemd unit {{ $labels.name }} has been failed for more than two minutes on {{ $labels.hostname }}."
+          dashboard_url: "http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources"
+
+      - alert: PrometheusScrapeFailing
+        expr: up{job="prometheus"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus self-scrape is failing on {{ $labels.hostname }}"
+          description: "Prometheus has been unable to scrape its own metrics endpoint for more than two minutes on {{ $labels.hostname }}."
+          dashboard_url: "http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources"
+{% endraw %}
+{% for host in groups['current'] | sort %}
+      - alert: HostMetricsMissing
+        expr: absent(up{job="node",hostname="{{ host }}"})
+        for: 5m
+        labels:
+          severity: critical
+          hostname: "{{ host }}"
+        annotations:
+          summary: "{{ host }} metrics are missing"
+          description: "Prometheus has had no up series for {{ host }} for more than five minutes."
+          dashboard_url: "http://localhost:3000/d/h0me-bare-metal-hosts/bare-metal-hosts"
+{% endfor %}

@@ -9,3 +9,13 @@ datasources:
     editable: false
     jsonData:
       timeInterval: "{{ prometheus_scrape_interval }}"
+  - name: Alertmanager
+    uid: alertmanager
+    type: alertmanager
+    access: proxy
+    url: "http://{{ alertmanager_listen_address }}:{{ alertmanager_port }}"
+    isDefault: false
+    editable: false
+    jsonData:
+      implementation: prometheus
+      handleGrafanaManagedAlerts: false

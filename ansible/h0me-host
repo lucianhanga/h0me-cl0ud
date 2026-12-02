@@ -10,7 +10,7 @@ def usage
       apply   Apply the common baseline
       site    Apply the common baseline and monitoring roles
       audit   Audit common and monitoring features without changing the host
-      tunnel  Forward Grafana and Prometheus to localhost (default: mgmt-01)
+      tunnel  Forward Grafana, Prometheus, and Alertmanager (default: mgmt-01)
       health  Run sudo h0me-health on one host
       verify  Verify one host; optionally pass --reset-host-key after reinstall
       list    List current hosts
@@ -79,7 +79,8 @@ if action == "tunnel"
   abort "No address for #{hostname}" unless address
   puts "Grafana: http://localhost:3000"
   puts "Prometheus: http://localhost:9090/classic/targets"
-  puts "Press Ctrl+C to close both tunnels."
+  puts "Alertmanager: http://localhost:9093"
+  puts "Press Ctrl+C to close all tunnels."
   exec "ssh", "-N", "-i", key_path,
     "-o", "BatchMode=yes",
     "-o", "ConnectTimeout=5",
@@ -89,6 +90,7 @@ if action == "tunnel"
     "-o", "ServerAliveCountMax=2",
     "-L", "3000:127.0.0.1:3000",
     "-L", "9090:127.0.0.1:9090",
+    "-L", "9093:127.0.0.1:9093",
     "cloudadmin@#{address}"
 end
 

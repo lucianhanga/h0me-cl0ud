@@ -1,0 +1,1 @@
+ARGS="--config.file=/etc/prometheus/alertmanager.yml --storage.path=/var/lib/prometheus/alertmanager --web.listen-address={{ alertmanager_listen_address }}:{{ alertmanager_port }} --cluster.listen-address= --web.external-url=http://localhost:{{ alertmanager_port }}"
