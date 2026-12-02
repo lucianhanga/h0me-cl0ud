@@ -10,7 +10,7 @@ The shared objective is to make each physical and software component play the sa
 | --- | --- | --- |
 | [#2 — Add new hosts to the data center](https://github.com/lucianhanga/h0me-cl0ud/issues/2) | Adding and integrating new physical hosts | [Automated, role-aware onboarding](host-onboarding.md) for management, Ceph, and compute hosts |
 | [#3 — Ceph storage cluster](https://github.com/lucianhanga/h0me-cl0ud/issues/3) | Dedicated Ceph storage servers | Three mini PCs running Ceph |
-| [#4 — MikroTik switching environment](https://github.com/lucianhanga/h0me-cl0ud/issues/4) | Redundant top-of-rack or leaf-spine fabric | MikroTik switching environment |
+| [#4 — MikroTik switching environment](https://github.com/lucianhanga/h0me-cl0ud/issues/4) | Redundant top-of-rack or leaf-spine fabric | [MikroTik discovery, management access, and switching](mikrotik-switching.md) |
 | [#5 — OpenStack controller hosts](https://github.com/lucianhanga/h0me-cl0ud/issues/5) | Dedicated controller servers | Smaller hosts or virtual machines providing OpenStack controller services |
 | [#6 — Network gateways](https://github.com/lucianhanga/h0me-cl0ud/issues/6) | Network gateway appliances or servers | Virtualized or small physical gateways |
 | [#7 — Remote management access](https://github.com/lucianhanga/h0me-cl0ud/issues/7) | Separate out-of-band management network | SSH and available remote-management alternatives |
