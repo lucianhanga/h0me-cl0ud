@@ -6,13 +6,13 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 
 ## Component versions
 
-[![Cloud release 2026.12.0](https://img.shields.io/badge/cloud-2026.12.0-blue.svg)](docs/versioning.md)
+[![Cloud release 2026.12.1](https://img.shields.io/badge/cloud-2026.12.1-blue.svg)](docs/versioning.md)
 [![Common role 0.2.0](https://img.shields.io/badge/common_role-0.2.0-blue.svg)](docs/versioning.md)
 [![Ubuntu 24.04.5 LTS](https://img.shields.io/badge/ubuntu-24.04.5_lts-orange.svg)](docs/versioning.md)
 [![Kernel 6.8.0-151-generic](https://img.shields.io/badge/kernel-6.8.0--151--generic-blue.svg)](docs/versioning.md)
 [![OpenSSH 9.6p1](https://img.shields.io/badge/openssh-9.6p1-blue.svg)](docs/versioning.md)
 [![Node exporter 1.7.0-1ubuntu0.3](https://img.shields.io/badge/node_exporter-1.7.0--1ubuntu0.3-blue.svg)](docs/versioning.md)
-[![Prometheus unverified](https://img.shields.io/badge/prometheus-unverified-lightgrey.svg)](docs/versioning.md)
+[![Prometheus 2.45.3+ds-2ubuntu0.3](https://img.shields.io/badge/prometheus-2.45.3+ds--2ubuntu0.3-blue.svg)](docs/versioning.md)
 [![sysstat 12.6.1-2](https://img.shields.io/badge/sysstat-12.6.1--2-blue.svg)](docs/versioning.md)
 [![smartmontools 7.4-2build1](https://img.shields.io/badge/smartmontools-7.4--2build1-blue.svg)](docs/versioning.md)
 [![Ceph planned](https://img.shields.io/badge/ceph-planned-lightgrey.svg)](docs/versioning.md)
@@ -28,6 +28,7 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [Home-lab context](docs/lab-context.md) — the proposed mapping from data-center roles to laboratory roles, limitations, and open decisions.
 - [Implementation epics](docs/implementation-epics.md) — the ten project epics that implement the laboratory role mapping.
 - [Host onboarding](docs/host-onboarding.md) — epic #2's baseline for automated provisioning, secure access, role-specific VLANs, and monitoring.
+- [Bare-metal host monitoring](docs/bare-metal-monitoring.md) — node-exporter and Prometheus architecture, deployment, verification, security limits, and host onboarding.
 - [Versioning and component lifecycle](docs/versioning.md) — component versions, immutable cloud releases, upgrade strategies, and retirement rules.
 - [Parallel development](docs/parallel-development.md) — isolated worktrees, shared agent context, and ticket-linked sessions.
 - [Headless Ubuntu autoinstall](autoinstall/README.md) — unattended installer and NoCloud dongles with static Wi-Fi-based simulated OOB access.
@@ -61,4 +62,4 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Iteration 1 implementation is in progress.**
 
-The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [Ansible host monitoring](ansible/README.md). Unattended installer boot and post-install Wi-Fi/SSH verification have been validated on the laboratory hardware; Ansible monitoring remains to be validated. Wired VLANs, Grafana, Ceph, and OpenStack remain later work.
+The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus on `mgmt-01` scrapes all three successfully, and the read-only host audit passes on each host. Wired VLANs, Grafana dashboards, alerting, Ceph, and OpenStack remain later work.

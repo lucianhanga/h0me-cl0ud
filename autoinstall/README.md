@@ -7,7 +7,7 @@ This guide creates a keyboard-free Ubuntu Server 24.04 LTS installation using tw
 
 The installation creates the `cloudadmin` account, enables SSH public-key authentication and passwordless sudo, installs administration packages, and configures static Wi-Fi addressing for simulated out-of-band access. Wi-Fi is the only network configured during installation and in the installed system. Wired interfaces remain unconfigured until their VLANs are assigned through Ansible.
 
-> **Hardware status:** Unattended GRUB boot, automatic continuation without a keyboard, post-install Wi-Fi, SSH, and host verification have been validated on the laboratory mini-PC. Ansible monitoring validation is still pending.
+> **Hardware status:** Unattended GRUB boot, automatic continuation without a keyboard, post-install Wi-Fi, SSH, and host verification have been validated on the laboratory mini-PC. Monitoring is not part of autoinstall; it is applied afterward through Ansible and verified separately on each current host.
 >
 > **Data-loss warning:** The automatic installation erases and repartitions the host's single internal disk. Creating either USB also erases the selected USB device. Always verify device names before writing or formatting.
 

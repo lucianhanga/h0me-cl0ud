@@ -11,11 +11,13 @@ The `common` role provides the shared baseline for every current bare-metal host
 
 The role never runs `sensors-detect`, changes firewall rules, or installs compute/Ceph services. Unsupported hardware capabilities are reported by the health command rather than treated as installation failures.
 
-This Ansible configuration also supports the monitoring increment:
+The deployed monitoring baseline also:
 
 - installs Ubuntu's `prometheus-node-exporter` package on every current inventory host;
 - enables the exporter on TCP port `9100`; and
-- installs Prometheus on current hosts in the `management` group and configures it to scrape every current inventory host.
+- installs Prometheus on current hosts in the `management` group and configures it to scrape every current inventory host every 15 seconds.
+
+See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the architecture, end-to-end verification, PromQL examples, and operational limitations.
 
 The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, and `ceph-01`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Grafana, alerting, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
 
@@ -129,9 +131,11 @@ curl http://192.168.1.204:9100/metrics
 curl http://192.168.1.208:9090/-/ready
 ```
 
-Open `http://192.168.1.208:9090/targets` and verify that all three current `node` targets are `UP`. Planned hosts must not appear as scrape targets until their status changes to `current`. A successful Ansible run alone does not prove that all scrape targets are reachable.
+Open `http://192.168.1.208:9090/classic/targets` and verify that all three current `node` targets are `UP`. The installed Prometheus 2.45 package returns 404 at `/targets`; scripts should use `/api/v1/targets` instead of the HTML interface. Planned hosts must not appear as scrape targets until their status changes to `current`. A successful Ansible run alone does not prove that all scrape targets are reachable.
 
-Both node exporter and this initial Prometheus configuration listen without authentication. Use them only on the trusted laboratory network and restrict their exposure when the management VLAN and firewall design is implemented.
+See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md#3-check-every-prometheus-scrape-target) for API checks and PromQL verification.
+
+Both node exporter and this initial Prometheus configuration listen without authentication or TLS. Use them only on the trusted laboratory network, never expose them to the internet, and restrict their exposure when the management VLAN and firewall design is implemented.
 
 ### Host variables are missing during a playbook run
 

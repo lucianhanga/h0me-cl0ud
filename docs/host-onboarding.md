@@ -100,12 +100,9 @@ VLAN IDs, subnets, addressing, trunk/access-port behavior, WLAN integration, and
 
 Every onboarded host must expose the metrics selected during implementation and be registered as a Prometheus scrape target.
 
-The first management node will host:
+The first management node now hosts Prometheus for target configuration, metric scraping, storage, and querying. Every current host runs node exporter on TCP port `9100`, and Prometheus scrapes it every 15 seconds. Grafana dashboards and alerting remain follow-up work.
 
-- Prometheus for target discovery or configuration, metric scraping, storage, and querying; and
-- Grafana for visualization and dashboards.
-
-The monitoring design must include all management, Ceph, and compute hosts in its target inventory. Exporter selection, retention, scrape intervals, authentication, network exposure, dashboards, and alerting remain implementation decisions.
+The monitoring design must include all management, Ceph, and compute hosts in its target inventory. Retention, authentication, network exposure, dashboards, and alerting remain implementation decisions. See [Bare-metal host monitoring](bare-metal-monitoring.md) for the implemented data flow, operational verification, and security boundary.
 
 A single first management node is an initial laboratory convenience, not a highly available monitoring deployment.
 
