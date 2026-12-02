@@ -4,6 +4,8 @@ The current monitoring baseline collects operating-system and hardware-adjacent 
 
 This is a metrics pipeline, not a centralized logging, tracing, alerting, or highly available observability system.
 
+The verified deployment uses node exporter `1.7.0-1ubuntu0.3` and Prometheus `2.45.3+ds-2ubuntu0.3`. The [release manifest](../releases/manifest.yml) records these versions and their deployment hosts in `cloud-2026.12.1`.
+
 ## Architecture and data flow
 
 ```text
@@ -52,6 +54,8 @@ The wrapper targets only current inventory hosts. See the [Ansible operations gu
 ```
 
 Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, and the assigned cloud release. It does not change host configuration.
+
+After a reviewed change to the inventory's `cloud_release`, first run `./h0me-host apply all` to update the host release records. The audit intentionally reports a stale record until the hosts have converged.
 
 ### 2. Check exporter and Prometheus endpoints
 
