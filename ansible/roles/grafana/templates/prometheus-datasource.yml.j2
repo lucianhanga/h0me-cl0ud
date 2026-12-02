@@ -1,0 +1,11 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}"
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: "{{ prometheus_scrape_interval }}"

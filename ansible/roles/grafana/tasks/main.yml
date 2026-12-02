@@ -110,6 +110,41 @@
     update_cache: true
     cache_valid_time: 3600
 
+- name: Create the managed dashboard directory
+  ansible.builtin.file:
+    path: /var/lib/grafana/dashboards/h0me-cl0ud
+    state: directory
+    owner: root
+    group: grafana
+    mode: "0750"
+
+- name: Provision the Prometheus data source
+  ansible.builtin.template:
+    src: prometheus-datasource.yml.j2
+    dest: /etc/grafana/provisioning/datasources/prometheus.yml
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Provision the dashboard provider
+  ansible.builtin.template:
+    src: dashboard-provider.yml.j2
+    dest: /etc/grafana/provisioning/dashboards/h0me-cl0ud.yml
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Install the bare-metal dashboard
+  ansible.builtin.copy:
+    src: bare-metal-hosts.json
+    dest: /var/lib/grafana/dashboards/h0me-cl0ud/bare-metal-hosts.json
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
 - name: Enable Grafana
   ansible.builtin.service:
     name: grafana-server
