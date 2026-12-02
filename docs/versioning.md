@@ -37,7 +37,7 @@ Each component keeps its own upstream or semantic version. A CalVer cloud releas
 
 The repository remains in `0.y.z` during initial development. A stable operational contract is required before `1.0.0`.
 
-[Calendar Versioning](https://calver.org/) communicates release age rather than compatibility. Cloud releases use `cloud-YYYY.0M.MICRO`, such as `cloud-2026.11.0`. Compatibility and migration requirements remain explicit in release notes.
+[Calendar Versioning](https://calver.org/) communicates release age rather than compatibility. Cloud releases use `cloud-YYYY.0M.MICRO`, such as `cloud-2026.12.0`. Compatibility and migration requirements remain explicit in release notes.
 
 ## Coexistence and replacement
 
@@ -63,7 +63,7 @@ A component may skip deprecation only for an emergency removal required by a sec
 
 ### Lifecycle metadata
 
-The manifest records the release, component version, status, deployment hosts, release date, and applicable support/deprecation/EOL/retirement dates. Dates use exact `YYYY-MM-DD` calendar dates and must follow lifecycle order, including missing intermediate states; support cannot end before release or after EOL. Planned components use exactly `version: planned`, have no deployment hosts, and have no release date. Supported components have deployment hosts. Retired components have no deployment hosts and require a retirement date. `version: unverified` means an installed component could not be queried; it is not a substitute for future inventory collection.
+The manifest records the release, component version, status, deployment hosts, release date, and applicable support/deprecation/EOL/retirement dates. Dates use exact `YYYY-MM-DD` calendar dates and must follow lifecycle order, including missing intermediate states; support cannot end before release or after EOL. The cloud release date must not predate an included component's release date. Badge URLs and accessible alt text must both reflect the manifest versions. Planned components use exactly `version: planned`, have no deployment hosts, and have no release date. Supported components have deployment hosts. Retired components have no deployment hosts and require a retirement date. `version: unverified` means an installed component could not be queried; it is not a substitute for future inventory collection.
 
 ### Retirement checklist
 

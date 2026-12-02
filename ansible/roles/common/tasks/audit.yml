@@ -1,0 +1,121 @@
+---
+- name: Collect package information
+  ansible.builtin.package_facts:
+
+- name: Collect service information
+  ansible.builtin.service_facts:
+
+- name: Check common packages
+  ansible.builtin.assert:
+    that: item in ansible_facts.packages
+    fail_msg: "Missing package: {{ item }}"
+  loop: "{{ common_packages }}"
+
+- name: Check common services
+  ansible.builtin.assert:
+    that:
+      - item + ".service" in ansible_facts.services
+      - ansible_facts.services[item + ".service"].state == "running"
+      - ansible_facts.services[item + ".service"].status == "enabled"
+    fail_msg: "Service is not running and enabled: {{ item }}"
+  loop:
+    - chrony
+    - smartmontools
+    - unattended-upgrades
+
+# Read-only state query; starting a stopped one-shot service would change the host.
+- name: Check sysstat service state  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-active sysstat
+  register: common_sysstat_active
+  changed_when: false
+
+# Timer state is queried without changing the host.
+- name: Check sysstat timers  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-active sysstat-collect.timer sysstat-summary.timer
+  register: common_sysstat_timers
+  changed_when: false
+
+- name: Require enabled and active sysstat collection
+  ansible.builtin.assert:
+    that:
+      - common_sysstat_active.stdout == "active"
+      - common_sysstat_timers.stdout_lines == ["active", "active"]
+      - ansible_facts.services["sysstat.service"].status == "enabled"
+    fail_msg: "Sysstat or its collection timers are not active and enabled"
+
+- name: Check the health command
+  ansible.builtin.stat:
+    path: /usr/local/sbin/h0me-health
+  register: common_health_command
+
+- name: Require an executable health command
+  ansible.builtin.assert:
+    that:
+      - common_health_command.stat.exists
+      - common_health_command.stat.mode == "0755"
+    fail_msg: "The h0me-health command is missing or not executable"
+
+- name: Check the node-exporter package
+  ansible.builtin.assert:
+    that: "'prometheus-node-exporter' in ansible_facts.packages"
+    fail_msg: "prometheus-node-exporter is not installed; run h0me-host site {{ inventory_hostname }}"
+
+- name: Check the node-exporter service
+  ansible.builtin.assert:
+    that:
+      - "'prometheus-node-exporter.service' in ansible_facts.services"
+      - ansible_facts.services["prometheus-node-exporter.service"].state == "running"
+      - ansible_facts.services["prometheus-node-exporter.service"].status == "enabled"
+    fail_msg: "Node exporter is not running and enabled; run h0me-host site {{ inventory_hostname }}"
+
+- name: Check the node-exporter metrics endpoint
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:9100/metrics"
+    method: GET
+    status_code: 200
+    timeout: 10
+
+- name: Read the cloud release record
+  ansible.builtin.slurp:
+    path: /etc/h0me-cl0ud/release
+  register: common_release_record
+
+- name: Check the assigned cloud release
+  ansible.builtin.assert:
+    that: "(common_release_record.content | b64decode | trim) == 'H0ME_CLOUD_RELEASE=' + cloud_release"
+    fail_msg: "The host does not report its assigned cloud release"
+
+# Read-only merged configuration query; this does not change journald.
+- name: Read effective journal configuration  # noqa: command-instead-of-module
+  ansible.builtin.command: systemd-analyze cat-config systemd/journald.conf
+  register: common_journald_effective
+  changed_when: false
+
+- name: Check effective persistent journal storage
+  ansible.builtin.assert:
+    that: "(common_journald_effective.stdout | regex_findall('(?m)^Storage=.*$') | last) == 'Storage=persistent'"
+    fail_msg: "The effective journal configuration does not end with Storage=persistent"
+
+# apt-config dump reads merged configuration without changing packages or services.
+- name: Read effective automatic-reboot policy  # noqa: command-instead-of-module
+  ansible.builtin.command: apt-config dump
+  register: common_reboot_effective
+  changed_when: false
+
+- name: Check effective automatic-reboot policy
+  vars:
+    common_reboot_setting: Unattended-Upgrade::Automatic-Reboot
+    common_reboot_users_setting: Unattended-Upgrade::Automatic-Reboot-WithUsers
+  ansible.builtin.assert:
+    that:
+      - >-
+        (common_reboot_effective.stdout | regex_findall('(?m)^' + common_reboot_setting + ' "[^"]*";$') | last)
+        == common_reboot_setting + ' "false";'
+      - >-
+        (common_reboot_effective.stdout | regex_findall('(?m)^' + common_reboot_users_setting + ' "[^"]*";$') | last)
+        == common_reboot_users_setting + ' "false";'
+    fail_msg: "The effective APT configuration does not disable automatic reboots"
+
+- name: Report the completed audit
+  ansible.builtin.debug:
+    msg: "PASS: common baseline and monitoring features are healthy on {{ inventory_hostname }}"
