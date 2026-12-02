@@ -6,7 +6,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 
 ## Component versions
 
-[![Cloud release 2026.12.2](https://img.shields.io/badge/cloud-2026.12.2-blue.svg)](docs/versioning.md)
+[![Cloud release 2026.12.3](https://img.shields.io/badge/cloud-2026.12.3-blue.svg)](docs/versioning.md)
 [![Common role 0.2.0](https://img.shields.io/badge/common_role-0.2.0-blue.svg)](docs/versioning.md)
 [![Ubuntu 24.04.5 LTS](https://img.shields.io/badge/ubuntu-24.04.5_lts-orange.svg)](docs/versioning.md)
 [![Kernel 6.8.0-151-generic](https://img.shields.io/badge/kernel-6.8.0--151--generic-blue.svg)](docs/versioning.md)
@@ -14,6 +14,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 [![Node exporter 1.7.0-1ubuntu0.3](https://img.shields.io/badge/node_exporter-1.7.0--1ubuntu0.3-blue.svg)](docs/versioning.md)
 [![Prometheus 2.45.3+ds-2ubuntu0.3](https://img.shields.io/badge/prometheus-2.45.3+ds--2ubuntu0.3-blue.svg)](docs/versioning.md)
 [![Grafana 13.3.2](https://img.shields.io/badge/grafana-13.3.2-blue.svg)](docs/versioning.md)
+[![Alertmanager 0.26.0+ds-1ubuntu0.3](https://img.shields.io/badge/alertmanager-0.26.0+ds--1ubuntu0.3-blue.svg)](docs/versioning.md)
 [![sysstat 12.6.1-2](https://img.shields.io/badge/sysstat-12.6.1--2-blue.svg)](docs/versioning.md)
 [![smartmontools 7.4-2build1](https://img.shields.io/badge/smartmontools-7.4--2build1-blue.svg)](docs/versioning.md)
 [![Ceph planned](https://img.shields.io/badge/ceph-planned-lightgrey.svg)](docs/versioning.md)
@@ -64,25 +65,27 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Iteration 1 implementation is in progress.**
 
-The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus on `mgmt-01` scrapes all three successfully, and Grafana provides provisioned overview and resource dashboards. Prometheus and Grafana are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. Wired VLANs, alerting, Ceph, and OpenStack remain later work.
+The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus scrapes all three successfully, evaluates baseline alerts, and sends them to Alertmanager. Grafana provides linked overview and resource dashboards. Prometheus, Grafana, and Alertmanager are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. External notification channels, wired VLANs, Ceph, and OpenStack remain later work.
 
-## Access Prometheus and Grafana
+## Access monitoring services
 
-Create both encrypted tunnels with one shortcut and keep that session open:
+Create all three encrypted tunnels with one shortcut and keep that session open:
 
 ```bash
 cd ansible
 ./h0me-host tunnel
 ```
 
-The wrapper reads the management host's address from inventory and the SSH key path from `ansible/.env` (defaulting to `~/.ssh/h0me_cloud_admin`). It prints both local URLs and closes the tunnels when you press Ctrl+C. You can also name another current management host with `./h0me-host tunnel HOSTNAME`.
+The wrapper reads the management host's address from inventory and the SSH key path from `ansible/.env` (defaulting to `~/.ssh/h0me_cloud_admin`). It prints the local URLs and closes all tunnels when you press Ctrl+C. You can also name another current management host with `./h0me-host tunnel HOSTNAME`.
 
 Then open:
 
 - **Grafana:** http://localhost:3000
 - **Bare-metal resource dashboard:** http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources
 - **Prometheus targets:** http://localhost:9090/classic/targets
+- **Prometheus alerts:** http://localhost:9090/classic/alerts
+- **Alertmanager:** http://localhost:9093
 - **Prometheus API:** http://localhost:9090/api/v1/targets
 - **Grafana health:** http://localhost:3000/api/health
 
-The destination `127.0.0.1` addresses are evaluated on `mgmt-01`; the browser `localhost` addresses are evaluated on your laptop. Direct access to ports `3000` and `9090` on `192.168.1.208` is intentionally unavailable. See [Bare-metal host monitoring](docs/bare-metal-monitoring.md#3-forward-the-management-interfaces-through-ssh) for dashboard login, password retrieval, and verification.
+The destination `127.0.0.1` addresses are evaluated on `mgmt-01`; the browser `localhost` addresses are evaluated on your laptop. Direct access to ports `3000`, `9090`, and `9093` on `192.168.1.208` is intentionally unavailable. See [Bare-metal host monitoring](docs/bare-metal-monitoring.md#3-forward-the-management-interfaces-through-ssh) for dashboard login, password retrieval, verification, and three-level alert testing.

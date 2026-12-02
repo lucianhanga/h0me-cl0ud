@@ -1,8 +1,8 @@
 ---
 schema_version: 1
 release:
-  id: cloud-2026.12.2
-  version: 2026.12.2
+  id: cloud-2026.12.3
+  version: 2026.12.3
   scheme: calver
   status: supported
   released_at: "2026-12-02"
@@ -54,6 +54,13 @@ components:
   - name: grafana
     label: Grafana
     version: 13.3.2
+    scheme: upstream
+    status: supported
+    released_at: "2026-12-02"
+    deployed_on: [mgmt-01]
+  - name: alertmanager
+    label: Alertmanager
+    version: 0.26.0+ds-1ubuntu0.3
     scheme: upstream
     status: supported
     released_at: "2026-12-02"
