@@ -29,6 +29,7 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [Implementation epics](docs/implementation-epics.md) — the ten project epics that implement the laboratory role mapping.
 - [Host onboarding](docs/host-onboarding.md) — epic #2's baseline for automated provisioning, secure access, role-specific VLANs, and monitoring.
 - [Bare-metal host monitoring](docs/bare-metal-monitoring.md) — node-exporter and Prometheus architecture, deployment, verification, security limits, and host onboarding.
+- [MikroTik switching](docs/mikrotik-switching.md) — CRS326 discovery, secure management bootstrap, recovery, and the direction for VLAN automation.
 - [Versioning and component lifecycle](docs/versioning.md) — component versions, immutable cloud releases, upgrade strategies, and retirement rules.
 - [Parallel development](docs/parallel-development.md) — isolated worktrees, shared agent context, and ticket-linked sessions.
 - [Headless Ubuntu autoinstall](autoinstall/README.md) — unattended installer and NoCloud dongles with static Wi-Fi-based simulated OOB access.

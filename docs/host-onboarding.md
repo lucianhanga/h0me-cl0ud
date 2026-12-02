@@ -82,7 +82,7 @@ The relationship between the WLAN path, wired management interfaces, and switch 
 
 ## LAN and VLAN configuration
 
-The managed switch will be partitioned into VLANs for the approved logical traffic domains. Host interfaces will then be configured according to their roles.
+The managed switch will be partitioned into VLANs for the approved logical traffic domains. Host interfaces will then be configured according to their roles. Switch discovery, management bootstrap, and recovery are recorded in [MikroTik switching](mikrotik-switching.md).
 
 The initial connectivity requirements are:
 
