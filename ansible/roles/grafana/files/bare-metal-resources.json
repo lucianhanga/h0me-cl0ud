@@ -210,12 +210,12 @@
       },
       "targets": [
         {
-          "expr": "(rate(node_disk_read_time_seconds_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval]) / rate(node_disk_reads_completed_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])) > 0",
+          "expr": "(rate(node_disk_read_time_seconds_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval]) > 0)) > 0",
           "legendFormat": "{{hostname}} {{device}} read",
           "refId": "A"
         },
         {
-          "expr": "(rate(node_disk_write_time_seconds_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval]) / rate(node_disk_writes_completed_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])) > 0",
+          "expr": "(rate(node_disk_write_time_seconds_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval]) > 0)) > 0",
           "legendFormat": "{{hostname}} {{device}} write",
           "refId": "B"
         }
