@@ -6,8 +6,9 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 
 ## Component versions
 
-[![Cloud release 2026.12.3](https://img.shields.io/badge/cloud-2026.12.3-blue.svg)](docs/versioning.md)
-[![Common role 0.2.0](https://img.shields.io/badge/common_role-0.2.0-blue.svg)](docs/versioning.md)
+[![Cloud release 2026.12.4](https://img.shields.io/badge/cloud-2026.12.4-blue.svg)](docs/versioning.md)
+[![Common role 0.3.0](https://img.shields.io/badge/common_role-0.3.0-blue.svg)](docs/versioning.md)
+[![Host metrics 0.1.0](https://img.shields.io/badge/host_metrics-0.1.0-blue.svg)](docs/versioning.md)
 [![Ubuntu 24.04.5 LTS](https://img.shields.io/badge/ubuntu-24.04.5_lts-orange.svg)](docs/versioning.md)
 [![Kernel 6.8.0-151-generic](https://img.shields.io/badge/kernel-6.8.0--151--generic-blue.svg)](docs/versioning.md)
 [![OpenSSH 9.6p1](https://img.shields.io/badge/openssh-9.6p1-blue.svg)](docs/versioning.md)
@@ -65,7 +66,7 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Iteration 1 implementation is in progress.**
 
-The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus scrapes all three successfully, evaluates baseline alerts, and sends them to Alertmanager. Grafana provides linked overview and resource dashboards. Prometheus, Grafana, and Alertmanager are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. External notification channels, wired VLANs, Ceph, and OpenStack remain later work.
+The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus scrapes all three successfully, evaluates baseline alerts, and sends them to Alertmanager. Grafana provides linked overview and resource dashboards with availability history, SMART health, reboot status, pending updates, and collector freshness. Prometheus, Grafana, and Alertmanager are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. External notification channels, wired VLANs, Ceph, and OpenStack remain later work.
 
 ## Access monitoring services
 

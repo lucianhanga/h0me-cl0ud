@@ -64,7 +64,7 @@ The wrapper targets only current inventory hosts. See the [Ansible operations gu
 ./h0me-host audit all
 ```
 
-Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, and the assigned cloud release. On `mgmt-01` it also checks local Prometheus readiness and labels, local Grafana health and authentication, loopback listeners, provisioned resources, and Grafana-to-Prometheus queries. It does not change host configuration.
+Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, assigned cloud release, health-metrics timer, generated metric file, and textfile export. On `mgmt-01` it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, host-health freshness, local Grafana health and authentication, loopback listeners, provisioned resources, and Grafana-to-Prometheus queries. It does not change host configuration.
 
 After a reviewed change to the inventory's `cloud_release`, first run `./h0me-host apply all` to update the host release records. The audit intentionally reports a stale record until the hosts have converged.
 
@@ -124,8 +124,11 @@ In the **Bare metal** folder, open **Bare-metal hosts**. The dashboard provides:
 - scrape availability and uptime;
 - CPU and memory utilization;
 - root filesystem space and inode utilization;
-- disk and network throughput; and
-- clock offset.
+- disk and network throughput;
+- clock offset;
+- a red/green host-availability state timeline;
+- availability percentage and approximate downtime over the selected range; and
+- UP/DOWN transition counts.
 
 For detailed diagnosis, follow the dashboard's **Resource details** link or open **Bare-metal resources** directly at **http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources**. This second view follows the [USE method](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/best-practices/) for infrastructure resources and provides:
 
@@ -134,14 +137,52 @@ For detailed diagnosis, follow the dashboard's **Resource details** link or open
 - disk utilization, latency, and IOPS;
 - network errors and drops;
 - hardware temperatures;
-- clock synchronization; and
-- common and management-specific service health.
+- clock synchronization;
+- common and management-specific service health;
+- SMART disk health;
+- reboot-required status;
+- pending package updates; and
+- host-health collector age.
 
 The **Host overview** link returns to the first dashboard. Links preserve the selected time range and host, region, and zone variables. The resource dashboard queries only metrics verified on the current hosts; missing role-specific services are expected rather than shown as failures.
 
 Grafana health is available at `http://localhost:3000/api/health`. Its Prometheus data source uses `http://127.0.0.1:9090` on `mgmt-01`, not on the operator laptop.
 
 The dashboards and data source are owned by Ansible file provisioning. UI edits are disabled; change the dashboard JSON in `ansible/roles/grafana/files/` or the provisioning templates through Git and apply `site mgmt-01` again.
+
+## Availability history semantics
+
+The **Host availability history** state timeline uses `up{job="node"}` over the selected dashboard range:
+
+- **UP** means Prometheus successfully scraped the configured target.
+- **DOWN** means Prometheus recorded a failed scrape for that target.
+- **A gap** means there was no series to display; a gap is not automatically rendered as DOWN. `HostMetricsMissing` provides the separate absent-series alert.
+
+Availability percentage uses `avg_over_time` over `$__range`. Approximate downtime counts zero-valued samples using a subquery with the configured 15-second scrape interval. Transition counts use `changes`. Results are approximate and limited by Prometheus retention and the selected range. Scrape availability alone does not prove application or workload health.
+
+## Host health collection
+
+Every current host runs `/usr/local/sbin/h0me-host-metrics` after boot and every two minutes through `h0me-host-metrics.timer`. The collector writes `/var/lib/h0me-cl0ud/metrics/health.prom` using a temporary file in the same directory followed by an atomic rename, so node exporter never reads a partially written file. Node exporter enables its textfile collector on that directory.
+
+| Metric | Meaning |
+| --- | --- |
+| `h0me_host_smart_healthy{device="..."}` | 1 for a recognized healthy SMART result; 0 for unhealthy or unconfirmed |
+| `h0me_host_reboot_required` | 1 when `/var/run/reboot-required` exists; otherwise 0 |
+| `h0me_host_pending_updates` | Packages reported by `apt-get -s upgrade` using the local APT cache |
+| `h0me_host_metrics_last_run_timestamp_seconds` | Unix timestamp of the latest completed collection |
+
+SMART collection uses smartctl's overall-health result for every detected device and supports SATA and NVMe devices. The current hosts expose SATA disks and no NVMe devices, so there is deliberately no empty NVMe-utilization panel. Device paths are runtime-local labels; no serial number, MAC address, WWN, or other sensitive hardware identifier is exported as a label.
+
+APT simulation does not refresh package lists, install packages, or change package state. Pending-update counts therefore depend on the local cache maintained by the normal unattended-upgrades process. Collection makes no external call and does not interrupt workloads.
+
+To request an immediate collection without waiting for the timer, run:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 \
+  'sudo systemctl start h0me-host-metrics.service'
+```
+
+The audit requires fresh timestamps no more than 300 seconds old on every current host. The Grafana **Bare-metal resources** dashboard shows collector age, and a value above 300 seconds indicates stale data. No alert is generated merely because updates or a reboot are pending.
 
 ## Alert rules and delivery
 

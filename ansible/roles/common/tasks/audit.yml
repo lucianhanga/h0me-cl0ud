@@ -123,12 +123,12 @@
     path: /var/lib/h0me-cl0ud/metrics/health.prom
   register: common_health_metrics_file
 
-- name: Check whether the host metrics timer is active
+- name: Check whether the host metrics timer is active  # noqa: command-instead-of-module
   ansible.builtin.command: systemctl is-active h0me-host-metrics.timer
   register: common_metrics_timer_active
   changed_when: false
 
-- name: Check whether the host metrics timer is enabled
+- name: Check whether the host metrics timer is enabled  # noqa: command-instead-of-module
   ansible.builtin.command: systemctl is-enabled h0me-host-metrics.timer
   register: common_metrics_timer_enabled
   changed_when: false
