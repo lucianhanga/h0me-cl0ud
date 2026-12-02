@@ -63,7 +63,16 @@ The equivalent RouterOS command is:
 /export file=h0me-before-YYYYMMDD-HHMMSS
 ```
 
-The file can be downloaded through an authenticated SSH connection with `scp`. Do not print its contents into tickets or conversation logs.
+Download it through the authenticated SSH connection from the repository worktree, with restrictive local permissions:
+
+```bash
+umask 077
+mkdir -p "$PWD/.superpowers/private"
+scp -o ControlPath=/tmp/h0me-sw01-ssh admin@192.168.88.1:h0me-before-YYYYMMDD-HHMMSS.rsc "$PWD/.superpowers/private/"
+chmod 600 "$PWD/.superpowers/private/h0me-before-YYYYMMDD-HHMMSS.rsc"
+```
+
+Do not print the export into tickets or conversation logs.
 
 An encrypted binary backup is still required. Binary backups contain sensitive configuration and hardware identifiers and are intended for the same device and RouterOS version, not portable configuration. Use an interactively supplied unique encryption password and store the backup privately. See [Backup](https://help.mikrotik.com/docs/spaces/ROS/pages/40992852/Backup).
 
@@ -71,19 +80,30 @@ An encrypted binary backup is still required. Binary backups contain sensitive c
 
 The administrator changed the default password interactively with RouterOS `/password` and verified the new password in a separate SSH session. The password was not written to the repository or shared with the automation session.
 
-For subsequent read-only commands, the administrator opened an SSH master connection manually. This lets the automation session reuse authentication without receiving the password:
+For subsequent read-only commands, the administrator opened an SSH master connection manually. This lets the automation session reuse authentication without receiving the password.
+
+First prepare a private known-hosts file. On the physically confirmed direct connection, accept only the initially presented key; later key changes require investigation rather than automatic replacement:
 
 ```bash
-ssh -M -N -S /tmp/h0me-sw01-ssh -o ControlPersist=600 -o UserKnownHostsFile="$PWD/.superpowers/sdd/shang-chi-plastic-man-signal/private/known_hosts" -o StrictHostKeyChecking=yes admin@192.168.88.1
+mkdir -p "$HOME/.ssh/h0me-sw01"
+chmod 700 "$HOME/.ssh/h0me-sw01"
+ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/h0me-sw01/known_hosts" admin@192.168.88.1
+chmod 600 "$HOME/.ssh/h0me-sw01/known_hosts"
 ```
 
-Keep the master terminal open. A short socket path such as `/tmp/h0me-sw01-ssh` avoids the macOS Unix-domain socket length limit. Use a private, Git-ignored known-hosts file and retain host-key checking. Do not use `StrictHostKeyChecking=no` or `UserKnownHostsFile=/dev/null`.
+Then open the master connection and leave its terminal open:
 
-Check and reuse the connection with:
+```bash
+ssh -M -N -S /tmp/h0me-sw01-ssh -o ControlPersist=600 -o UserKnownHostsFile="$HOME/.ssh/h0me-sw01/known_hosts" -o StrictHostKeyChecking=yes admin@192.168.88.1
+```
+
+A short socket path such as `/tmp/h0me-sw01-ssh` avoids the macOS Unix-domain socket length limit. Do not use `StrictHostKeyChecking=no` or `UserKnownHostsFile=/dev/null`.
+
+Check and reuse the connection with `BatchMode=yes`, so an absent or expired master fails instead of prompting the automation session for a password:
 
 ```bash
 ssh -S /tmp/h0me-sw01-ssh -O check admin@192.168.88.1
-ssh -S /tmp/h0me-sw01-ssh admin@192.168.88.1 '/system/resource/print'
+ssh -S /tmp/h0me-sw01-ssh -o BatchMode=yes admin@192.168.88.1 '/system/resource/print'
 ```
 
 The control socket is temporary authentication material. Do not copy it into Git or share it.
@@ -98,12 +118,12 @@ The public key was uploaded through the authenticated channel and imported with:
 /user/ssh-keys/import public-key-file=h0me_cloud_admin.pub user=admin
 ```
 
-The temporary uploaded public-key file was removed afterward. The private key was not uploaded or read.
+The temporary uploaded public-key file was removed afterward. The private key was not uploaded, printed, copied into the workspace, or exposed to the automation session; only the local OpenSSH client used it for authentication.
 
 Key-only authentication was verified using:
 
 ```bash
-ssh -i ~/.ssh/h0me_cloud_admin -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PWD/.superpowers/sdd/shang-chi-plastic-man-signal/private/known_hosts" admin@192.168.88.1 '/system/identity/print'
+ssh -i ~/.ssh/h0me_cloud_admin -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/h0me-sw01/known_hosts" admin@192.168.88.1 '/system/identity/print'
 ```
 
 RouterOS strong SSH cryptography was then enabled and key-only authentication was verified again:
@@ -112,7 +132,7 @@ RouterOS strong SSH cryptography was then enabled and key-only authentication wa
 /ip/ssh/set strong-crypto=yes
 ```
 
-Password authentication remains enabled temporarily while the rest of the access design is completed. Do not disable it until replacement administrative and recovery access have both been verified. See [SSH](https://help.mikrotik.com/docs/spaces/ROS/pages/132350014/SSH).
+The current `/ip/ssh/print` output reports `always-allow-password-login=no`. With RouterOS's default `password-authentication=yes-if-no-key` behavior, importing a public key for `admin` normally disables password login for that user. Post-import password authentication was not verified and must not be relied on as a recovery path. Keep the authenticated master and key-based access available until replacement administrative and serial recovery have both been verified. See [SSH](https://help.mikrotik.com/docs/spaces/ROS/pages/132350014/SSH).
 
 ## Ansible management direction
 
