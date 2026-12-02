@@ -9,3 +9,15 @@
     name: sysstat
     state: restarted
   when: "'sysstat.service' in ansible_facts.services"
+
+- name: Restart host metrics timer
+  ansible.builtin.systemd:
+    name: h0me-host-metrics.timer
+    daemon_reload: true
+    enabled: true
+    state: restarted
+
+- name: Run host metrics collection
+  ansible.builtin.service:
+    name: h0me-host-metrics
+    state: started

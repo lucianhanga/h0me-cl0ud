@@ -1,1 +1,1 @@
-ARGS="--web.listen-address={{ node_exporter_listen_address }}:{{ node_exporter_port }}"
+ARGS="--web.listen-address={{ node_exporter_listen_address }}:{{ node_exporter_port }} --collector.textfile.directory=/var/lib/h0me-cl0ud/metrics"
