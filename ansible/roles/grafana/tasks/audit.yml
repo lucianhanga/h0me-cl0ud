@@ -16,16 +16,22 @@
     fail_msg: "Grafana is not installed at the declared version, running, and enabled"
 
 - name: Read listening TCP sockets for Grafana
-  ansible.builtin.command: ss -ltn
+  ansible.builtin.command: ss -Hltn
   register: grafana_listening_sockets
   changed_when: false
 
-- name: Check that Grafana is not exposed on all interfaces
+- name: Select sockets for the Grafana port
+  ansible.builtin.set_fact:
+    grafana_listening_endpoints: >-
+      {{ grafana_listening_sockets.stdout_lines | map('split') | map(attribute=3) |
+         select('match', '.*:' + (grafana_port | string) + '$') | list }}
+
+- name: Check that Grafana listens only on its loopback endpoint
   ansible.builtin.assert:
     that:
-      - grafana_listen_address + ':' + (grafana_port | string) in grafana_listening_sockets.stdout
-      - "'0.0.0.0:' + (grafana_port | string) not in grafana_listening_sockets.stdout"
-    fail_msg: "Grafana is exposed on a non-loopback address"
+      - grafana_listening_endpoints | length == 1
+      - grafana_listening_endpoints[0] == grafana_listen_address + ':' + (grafana_port | string)
+    fail_msg: "Grafana must have exactly one listener on its configured loopback endpoint"
 
 - name: Read the Grafana configuration without exposing secrets
   ansible.builtin.slurp:
