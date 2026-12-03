@@ -127,6 +127,29 @@
       - (prometheus_missing_host_rules | map(attribute='labels.hostname') | sort) == (groups['current'] | sort)
     fail_msg: "HostMetricsMissing must have exactly one correctly labeled rule per current host"
 
+- name: Query host health collector age
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/query?query=time()%20-%20h0me_host_metrics_last_run_timestamp_seconds"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_health_collector_age
+
+- name: Check that every current host has fresh health metrics
+  ansible.builtin.assert:
+    that:
+      - prometheus_health_collector_age.json.data.result | length == groups['current'] | length
+      - (prometheus_health_collector_age.json.data.result | map(attribute='metric.hostname') | sort) == (groups['current'] | sort)
+    fail_msg: "Not every current host has a host-health collector timestamp"
+
+- name: Check host health collector freshness
+  ansible.builtin.assert:
+    that:
+      - item.value[1] | float >= 0
+      - item.value[1] | float <= 300
+    fail_msg: "A host-health collector has stale or future-dated metrics"
+  loop: "{{ prometheus_health_collector_age.json.data.result }}"
+
 - name: Run the synthetic alert tests during the audit
   ansible.builtin.command: promtool test rules /etc/prometheus/tests/host-alerts.test.yml
   register: prometheus_audit_rule_tests

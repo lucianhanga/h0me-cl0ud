@@ -7,7 +7,8 @@ The `common` role provides the shared baseline for every current bare-metal host
 - persistent systemd journal storage;
 - `chrony`, `smartmontools`, `sysstat`, and `unattended-upgrades` services;
 - security updates with automatic reboots explicitly disabled; and
-- `/usr/local/sbin/h0me-health`, a read-only summary of cloud release, component versions, system, filesystem, network, time, sensor, disk, update, and reboot status.
+- `/usr/local/sbin/h0me-health`, a read-only summary of cloud release, component versions, system, filesystem, network, time, sensor, disk, update, and reboot status; and
+- `/usr/local/sbin/h0me-host-metrics`, a two-minute systemd-timed collector exporting atomic SMART, reboot, pending-update, and freshness metrics through node exporter's textfile collector.
 
 The role never runs `sensors-detect`, changes firewall rules, or installs compute/Ceph services. Unsupported hardware capabilities are reported by the health command rather than treated as installation failures.
 
@@ -66,7 +67,7 @@ Use the read-only audit action after applying `common.yml` and `site.yml`:
 ./h0me-host audit all
 ```
 
-The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, and the HTTP metrics endpoint. On current management hosts it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, Alertmanager health and null-only routing, local Grafana health and authentication, exact loopback listeners, provisioned resources, and queries through Grafana to Prometheus. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, or failed security assertion fails the audit and exits nonzero.
+The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, the HTTP metrics endpoint, host-health timer, generated metric file, and textfile export. On current management hosts it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, Alertmanager health and null-only routing, local Grafana health and authentication, exact loopback listeners, provisioned resources, and queries through Grafana to Prometheus. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, or failed security assertion fails the audit and exits nonzero.
 
 `all` means every current host. Planned hosts are rejected. If node exporter is missing, the error tells you to run `h0me-host site HOSTNAME`; after applying it, rerun the audit.
 
