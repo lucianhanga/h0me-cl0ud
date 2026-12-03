@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+import argparse
+from contextlib import closing
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import sqlite3
+import stat
+import tarfile
+import tempfile
+import time
+from urllib.parse import quote
+
+
+FORMAT_VERSION = 1
+DATA_MEMBERS = (
+    "grafana/grafana.db",
+    "grafana/grafana.ini",
+    "alertmanager/nflog",
+    "alertmanager/silences",
+)
+EXPECTED_MEMBERS = frozenset({"manifest.json", *DATA_MEMBERS})
+SHA256_PATTERN = re.compile(r"\A[0-9a-f]{64}\Z")
+
+
+class BackupError(Exception):
+    pass
+
+
+def private_write(path, payload):
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as output:
+        output.write(payload)
+        output.flush()
+        os.fsync(output.fileno())
+
+
+def stable_read(path):
+    for _ in range(5):
+        try:
+            before = path.lstat()
+            if not stat.S_ISREG(before.st_mode):
+                raise BackupError("backup sources must be regular files without symlinks")
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+            descriptor = os.open(path, flags)
+            with os.fdopen(descriptor, "rb") as source:
+                opened = os.fstat(source.fileno())
+                payload = source.read()
+                after = os.fstat(source.fileno())
+            current = path.lstat()
+        except (FileNotFoundError, OSError):
+            time.sleep(0.05)
+            continue
+
+        identities = (before, opened, after, current)
+        if (
+            all(stat.S_ISREG(item.st_mode) for item in identities)
+            and len({(item.st_dev, item.st_ino) for item in identities}) == 1
+            and opened.st_size == after.st_size == current.st_size == len(payload)
+            and opened.st_mtime_ns == after.st_mtime_ns == current.st_mtime_ns
+        ):
+            return payload
+        time.sleep(0.05)
+    raise BackupError("a backup source is missing, unstable, or not a regular file")
+
+
+def sqlite_uri(path):
+    return "file:" + quote(str(path.absolute()), safe="/") + "?mode=ro"
+
+
+def check_sqlite(connection):
+    rows = connection.execute("PRAGMA integrity_check").fetchall()
+    if rows != [("ok",)]:
+        raise BackupError("SQLite integrity verification failed")
+
+
+def backup_sqlite(source_path, destination_path):
+    source_stat = source_path.lstat()
+    if not stat.S_ISREG(source_stat.st_mode):
+        raise BackupError("the Grafana database must be a regular file without symlinks")
+    with closing(sqlite3.connect(sqlite_uri(source_path), uri=True)) as source:
+        source.execute("PRAGMA query_only = ON")
+        check_sqlite(source)
+        with closing(sqlite3.connect(destination_path)) as destination:
+            source.backup(destination)
+            check_sqlite(destination)
+
+
+def file_record(path):
+    digest = hashlib.sha256()
+    size = 0
+    with path.open("rb") as source:
+        while chunk := source.read(1024 * 1024):
+            digest.update(chunk)
+            size += len(chunk)
+    return {"size": size, "sha256": digest.hexdigest()}
+
+
+def archive_sha256(path):
+    return file_record(path)["sha256"]
+
+
+def verify_database(path):
+    with closing(sqlite3.connect(sqlite_uri(path), uri=True)) as connection:
+        connection.execute("PRAGMA query_only = ON")
+        check_sqlite(connection)
+
+
+def verify_archive(path):
+    path_stat = path.lstat()
+    if not stat.S_ISREG(path_stat.st_mode) or stat.S_IMODE(path_stat.st_mode) != 0o600:
+        raise BackupError("the backup archive must be a regular mode-0600 file")
+
+    with tempfile.TemporaryDirectory(prefix="h0me-monitoring-backup-verify-") as verify_directory:
+        database_path = Path(verify_directory) / "grafana.db"
+        with tarfile.open(path, "r:gz") as bundle:
+            members = bundle.getmembers()
+            names = [member.name for member in members]
+            if len(names) != len(set(names)) or set(names) != EXPECTED_MEMBERS:
+                raise BackupError("the backup archive has unexpected or duplicate members")
+            for member in members:
+                pure_path = PurePosixPath(member.name)
+                if (
+                    not member.isfile()
+                    or member.mode != 0o600
+                    or pure_path.is_absolute()
+                    or ".." in pure_path.parts
+                ):
+                    raise BackupError("the backup archive has an unsafe member")
+
+            manifest_file = bundle.extractfile("manifest.json")
+            manifest = json.load(manifest_file)
+            if (
+                type(manifest.get("format_version")) is not int
+                or manifest["format_version"] != FORMAT_VERSION
+                or set(manifest.get("files", {})) != set(DATA_MEMBERS)
+            ):
+                raise BackupError("the backup manifest is invalid")
+            datetime.strptime(manifest.get("created_at", ""), "%Y-%m-%dT%H:%M:%SZ")
+
+            for name in DATA_MEMBERS:
+                recorded = manifest["files"][name]
+                if (
+                    type(recorded.get("size")) is not int
+                    or recorded["size"] < 0
+                    or not isinstance(recorded.get("sha256"), str)
+                    or not SHA256_PATTERN.fullmatch(recorded["sha256"])
+                ):
+                    raise BackupError("the backup manifest has an invalid file record")
+                digest = hashlib.sha256()
+                size = 0
+                source = bundle.extractfile(name)
+                destination = database_path.open("wb") if name == "grafana/grafana.db" else None
+                try:
+                    while chunk := source.read(1024 * 1024):
+                        digest.update(chunk)
+                        size += len(chunk)
+                        if destination is not None:
+                            destination.write(chunk)
+                finally:
+                    if destination is not None:
+                        destination.close()
+                if size != recorded["size"] or digest.hexdigest() != recorded["sha256"]:
+                    raise BackupError("the backup archive failed checksum verification")
+        verify_database(database_path)
+    return manifest
+
+
+def latest_archive(destination):
+    latest = destination / "latest.tar.gz"
+    if not latest.is_symlink():
+        raise BackupError("latest.tar.gz must be a symbolic link")
+    target = os.readlink(latest)
+    if PurePosixPath(target).name != target:
+        raise BackupError("latest.tar.gz has an unsafe target")
+    return destination / target
+
+
+def create_backup(grafana_db, grafana_config, alertmanager_directory, destination):
+    destination_stat = destination.lstat()
+    if not stat.S_ISDIR(destination_stat.st_mode):
+        raise BackupError("the backup destination must be a directory without symlinks")
+
+    created = datetime.now(timezone.utc)
+    created_text = created.strftime("%Y-%m-%dT%H:%M:%SZ")
+    archive_name = created.strftime("monitoring-%Y%m%dT%H%M%S.") + f"{created.microsecond:06d}Z.tar.gz"
+    final_archive = destination / archive_name
+
+    with tempfile.TemporaryDirectory(prefix=".monitoring-backup-", dir=destination) as temporary_directory:
+        temporary = Path(temporary_directory)
+        staged = {
+            "grafana/grafana.db": temporary / "grafana.db",
+            "grafana/grafana.ini": temporary / "grafana.ini",
+            "alertmanager/nflog": temporary / "nflog",
+            "alertmanager/silences": temporary / "silences",
+        }
+        backup_sqlite(grafana_db, staged["grafana/grafana.db"])
+        private_write(staged["grafana/grafana.ini"], stable_read(grafana_config))
+        private_write(staged["alertmanager/nflog"], stable_read(alertmanager_directory / "nflog"))
+        private_write(staged["alertmanager/silences"], stable_read(alertmanager_directory / "silences"))
+
+        manifest = {
+            "format_version": FORMAT_VERSION,
+            "created_at": created_text,
+            "files": {name: file_record(path) for name, path in staged.items()},
+        }
+        manifest_path = temporary / "manifest.json"
+        private_write(
+            manifest_path,
+            (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+        )
+
+        temporary_archive = temporary / "archive.tar.gz"
+        descriptor = os.open(temporary_archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "wb") as output:
+            with tarfile.open(fileobj=output, mode="w:gz", format=tarfile.USTAR_FORMAT) as bundle:
+                for name, source in (("manifest.json", manifest_path), *staged.items()):
+                    info = tarfile.TarInfo(name)
+                    info.size = source.stat().st_size
+                    info.mode = 0o600
+                    info.mtime = int(created.timestamp())
+                    with source.open("rb") as member:
+                        bundle.addfile(info, member)
+            output.flush()
+            os.fsync(output.fileno())
+
+        verify_archive(temporary_archive)
+        metadata = {
+            "archive": archive_name,
+            "created_at": created_text,
+            "size": temporary_archive.stat().st_size,
+            "sha256": archive_sha256(temporary_archive),
+        }
+        metadata_path = temporary / "last-success.json"
+        private_write(
+            metadata_path,
+            (json.dumps(metadata, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+        )
+
+        os.link(temporary_archive, final_archive)
+        latest_published = False
+        try:
+            temporary_latest = temporary / "latest.tar.gz"
+            temporary_latest.symlink_to(archive_name)
+            os.replace(temporary_latest, destination / "latest.tar.gz")
+            latest_published = True
+            os.replace(metadata_path, destination / "last-success.json")
+        except Exception:
+            if not latest_published:
+                final_archive.unlink(missing_ok=True)
+            raise
+
+    print(f"created {archive_name} ({metadata['size']} bytes)")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Back up and verify local monitoring state")
+    parser.add_argument("--verify-latest", action="store_true")
+    arguments = parser.parse_args()
+    os.umask(0o077)
+
+    destination = Path(os.environ.get("H0ME_BACKUP_DESTINATION", "/var/lib/h0me-cl0ud/backups"))
+    try:
+        if arguments.verify_latest:
+            archive = latest_archive(destination)
+            verify_archive(archive)
+            print(f"verified {archive.name} ({archive.stat().st_size} bytes)")
+        else:
+            create_backup(
+                Path(os.environ.get("H0ME_BACKUP_GRAFANA_DB", "/var/lib/grafana/grafana.db")),
+                Path(os.environ.get("H0ME_BACKUP_GRAFANA_CONFIG", "/etc/grafana/grafana.ini")),
+                Path(os.environ.get("H0ME_BACKUP_ALERTMANAGER_DIR", "/var/lib/prometheus/alertmanager")),
+                destination,
+            )
+    except Exception:
+        action = "verification" if arguments.verify_latest else "backup"
+        print(f"error: monitoring {action} failed; no diagnostic data was exposed", file=os.sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
