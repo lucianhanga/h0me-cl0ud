@@ -1,0 +1,146 @@
+# Monitoring backup and recovery policy
+
+This document records the recovery policy designed in [ticket #57](https://github.com/lucianhanga/h0me-cl0ud/issues/57) for [epic #56](https://github.com/lucianhanga/h0me-cl0ud/issues/56).
+
+> **Implementation status:** Design only. No scheduled backup, off-host transfer, or restore capability is operational yet. The implementation and acceptance tests are tracked in #58–#62.
+
+## Objectives and scope
+
+Recover monitoring services and their important state after configuration failure, database corruption, or loss of a management host. Git and Ansible recreate services; private backups preserve selected state.
+
+The initial policy uses:
+
+- Daily backups and an RPO of up to 24 hours for private state;
+- An RTO target of 60 minutes for recovery onto an available, working host;
+- Seven daily and four weekly retained recovery points;
+- Encryption before any off-host transfer; and
+- An encrypted off-host copy on `ceph-01`.
+
+Replacement hardware procurement and physical access are outside the RTO. These are laboratory targets, not production-grade disaster-recovery claims.
+
+## Current and target topology
+
+### Current state
+
+Only `mgmt-01` is a current management host. Its loss interrupts Prometheus collection, Alertmanager inspection, Grafana dashboards, and access to locally stored history. Backups are therefore required even for recovery of basic service state.
+
+### Target state
+
+When `mgmt-02` becomes current, run independent monitoring instances on both management hosts:
+
+- Each Prometheus scrapes every current host and stores its own independent TSDB.
+- Both instances use the same Git-managed scrape configuration, alert rules, and retention settings.
+- Each Grafana receives the same provisioned dashboards and data sources but retains an independent SQLite database initially.
+- Alertmanager instances remain independent while notification delivery is internal-only. Clustering, silence synchronization, and notification deduplication require a separate network design.
+
+A single management-host failure should leave metric collection and dashboards available through the surviving host. Operators switch to the other host's SSH tunnel manually; there is no VIP, load balancer, or automatic failover. This is redundancy for selected failures, not an always-consistent replicated database.
+
+Both hosts can still lose data through shared configuration mistakes, software defects, corruption, retention errors, or simultaneous site failure. Replication does not replace off-host backups.
+
+## Backup locations
+
+### Local staging
+
+Each management host stages its own backups in:
+
+```text
+/var/lib/h0me-cl0ud/backups
+```
+
+The directory and generated files must be readable only by the backup identity and root. Local staging provides fast recovery from operational mistakes but does not protect against host loss.
+
+### Initial off-host destination
+
+The initial encrypted off-host destination is the current storage-oriented host `ceph-01`, under a dedicated directory:
+
+```text
+/var/lib/h0me-cl0ud-backups/mgmt-01
+```
+
+When `mgmt-02` is deployed, its independent recovery points use a separate `mgmt-02` directory. The implementation must use a dedicated restricted backup identity rather than expose broad host administration access.
+
+Backups are encrypted on the management host before transfer. The decryption private key remains with the operator in a secure location outside the repository and outside the monitored hosts. Public-key configuration may be managed as non-secret configuration; private keys and passphrases must never enter Git, logs, issues, or metric labels.
+
+`ceph-01` is currently just another physical lab host. This design does not claim that Ceph, replication, erasure coding, or an independent storage cluster protects these files.
+
+### Future offsite copy
+
+The initial destination is in the same room and failure domain. It does not protect against theft, fire, site power loss, or loss of all Munich hosts. A later copy to encrypted operator-controlled laptop/NAS storage or the planned Timișoara site is required for site-loss recovery.
+
+## Component policy
+
+| Component | Recreate from Git/Ansible | Private state policy |
+| --- | --- | --- |
+| Grafana package, service, and listeners | Yes | No backup needed for installation |
+| Dashboards and provisioned data sources | Yes | Git remains authoritative; no UI-created state is authoritative |
+| Grafana SQLite database | No | Back up consistently; includes users, preferences, sessions, and other UI state |
+| Grafana admin password and encryption key | No | Include only in the encrypted private recovery set; never commit |
+| Prometheus scrape configuration and alert rules | Yes | No separate configuration backup required |
+| Prometheus TSDB history | No | Initial strategy is fresh history after disaster recovery; no routine TSDB backup |
+| Alertmanager configuration | Yes | Git remains authoritative |
+| Alertmanager silences and runtime state | No | Back up with a consistency method proven during restoration |
+| Node exporter | Yes | No persistent state worth backing up |
+| Host health collector | Yes | The next successful collection recreates its metric file |
+
+### Prometheus history decision
+
+The initial strategy does **not** back up the TSDB routinely. Recovery restores configuration and starts collecting fresh history. This accepts loss of historical availability and metrics after a disaster requiring backup recovery.
+
+Reasons:
+
+- Configuration and dashboards remain fully recoverable without a TSDB backup.
+- Independent Prometheus instances on two management hosts provide a second copy for a single-host failure.
+- TSDB backups increase storage, consistency, and service-impact complexity.
+- The current 15-day default retention is not a long-term archive.
+
+If historical availability must survive loss of both management hosts, #59 must replace this decision with a tested TSDB snapshot/restore strategy before #60 is finalized.
+
+## Recovery objectives by scenario
+
+| Scenario | Expected recovery |
+| --- | --- |
+| Bad monitoring configuration | Reapply reviewed Git/Ansible state; no private restore normally needed |
+| Grafana database corruption | Restore the latest valid encrypted private recovery point and verify integrity |
+| Single current `mgmt-01` loss | Rebuild an available host from Ansible and restore private state; target RTO 60 minutes |
+| Single management-host loss after `mgmt-02` is current | Use the surviving host immediately; repair the failed host without stopping collection on the survivor |
+| Both management hosts lost | Rebuild from Git/Ansible and restore encrypted off-host state; fresh Prometheus history under the initial strategy |
+| Munich site loss | Not covered by `ceph-01` alone; requires the future offsite copy and available recovery hardware |
+
+RPO for Git-managed configuration is the last merged and applied revision, not a 24-hour backup interval. The 24-hour RPO applies to private runtime state. Prometheus history is lost entirely in a both-host disaster under the initial no-TSDB-backup strategy.
+
+## Consistency, retention, and failure behavior
+
+Implementation tickets must ensure:
+
+- Grafana uses SQLite's safe online backup mechanism rather than blind copying of an active database.
+- Alertmanager state is captured with a restore-tested consistency method.
+- Failed collection or transfer preserves the previous valid recovery point.
+- Temporary files are removed and no partial file becomes a valid recovery point.
+- Retention deletes only managed backup objects and never unrelated data.
+- The last known-good off-host copy is not deleted merely because a newer transfer fails.
+- Backup age, duration, size, and last successful result are observable without leaking contents.
+
+## Verification requirements
+
+The later implementation must provide three levels of evidence:
+
+1. **Nonintrusive:** file inventory, permissions, integrity, checksums, freshness, retention, and service health.
+2. **Isolated restoration:** restore into a temporary/disposable environment and prove database integrity, Grafana authentication, dashboards, Prometheus configuration/rules, and Alertmanager state without changing live services.
+3. **Controlled recovery:** after explicit approval, recover a service or host, measure RPO/RTO, and verify all current monitoring targets, alerts, and audits. Record actual interruption and data loss.
+
+Backup success alone is not recovery evidence. The restore must be usable.
+
+## Security and non-goals
+
+- No backup contents, passwords, private keys, passphrases, or sensitive hardware identifiers belong in Git.
+- Backup transport and storage must not expose new unauthenticated management services.
+- Backup metrics may expose status and size only, not paths containing sensitive names or payload contents.
+- This epic does not back up full host images, Ceph/tenant/application data, or VMs and does not implement HA failover.
+
+## Decisions handed to implementation
+
+- #58 implements Grafana and Alertmanager backup consistency and the local staging service/timer.
+- #59 either confirms fresh Prometheus history or supplies a tested TSDB strategy if the operator changes this requirement.
+- #60 implements encryption, the `ceph-01` destination, retention, and off-host verification without broad administrative exposure.
+- #61 proves isolated and controlled recovery against the documented scenarios.
+- #62 adds backup-health monitoring, audits, runbooks, and release metadata.
