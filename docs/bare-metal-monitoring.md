@@ -64,7 +64,7 @@ The wrapper targets only current inventory hosts. See the [Ansible operations gu
 ./h0me-host audit all
 ```
 
-Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, assigned cloud release, health-metrics timer, generated metric file, and textfile export. On `mgmt-01` it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, host-health freshness, local Grafana health and authentication, loopback listeners, provisioned resources, and Grafana-to-Prometheus queries. It does not change host configuration.
+Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, assigned cloud release, health-metrics timer, generated metric file, and textfile export. On `mgmt-01` it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, host-health freshness, local Grafana health and authentication, loopback listeners, all four provisioned dashboards, and Grafana-to-Prometheus queries. It does not change host configuration.
 
 After a reviewed change to the inventory's `cloud_release`, first run `./h0me-host apply all` to update the host release records. The audit intentionally reports a stale record until the hosts have converged.
 
@@ -149,6 +149,30 @@ The **Host overview** link returns to the first dashboard. Links preserve the se
 Grafana health is available at `http://localhost:3000/api/health`. Its Prometheus data source uses `http://127.0.0.1:9090` on `mgmt-01`, not on the operator laptop.
 
 The dashboards and data source are owned by Ansible file provisioning. UI edits are disabled; change the dashboard JSON in `ansible/roles/grafana/files/` or the provisioning templates through Git and apply `site mgmt-01` again.
+
+## Dashboard hierarchy and executive cloud health
+
+Use the linked hierarchy for progressively deeper diagnosis:
+
+```text
+Cloud health -> Bare-metal hosts -> Bare-metal resources -> Node Exporter Full
+```
+
+### Cloud health
+
+Open **http://localhost:3000/d/h0me-cloud-health/cloud-health** for the executive view. It uses essential tiles rather than an arbitrary composite score.
+
+Global tiles show hosts UP, total hosts, current availability, critical/warning alerts, disks requiring attention, hosts requiring reboot, hosts with pending updates, and active Prometheus/Alertmanager/Grafana services. Alert/problem tiles return numeric zero instead of disappearing when everything is healthy.
+
+Reusable host tiles show UP/DOWN status, firing alerts, CPU, memory, and root filesystem utilization. Horizontal repetition is driven by the multi-select **Host** variable, so one definition covers every current and future host. Global and host tiles honor the host, region, and zone selectors.
+
+### Individual host details
+
+Open **http://localhost:3000/d/h0me-node-exporter-full/node-exporter-full** for deep diagnostics. This is [Node Exporter Full](https://grafana.com/grafana/dashboards/1860-node-exporter-full/), community dashboard ID 1860, pinned at revision 42. The provisioned copy retains its panel structure and source attribution, but its **Host** selector uses the existing `hostname` label rather than raw IP:port instances.
+
+The process collector is enabled on every current host for this view. It exposes aggregate process counts and state, never command lines or process arguments. Hardware-dependent or unavailable-collector sections can legitimately show no data; they are not converted to healthy zeroes. The current compatibility check parsed all 270 distinct template expressions successfully, with 247 returning current data after deployment.
+
+Dashboard links preserve time and translate the selected hostname between the custom dashboards and Node Exporter Full's `node` variable. UI edits remain disabled; all dashboards are provisioned from version-controlled JSON.
 
 ## Availability history semantics
 
