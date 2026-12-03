@@ -6,7 +6,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 
 ## Component versions
 
-[![Cloud release 2026.12.5](https://img.shields.io/badge/cloud-2026.12.5-blue.svg)](docs/versioning.md)
+[![Cloud release 2026.12.6](https://img.shields.io/badge/cloud-2026.12.6-blue.svg)](docs/versioning.md)
 [![Common role 0.3.0](https://img.shields.io/badge/common_role-0.3.0-blue.svg)](docs/versioning.md)
 [![Host metrics 0.1.0](https://img.shields.io/badge/host_metrics-0.1.0-blue.svg)](docs/versioning.md)
 [![Ubuntu 24.04.5 LTS](https://img.shields.io/badge/ubuntu-24.04.5_lts-orange.svg)](docs/versioning.md)
@@ -17,6 +17,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 [![Grafana 13.3.2](https://img.shields.io/badge/grafana-13.3.2-blue.svg)](docs/versioning.md)
 [![Node Exporter Full rev42](https://img.shields.io/badge/node_exporter_full-rev42-blue.svg)](docs/versioning.md)
 [![Alertmanager 0.26.0+ds-1ubuntu0.3](https://img.shields.io/badge/alertmanager-0.26.0+ds--1ubuntu0.3-blue.svg)](docs/versioning.md)
+[![Monitoring backup 0.1.0](https://img.shields.io/badge/monitoring_backup-0.1.0-blue.svg)](docs/versioning.md)
 [![sysstat 12.6.1-2](https://img.shields.io/badge/sysstat-12.6.1--2-blue.svg)](docs/versioning.md)
 [![smartmontools 7.4-2build1](https://img.shields.io/badge/smartmontools-7.4--2build1-blue.svg)](docs/versioning.md)
 [![Ceph planned](https://img.shields.io/badge/ceph-planned-lightgrey.svg)](docs/versioning.md)
@@ -33,7 +34,7 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [Implementation epics](docs/implementation-epics.md) — the ten project epics that implement the laboratory role mapping.
 - [Host onboarding](docs/host-onboarding.md) — epic #2's baseline for automated provisioning, secure access, role-specific VLANs, and monitoring.
 - [Bare-metal host monitoring](docs/bare-metal-monitoring.md) — node-exporter, Prometheus, and Grafana architecture, SSH-forwarded access, dashboards, verification, security limits, and host onboarding.
-- [Monitoring backup and recovery policy](docs/monitoring-backup-recovery.md) — RPO/RTO, encrypted backup locations, dual-management target, component decisions, and restore validation.
+- [Monitoring backup and recovery policy](docs/monitoring-backup-recovery.md) — local backup operation, RPO/RTO, encrypted backup locations, dual-management target, component decisions, and restore validation.
 - [MikroTik switching](docs/mikrotik-switching.md) — CRS326 discovery, secure management bootstrap, recovery, and the direction for VLAN automation.
 - [Versioning and component lifecycle](docs/versioning.md) — component versions, immutable cloud releases, upgrade strategies, and retirement rules.
 - [Parallel development](docs/parallel-development.md) — isolated worktrees, shared agent context, and ticket-linked sessions.
@@ -68,7 +69,7 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Iteration 1 implementation is in progress.**
 
-The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus scrapes all three successfully, evaluates baseline alerts, and sends them to Alertmanager. Grafana provides a Cloud health executive dashboard, linked overview and resource dashboards with availability history, and a pinned Node Exporter Full individual-host view. SMART health, reboot status, pending updates, and collector freshness are included. Prometheus, Grafana, and Alertmanager are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. External notification channels, wired VLANs, Ceph, and OpenStack remain later work.
+The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus scrapes all three successfully, evaluates baseline alerts, and sends them to Alertmanager. Grafana provides a Cloud health executive dashboard, linked overview and resource dashboards with availability history, and a pinned Node Exporter Full individual-host view. SMART health, reboot status, pending updates, and collector freshness are included. Current management hosts also create verified root-only local Grafana and Alertmanager recovery points every day; off-host copies and tested restoration remain later work. Prometheus, Grafana, and Alertmanager are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. External notification channels, wired VLANs, Ceph, and OpenStack remain later work.
 
 ## Access monitoring services
 

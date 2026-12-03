@@ -2,7 +2,7 @@
 
 This document records the recovery policy designed in [ticket #57](https://github.com/lucianhanga/h0me-cl0ud/issues/57) for [epic #56](https://github.com/lucianhanga/h0me-cl0ud/issues/56).
 
-> **Implementation status:** Design only. No scheduled backup, off-host transfer, or restore capability is operational yet. The implementation and acceptance tests are tracked in #58–#62.
+> **Implementation status:** #58 provides verified local Grafana and Alertmanager recovery points on current management hosts. Off-host encryption and transfer, managed retention, restoration testing, and backup-health alerts remain incomplete in #60–#62.
 
 ## Objectives and scope
 
@@ -108,6 +108,45 @@ If historical availability must survive loss of both management hosts, #59 must 
 
 RPO for Git-managed configuration is the last merged and applied revision, not a 24-hour backup interval. The 24-hour RPO applies to private runtime state. Prometheus history is lost entirely in a both-host disaster under the initial no-TSDB-backup strategy.
 
+## Local backup operation
+
+The `monitoring_backup` Ansible role installs `/usr/local/sbin/h0me-monitoring-backup`, a hardened oneshot systemd service, and a persistent timer on every current management host. The timer runs daily at **02:17 local time** and catches up a missed run after downtime. Installation runs an initial backup immediately. A pre-upgrade backup can be requested manually without stopping Grafana or Alertmanager:
+
+```bash
+cd ansible
+./h0me-host site mgmt-01
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'sudo systemctl start h0me-monitoring-backup.service'
+```
+
+Each successful run creates a mode-`0600` archive in `/var/lib/h0me-cl0ud/backups`, atomically updates the `latest.tar.gz` symlink, and writes non-secret `last-success.json` metadata. The staging directory is root-owned mode `0700`. Archives contain:
+
+- `grafana/grafana.db` and the private `grafana/grafana.ini`, including Grafana's admin password and encryption key;
+- `alertmanager/silences` and `alertmanager/nflog`; and
+- `manifest.json` with format version, UTC creation time, sizes, and SHA-256 hashes.
+
+Grafana's database is captured through Python's SQLite online backup API. Both source and captured databases must pass `PRAGMA integrity_check`. Alertmanager 0.26.0 writes each snapshot through a synced temporary file and atomic rename in its [silence](https://github.com/prometheus/alertmanager/blob/v0.26.0/silence/silence.go) and [notification-log](https://github.com/prometheus/alertmanager/blob/v0.26.0/nflog/nflog.go) implementations. The backup accepts only stable regular files, rejects symlinks, and retries files replaced during capture. This provides complete per-file snapshots without an Alertmanager outage; it is not a cross-file database transaction. Restoration of both files is still subject to #61.
+
+The command builds in a temporary directory on the destination filesystem, verifies member names, safe paths, sizes, hashes, and SQLite integrity, and only then publishes the archive. A failed source read, SQLite check, or archive verification removes temporary objects and preserves previous valid archives and the latest pointer. Diagnostics deliberately omit backup contents and secret values.
+
+Run nonintrusive verification with:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'sudo /usr/local/sbin/h0me-monitoring-backup --verify-latest'
+cd ansible
+./h0me-host audit mgmt-01
+```
+
+The audit also checks the timer, last service result, archive permissions, nonzero size, and a freshness window of 25 hours. To inspect the next scheduled run without changing state:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'systemctl list-timers h0me-monitoring-backup.timer --no-pager'
+```
+
+Local archives are **not encrypted** and contain credentials; the root-only directory is their current security boundary. They remain on the same host and do not protect against host loss. Encryption and off-host transfer belong to #60. Managed pruning is not active yet, so archives accumulate until #60 implements the seven-daily/four-weekly policy. No restore has yet been proven by #61.
+
 ## Consistency, retention, and failure behavior
 
 Implementation tickets must ensure:
@@ -143,4 +182,4 @@ Backup success alone is not recovery evidence. The restore must be usable.
 - #59 either confirms fresh Prometheus history or supplies a tested TSDB strategy if the operator changes this requirement.
 - #60 implements encryption, the `ceph-01` destination, retention, and off-host verification without broad administrative exposure.
 - #61 proves isolated and controlled recovery against the documented scenarios.
-- #62 adds backup-health monitoring, audits, runbooks, and release metadata.
+- #62 adds backup-health monitoring, expanded audits, and operational runbooks.
