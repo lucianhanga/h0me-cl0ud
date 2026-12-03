@@ -144,8 +144,10 @@
 
 - name: Check host health collector freshness
   ansible.builtin.assert:
-    that: item.value[1] | float <= 300
-    fail_msg: "A host-health collector has stale metrics"
+    that:
+      - item.value[1] | float >= 0
+      - item.value[1] | float <= 300
+    fail_msg: "A host-health collector has stale or future-dated metrics"
   loop: "{{ prometheus_health_collector_age.json.data.result }}"
 
 - name: Run the synthetic alert tests during the audit

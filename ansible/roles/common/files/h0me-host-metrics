@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-set -uo pipefail
+set -euo pipefail
 
-output_dir=/var/lib/h0me-cl0ud/metrics
+output_dir=${H0ME_METRICS_DIR:-/var/lib/h0me-cl0ud/metrics}
 output_file="$output_dir/health.prom"
 temporary_file=$(mktemp "$output_dir/.health.prom.XXXXXX") || exit 1
 trap 'rm -f "$temporary_file"' EXIT
