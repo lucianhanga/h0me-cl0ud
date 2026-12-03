@@ -158,6 +158,15 @@
     mode: "0640"
   notify: Restart Grafana
 
+- name: Install the cloud health dashboard
+  ansible.builtin.copy:
+    src: cloud-health.json
+    dest: /var/lib/grafana/dashboards/h0me-cl0ud/cloud-health.json
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
 - name: Enable Grafana
   ansible.builtin.service:
     name: grafana-server
