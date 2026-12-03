@@ -15,6 +15,26 @@
       "title": "Host overview",
       "type": "link",
       "url": "/d/h0me-bare-metal-hosts"
+    },
+    {
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Cloud health",
+      "type": "link",
+      "url": "/d/h0me-cloud-health"
+    },
+    {
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Full host details",
+      "type": "link",
+      "url": "/d/h0me-node-exporter-full?var-node=$hostname&var-job=node&var-ds_prometheus=prometheus"
     }
   ],
   "panels": [
