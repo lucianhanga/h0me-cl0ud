@@ -63,12 +63,22 @@ groups:
           dashboard_url: "http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources"
 {% endraw %}
 {% for host in groups['current'] | sort %}
+{% if host in groups['management'] %}
+{% set host_role = 'management' %}
+{% elif host in groups['compute'] %}
+{% set host_role = 'compute' %}
+{% else %}
+{% set host_role = 'ceph' %}
+{% endif %}
       - alert: HostMetricsMissing
         expr: absent(up{job="node",hostname="{{ host }}"})
         for: 5m
         labels:
           severity: critical
           hostname: "{{ host }}"
+          role: "{{ host_role }}"
+          region: "{{ hostvars[host]['region'] }}"
+          availability_zone: "{{ hostvars[host]['availability_zone'] }}"
         annotations:
           summary: "{{ host }} metrics are missing"
           description: "Prometheus has had no up series for {{ host }} for more than five minutes."

@@ -6,7 +6,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 
 ## Component versions
 
-[![Cloud release 2026.12.4](https://img.shields.io/badge/cloud-2026.12.4-blue.svg)](docs/versioning.md)
+[![Cloud release 2026.12.5](https://img.shields.io/badge/cloud-2026.12.5-blue.svg)](docs/versioning.md)
 [![Common role 0.3.0](https://img.shields.io/badge/common_role-0.3.0-blue.svg)](docs/versioning.md)
 [![Host metrics 0.1.0](https://img.shields.io/badge/host_metrics-0.1.0-blue.svg)](docs/versioning.md)
 [![Ubuntu 24.04.5 LTS](https://img.shields.io/badge/ubuntu-24.04.5_lts-orange.svg)](docs/versioning.md)
@@ -15,6 +15,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 [![Node exporter 1.7.0-1ubuntu0.3](https://img.shields.io/badge/node_exporter-1.7.0--1ubuntu0.3-blue.svg)](docs/versioning.md)
 [![Prometheus 2.45.3+ds-2ubuntu0.3](https://img.shields.io/badge/prometheus-2.45.3+ds--2ubuntu0.3-blue.svg)](docs/versioning.md)
 [![Grafana 13.3.2](https://img.shields.io/badge/grafana-13.3.2-blue.svg)](docs/versioning.md)
+[![Node Exporter Full rev42](https://img.shields.io/badge/node_exporter_full-rev42-blue.svg)](docs/versioning.md)
 [![Alertmanager 0.26.0+ds-1ubuntu0.3](https://img.shields.io/badge/alertmanager-0.26.0+ds--1ubuntu0.3-blue.svg)](docs/versioning.md)
 [![sysstat 12.6.1-2](https://img.shields.io/badge/sysstat-12.6.1--2-blue.svg)](docs/versioning.md)
 [![smartmontools 7.4-2build1](https://img.shields.io/badge/smartmontools-7.4--2build1-blue.svg)](docs/versioning.md)
@@ -66,7 +67,7 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Iteration 1 implementation is in progress.**
 
-The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus scrapes all three successfully, evaluates baseline alerts, and sends them to Alertmanager. Grafana provides linked overview and resource dashboards with availability history, SMART health, reboot status, pending updates, and collector freshness. Prometheus, Grafana, and Alertmanager are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. External notification channels, wired VLANs, Ceph, and OpenStack remain later work.
+The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus scrapes all three successfully, evaluates baseline alerts, and sends them to Alertmanager. Grafana provides a Cloud health executive dashboard, linked overview and resource dashboards with availability history, and a pinned Node Exporter Full individual-host view. SMART health, reboot status, pending updates, and collector freshness are included. Prometheus, Grafana, and Alertmanager are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. External notification channels, wired VLANs, Ceph, and OpenStack remain later work.
 
 ## Access monitoring services
 
@@ -81,7 +82,8 @@ The wrapper reads the management host's address from inventory and the SSH key p
 
 Then open:
 
-- **Grafana:** http://localhost:3000
+- **Cloud health executive dashboard:** http://localhost:3000/d/h0me-cloud-health/cloud-health
+- **Node Exporter Full host details:** http://localhost:3000/d/h0me-node-exporter-full/node-exporter-full
 - **Bare-metal resource dashboard:** http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources
 - **Prometheus targets:** http://localhost:9090/classic/targets
 - **Prometheus alerts:** http://localhost:9090/classic/alerts

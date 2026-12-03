@@ -1,8 +1,8 @@
 ---
 schema_version: 1
 release:
-  id: cloud-2026.12.4
-  version: 2026.12.4
+  id: cloud-2026.12.5
+  version: 2026.12.5
   scheme: calver
   status: supported
   released_at: "2026-12-03"
@@ -64,6 +64,13 @@ components:
     scheme: upstream
     status: supported
     released_at: "2026-12-02"
+    deployed_on: [mgmt-01]
+  - name: node-exporter-full-dashboard
+    label: Node Exporter Full
+    version: rev42
+    scheme: upstream
+    status: supported
+    released_at: "2026-12-03"
     deployed_on: [mgmt-01]
   - name: alertmanager
     label: Alertmanager

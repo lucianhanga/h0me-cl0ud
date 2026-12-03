@@ -182,6 +182,9 @@ tests:
               hostname: cmp-01
               job: node
               severity: critical
+              role: compute
+              region: de-muc-1
+              availability_zone: de-muc-1a
             exp_annotations:
               summary: "cmp-01 metrics are missing"
               description: "Prometheus has had no up series for cmp-01 for more than five minutes."

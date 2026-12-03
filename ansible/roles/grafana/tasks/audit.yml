@@ -101,6 +101,28 @@
     timeout: 10
   no_log: true
 
+- name: Check the provisioned cloud health dashboard
+  ansible.builtin.uri:
+    url: "http://{{ grafana_listen_address }}:{{ grafana_port }}/api/dashboards/uid/h0me-cloud-health"
+    method: GET
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_audit_config.content | b64decode | regex_findall('(?m)^admin_password\\s*=\\s*(\\S+)\\s*$', '\\1') | first }}"
+    force_basic_auth: true
+    status_code: 200
+    timeout: 10
+  no_log: true
+
+- name: Check the provisioned Node Exporter Full dashboard
+  ansible.builtin.uri:
+    url: "http://{{ grafana_listen_address }}:{{ grafana_port }}/api/dashboards/uid/h0me-node-exporter-full"
+    method: GET
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_audit_config.content | b64decode | regex_findall('(?m)^admin_password\\s*=\\s*(\\S+)\\s*$', '\\1') | first }}"
+    force_basic_auth: true
+    status_code: 200
+    timeout: 10
+  no_log: true
+
 - name: Query Prometheus through Grafana
   ansible.builtin.uri:
     url: "http://{{ grafana_listen_address }}:{{ grafana_port }}/api/datasources/proxy/uid/prometheus/api/v1/query?query=up%7Bjob%3D%22node%22%7D"

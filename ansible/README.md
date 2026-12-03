@@ -17,7 +17,9 @@ The deployed monitoring baseline also:
 - installs Ubuntu's `prometheus-node-exporter` package on every current inventory host and enables it on TCP port `9100`;
 - installs Prometheus on current management hosts to scrape every current inventory host every 15 seconds with host, role, region, and zone labels;
 - installs Alertmanager on current management hosts and routes alerts to an internal `null` receiver without external notifications; and
-- installs Grafana OSS on current management hosts with provisioned Prometheus/Alertmanager data sources and linked bare-metal dashboards.
+- installs Grafana OSS on current management hosts with provisioned Prometheus/Alertmanager data sources and linked Cloud health, bare-metal, and Node Exporter Full dashboards.
+
+Node exporter also enables aggregate process metrics for the individual-host view; process arguments and command lines are not collected. See the monitoring guide for dashboard navigation and current template compatibility.
 
 Prometheus, Grafana, and Alertmanager listen only on loopback and are accessed through SSH forwarding. See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the architecture, dashboard access, end-to-end verification, and operational limitations.
 
