@@ -164,7 +164,7 @@ Open **http://localhost:3000/d/h0me-cloud-health/cloud-health** for the executiv
 
 Global tiles show hosts UP, total hosts, current availability, critical/warning alerts, disks requiring attention, hosts requiring reboot, hosts with pending updates, and active Prometheus/Alertmanager/Grafana services. Alert/problem tiles return numeric zero instead of disappearing when everything is healthy.
 
-Reusable host tiles show UP/DOWN status, firing alerts, CPU, memory, and root filesystem utilization. Horizontal repetition is driven by the multi-select **Host** variable, so one definition covers every current and future host. Global and host tiles honor the host, region, and zone selectors.
+Reusable host tiles show UP/DOWN status, firing alerts, CPU, memory, and root filesystem utilization. A repeated row titled with the hostname contains the five tiles for each selected host, so one definition covers every current and future host without overlapping panels. Global and host tiles honor the host, region, and zone selectors.
 
 ### Individual host details
 
@@ -172,7 +172,7 @@ Open **http://localhost:3000/d/h0me-node-exporter-full/node-exporter-full** for 
 
 The process collector is enabled on every current host for this view. It exposes aggregate process counts and state, never command lines or process arguments. Hardware-dependent or unavailable-collector sections can legitimately show no data; they are not converted to healthy zeroes. The current compatibility check parsed all 270 distinct template expressions successfully, with 247 returning current data after deployment.
 
-Dashboard links preserve time and translate the selected hostname between the custom dashboards and Node Exporter Full's `node` variable. UI edits remain disabled; all dashboards are provisioned from version-controlled JSON.
+Dashboard links preserve time. The custom dashboards provide a separate single-select **Detail host** variable for Node Exporter Full, so **Full host details** works even when the multi-select **Host** variable is set to All or several hosts. The destination's `node` variable receives `detail_hostname`; returning to the custom views maps that one host back to `hostname`. UI edits remain disabled; all dashboards are provisioned from version-controlled JSON.
 
 ## Availability history semantics
 

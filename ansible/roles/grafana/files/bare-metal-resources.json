@@ -34,7 +34,7 @@
       "targetBlank": false,
       "title": "Full host details",
       "type": "link",
-      "url": "/d/h0me-node-exporter-full?var-node=$hostname&var-job=node&var-ds_prometheus=prometheus"
+      "url": "/d/h0me-node-exporter-full?var-node=$detail_hostname&var-job=node&var-ds_prometheus=prometheus"
     }
   ],
   "panels": [
@@ -818,6 +818,27 @@
         "options": [],
         "query": {
           "query": "label_values(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\"}, availability_zone)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(up{job=\"node\"}, hostname)",
+        "includeAll": false,
+        "label": "Detail host",
+        "multi": false,
+        "name": "detail_hostname",
+        "options": [],
+        "query": {
+          "query": "label_values(up{job=\"node\"}, hostname)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 1,

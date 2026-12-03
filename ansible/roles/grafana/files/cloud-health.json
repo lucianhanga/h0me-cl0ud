@@ -24,11 +24,13 @@
       "icon": "external link",
       "includeVars": false,
       "keepTime": true,
-      "tags": [],
+      "tags": [
+
+      ],
       "targetBlank": false,
       "title": "Full host details",
       "type": "link",
-      "url": "/d/h0me-node-exporter-full?var-node=$hostname&var-job=node&var-ds_prometheus=prometheus"
+      "url": "/d/h0me-node-exporter-full?var-node=$detail_hostname&var-job=node&var-ds_prometheus=prometheus"
     }
   ],
   "panels": [
@@ -568,341 +570,345 @@
       "type": "stat"
     },
     {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
       },
-      "description": "UP/DOWN status for each selected host.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "mappings": [
-            {
-              "options": {
-                "0": {
-                  "color": "red",
-                  "text": "DOWN"
-                },
-                "1": {
-                  "color": "green",
-                  "text": "UP"
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "UP/DOWN status for each selected host.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "mappings": [
+                {
+                  "options": {
+                    "0": {
+                      "color": "red",
+                      "text": "DOWN"
+                    },
+                    "1": {
+                      "color": "green",
+                      "text": "UP"
+                    }
+                  },
+                  "type": "value"
                 }
-              },
-              "type": "value"
+              ],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": [
+
+            ]
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 6,
+            "x": 0,
+            "y": 14
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "instant": false,
+              "legendFormat": "{{hostname}}",
+              "range": true,
+              "refId": "A"
             }
           ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          }
+          "title": "Host status",
+          "type": "stat"
         },
-        "overrides": [
-
-        ]
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 0,
-        "y": 14
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
         {
-          "editorMode": "code",
-          "expr": "up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "instant": false,
-          "legendFormat": "{{hostname}}",
-          "range": true,
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Firing alerts for each selected host; zero is explicit.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": [
+
+            ]
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 6,
+            "x": 6,
+            "y": 14
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "count by (hostname) (ALERTS{alertstate=\"firing\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) or vector(0)",
+              "instant": true,
+              "legendFormat": "{{hostname}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Active alerts per host",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Current non-idle CPU percentage for each selected host.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 90
+                  }
+                ]
+              }
+            },
+            "overrides": [
+
+            ]
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 6,
+            "x": 12,
+            "y": 14
+          },
+          "options": {
+            "colorMode": "none",
+            "graphMode": "area",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "100 * (1 - avg by (hostname) (rate(node_cpu_seconds_total{job=\"node\",mode=\"idle\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])))",
+              "instant": false,
+              "legendFormat": "{{hostname}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "CPU used per host",
+          "type": "gauge"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Current memory utilization for each selected host.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 90
+                  }
+                ]
+              }
+            },
+            "overrides": [
+
+            ]
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 6,
+            "x": 18,
+            "y": 14
+          },
+          "options": {
+            "colorMode": "none",
+            "graphMode": "area",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "100 * (1 - node_memory_MemAvailable_bytes{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / node_memory_MemTotal_bytes{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+              "instant": true,
+              "legendFormat": "{{hostname}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Memory used per host",
+          "type": "gauge"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Current root filesystem utilization for each selected host.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              }
+            },
+            "overrides": [
+
+            ]
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 6,
+            "x": 0,
+            "y": 20
+          },
+          "options": {
+            "colorMode": "none",
+            "graphMode": "area",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "100 * (1 - node_filesystem_avail_bytes{job=\"node\",mountpoint=\"/\",fstype!~\"tmpfs|devtmpfs|overlay\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / node_filesystem_size_bytes{job=\"node\",mountpoint=\"/\",fstype!~\"tmpfs|devtmpfs|overlay\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+              "instant": true,
+              "legendFormat": "{{hostname}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Root filesystem used per host",
+          "type": "gauge"
         }
       ],
-      "title": "Host status",
-      "type": "stat",
       "repeat": "hostname",
-      "repeatDirection": "horizontal"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Firing alerts for each selected host; zero is explicit.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": [
-
-        ]
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 6,
-        "y": 14
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "count by (hostname) (ALERTS{alertstate=\"firing\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) or vector(0)",
-          "instant": true,
-          "legendFormat": "{{hostname}}",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Active alerts per host",
-      "type": "stat",
-      "repeat": "hostname",
-      "repeatDirection": "horizontal"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Current non-idle CPU percentage for each selected host.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 70
-              },
-              {
-                "color": "red",
-                "value": 90
-              }
-            ]
-          }
-        },
-        "overrides": [
-
-        ]
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 12,
-        "y": 14
-      },
-      "options": {
-        "colorMode": "none",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "100 * (1 - avg by (hostname) (rate(node_cpu_seconds_total{job=\"node\",mode=\"idle\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])))",
-          "instant": false,
-          "legendFormat": "{{hostname}}",
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "title": "CPU used per host",
-      "type": "gauge",
-      "repeat": "hostname",
-      "repeatDirection": "horizontal"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Current memory utilization for each selected host.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 70
-              },
-              {
-                "color": "red",
-                "value": 90
-              }
-            ]
-          }
-        },
-        "overrides": [
-
-        ]
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 18,
-        "y": 14
-      },
-      "options": {
-        "colorMode": "none",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "100 * (1 - node_memory_MemAvailable_bytes{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / node_memory_MemTotal_bytes{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
-          "instant": true,
-          "legendFormat": "{{hostname}}",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Memory used per host",
-      "type": "gauge",
-      "repeat": "hostname",
-      "repeatDirection": "horizontal"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Current root filesystem utilization for each selected host.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 70
-              },
-              {
-                "color": "red",
-                "value": 85
-              }
-            ]
-          }
-        },
-        "overrides": [
-
-        ]
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 0,
-        "y": 20
-      },
-      "options": {
-        "colorMode": "none",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "100 * (1 - node_filesystem_avail_bytes{job=\"node\",mountpoint=\"/\",fstype!~\"tmpfs|devtmpfs|overlay\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / node_filesystem_size_bytes{job=\"node\",mountpoint=\"/\",fstype!~\"tmpfs|devtmpfs|overlay\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
-          "instant": true,
-          "legendFormat": "{{hostname}}",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Root filesystem used per host",
-      "type": "gauge",
-      "repeat": "hostname",
-      "repeatDirection": "horizontal"
+      "title": "$hostname",
+      "type": "row"
     }
   ],
   "refresh": "30s",
@@ -1000,6 +1006,30 @@
         ],
         "query": {
           "query": "label_values(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\"}, availability_zone)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(up{job=\"node\"}, hostname)",
+        "includeAll": false,
+        "label": "Detail host",
+        "multi": false,
+        "name": "detail_hostname",
+        "options": [
+
+        ],
+        "query": {
+          "query": "label_values(up{job=\"node\"}, hostname)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 1,
