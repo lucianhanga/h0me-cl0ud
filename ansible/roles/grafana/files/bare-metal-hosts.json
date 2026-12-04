@@ -102,7 +102,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+          "expr": "h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
           "legendFormat": "{{hostname}}",
           "range": true,
           "refId": "A"
@@ -455,7 +455,8 @@
           "editorMode": "code",
           "expr": "time() - node_boot_time_seconds{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
           "legendFormat": "{{hostname}}",
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A"
         }
       ],
@@ -463,7 +464,7 @@
       "type": "stat"
     },
     {
-      "description": "Historical scrape availability for each host. A zero is a failed configured scrape; a gap means no series was available.",
+      "description": "Normalized scrape availability for each host. Zero includes both failed scrapes and missing samples, so reboots cannot disappear as uncounted gaps.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -527,7 +528,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+          "expr": "h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
           "legendFormat": "{{hostname}}",
           "range": true,
           "refId": "A"
@@ -537,7 +538,7 @@
       "type": "state-timeline"
     },
     {
-      "description": "Percentage of Prometheus samples reporting the host as UP during the selected time range.",
+      "description": "Percentage of the selected range with successful scrapes. Failed and missing samples both count as unavailable.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -570,7 +571,7 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 8,
+        "w": 6,
         "x": 0,
         "y": 44
       },
@@ -589,7 +590,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "100 * avg_over_time(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__range])",
+          "expr": "100 * avg_over_time(h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__range])",
           "instant": true,
           "legendFormat": "{{hostname}}",
           "range": false,
@@ -600,7 +601,7 @@
       "type": "stat"
     },
     {
-      "description": "Approximate seconds with failed scrapes during the selected range, calculated from the 15-second scrape interval.",
+      "description": "Approximate seconds unavailable during the selected range. Failed and missing samples count as zero at 15-second resolution.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -614,8 +615,8 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 8,
-        "x": 8,
+        "w": 6,
+        "x": 6,
         "y": 44
       },
       "options": {
@@ -633,7 +634,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "sum_over_time((1 - up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})[$__range:15s]) * 15",
+          "expr": "sum_over_time((1 - h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})[$__range:15s]) * 15",
           "instant": true,
           "legendFormat": "{{hostname}}",
           "range": false,
@@ -644,7 +645,63 @@
       "type": "stat"
     },
     {
-      "description": "Number of UP/DOWN value transitions during the selected time range.",
+      "description": "Observed nines calculated from the same selected-range SLI: -log10(1 - availability). +Inf or Perfect means no downtime was observed, not infinite real-world availability.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "mappings": [
+            {
+              "options": {
+                "+Inf": {
+                  "color": "green",
+                  "text": "Perfect (observed)"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 12,
+        "y": 44
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "-log10(1 - avg_over_time(h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__range]))",
+          "instant": true,
+          "legendFormat": "{{hostname}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Observed nines",
+      "type": "stat"
+    },
+    {
+      "description": "Number of node_boot_time_seconds changes during the selected range. This detects reboots independently of the availability SLI.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -658,8 +715,8 @@
       },
       "gridPos": {
         "h": 6,
-        "w": 8,
-        "x": 16,
+        "w": 6,
+        "x": 18,
         "y": 44
       },
       "options": {
@@ -677,14 +734,14 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "changes(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__range])",
+          "expr": "sum by (hostname) (changes(node_boot_time_seconds{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__range]))",
           "instant": true,
           "legendFormat": "{{hostname}}",
           "range": false,
           "refId": "A"
         }
       ],
-      "title": "Availability transitions",
+      "title": "Reboots in selected range",
       "type": "stat"
     }
   ],
