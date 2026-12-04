@@ -2,7 +2,7 @@
 
 This document records the recovery policy designed in [ticket #57](https://github.com/lucianhanga/h0me-cl0ud/issues/57) for [epic #56](https://github.com/lucianhanga/h0me-cl0ud/issues/56).
 
-> **Implementation status:** #58 provides verified local Grafana and Alertmanager recovery points on current management hosts. Off-host encryption and transfer, managed retention, restoration testing, and backup-health alerts remain incomplete in #60–#62.
+> **Implementation status:** #58 provides verified local Grafana and Alertmanager recovery points on current management hosts. #59 finalizes configuration-only Prometheus recovery with fresh history and explicit 15-day retention. Off-host encryption and transfer, managed retention, private-state restoration testing, and backup-health alerts remain incomplete in #60–#62.
 
 ## Objectives and scope
 
@@ -76,7 +76,7 @@ The initial destination is in the same room and failure domain. It does not prot
 | Grafana SQLite database | No | Back up consistently; includes users, preferences, sessions, and other UI state |
 | Grafana admin password and encryption key | No | Include only in the encrypted private recovery set; never commit |
 | Prometheus scrape configuration and alert rules | Yes | No separate configuration backup required |
-| Prometheus TSDB history | No | Initial strategy is fresh history after disaster recovery; no routine TSDB backup |
+| Prometheus TSDB history | No | Final #59 strategy is fresh history after disaster recovery; no TSDB backup |
 | Alertmanager configuration | Yes | Git remains authoritative |
 | Alertmanager silences and runtime state | No | Back up with a consistency method proven during restoration |
 | Node exporter | Yes | No persistent state worth backing up |
@@ -84,16 +84,48 @@ The initial destination is in the same room and failure domain. It does not prot
 
 ### Prometheus history decision
 
-The initial strategy does **not** back up the TSDB routinely. Recovery restores configuration and starts collecting fresh history. This accepts loss of historical availability and metrics after a disaster requiring backup recovery.
+#59 finalizes the decision **not to back up the TSDB**. Recovery recreates the Prometheus package, scrape configuration, labels, rules, and Alertmanager integration from Git/Ansible, then starts collecting fresh history. A disaster requiring host recovery loses all metrics from before the rebuild; availability graphs and other historical queries cover only data collected after recovery.
 
-Reasons:
+This choice fits the laboratory objectives because:
 
-- Configuration and dashboards remain fully recoverable without a TSDB backup.
-- Independent Prometheus instances on two management hosts provide a second copy for a single-host failure.
-- TSDB backups increase storage, consistency, and service-impact complexity.
-- The current 15-day default retention is not a long-term archive.
+- Configuration and provisioned dashboards remain recoverable without a TSDB backup.
+- A future second independent management host provides another current metrics view for a single-host failure, but not a consistent historical replica.
+- TSDB snapshots would add storage, consistency, service-impact, and restoration complexity.
+- Retention is explicitly managed as `--storage.tsdb.retention.time=15d`; it is bounded local runtime storage, not a long-term archive.
+- The admin and lifecycle APIs remain disabled. No snapshot endpoint or new listener is exposed for recovery.
 
-If historical availability must survive loss of both management hosts, #59 must replace this decision with a tested TSDB snapshot/restore strategy before #60 is finalized.
+At the initial #59 validation on 2026-12-04, the live TSDB occupied approximately **203 MB** and held fewer than 15 days of samples. This is observed local runtime size, not a capacity forecast: block compaction, WAL state, series churn, and scrape volume change growth. **Zero TSDB bytes are included in monitoring backups or transferred by #60.** Normal operation creates no TSDB recovery-point downtime. Applying the explicit retention flag required one normal Prometheus restart and preserved existing samples; a real host loss still interrupts collection and dashboards until rebuild, with the overall 60-minute RTO target.
+
+The nonintrusive audit checks configured and runtime retention, successful configuration reload, zero reported storage corruption, disabled admin/lifecycle APIs, loopback-only listening, healthy current targets, loaded rules, and synthetic alert behavior. It does not delete data or simulate host loss.
+
+#### Rebuild sequence after management-host loss
+
+1. Keep the failed host offline and reinstall replacement hardware with the `mgmt-01` autoinstall dongle, preserving its assigned hostname, address, and administrative SSH public key.
+2. After physically confirming the intentional reinstall, verify access and replace only the stale cached host key:
+
+   ```bash
+   cd ansible
+   ./h0me-host verify mgmt-01 --reset-host-key
+   ```
+
+3. Recreate the complete management monitoring stack:
+
+   ```bash
+   ./h0me-host site mgmt-01
+   ```
+
+   This installs the common baseline, node exporter, Prometheus, Alertmanager, Grafana, provisioned resources, and backup timer. Prometheus starts fresh history automatically; no TSDB files are copied back.
+
+4. Restore Grafana and Alertmanager private state from the encrypted off-host recovery point. This step remains incomplete until #60 provides the off-host copy and #61 implements and proves restoration. Local #58 archives cannot recover private state if the whole management host is lost.
+5. Verify the complete result:
+
+   ```bash
+   ./h0me-host audit all
+   ```
+
+   Confirm Grafana authentication and dashboards, every current Prometheus target, alert rules, Alertmanager health, and a new backup. Record actual downtime, recovery time, and the start of the new metrics history during the later #61 controlled drill.
+
+If preserving historical metrics across total management-host or site loss becomes a requirement, supersede this decision with a separately reviewed and restore-tested TSDB strategy before including TSDB data in #60.
 
 ## Recovery objectives by scenario
 
@@ -103,10 +135,10 @@ If historical availability must survive loss of both management hosts, #59 must 
 | Grafana database corruption | Restore the latest valid encrypted private recovery point and verify integrity |
 | Single current `mgmt-01` loss | Rebuild an available host from Ansible and restore private state; target RTO 60 minutes |
 | Single management-host loss after `mgmt-02` is current | Use the surviving host immediately; repair the failed host without stopping collection on the survivor |
-| Both management hosts lost | Rebuild from Git/Ansible and restore encrypted off-host state; fresh Prometheus history under the initial strategy |
+| Both management hosts lost | Rebuild from Git/Ansible and restore encrypted off-host state; fresh Prometheus history under the final #59 strategy |
 | Munich site loss | Not covered by `ceph-01` alone; requires the future offsite copy and available recovery hardware |
 
-RPO for Git-managed configuration is the last merged and applied revision, not a 24-hour backup interval. The 24-hour RPO applies to private runtime state. Prometheus history is lost entirely in a both-host disaster under the initial no-TSDB-backup strategy.
+RPO for Git-managed configuration is the last merged and applied revision, not a 24-hour backup interval. The 24-hour RPO applies to private runtime state. Prometheus history is lost entirely in a both-host disaster under the final no-TSDB-backup strategy.
 
 ## Local backup operation
 
@@ -179,7 +211,7 @@ Backup success alone is not recovery evidence. The restore must be usable.
 ## Decisions handed to implementation
 
 - #58 implements Grafana and Alertmanager backup consistency and the local staging service/timer.
-- #59 either confirms fresh Prometheus history or supplies a tested TSDB strategy if the operator changes this requirement.
+- #59 confirms fresh Prometheus history, explicit 15-day local retention, and nonintrusive runtime recovery checks; no TSDB is backed up.
 - #60 implements encryption, the `ceph-01` destination, retention, and off-host verification without broad administrative exposure.
 - #61 proves isolated and controlled recovery against the documented scenarios.
 - #62 adds backup-health monitoring, expanded audits, and operational runbooks.
