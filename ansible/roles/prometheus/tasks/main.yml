@@ -47,6 +47,14 @@
     group: prometheus
     mode: "0640"
 
+- name: Install the availability SLI tests
+  ansible.builtin.copy:
+    src: availability-sli.test.yml
+    dest: /etc/prometheus/tests/availability-sli.test.yml
+    owner: root
+    group: prometheus
+    mode: "0640"
+
 - name: Configure the Prometheus listener
   ansible.builtin.template:
     src: prometheus-default.j2
@@ -83,6 +91,11 @@
 - name: Run the synthetic backup alert tests
   ansible.builtin.command: promtool test rules /etc/prometheus/tests/backup-alerts.test.yml
   register: prometheus_apply_backup_rule_tests
+  changed_when: false
+
+- name: Run the availability SLI tests
+  ansible.builtin.command: promtool test rules /etc/prometheus/tests/availability-sli.test.yml
+  register: prometheus_apply_availability_sli_tests
   changed_when: false
 
 - name: Enable Prometheus

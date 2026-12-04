@@ -1,0 +1,39 @@
+rule_files:
+  - /etc/prometheus/rules/host.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: Host availability SLI records healthy down and recovered scrapes
+    interval: 15s
+    input_series:
+      - series: 'up{job="node",hostname="cmp-01",role="compute",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '1 0 1'
+    promql_expr_test:
+      - expr: 'h0me_host:availability{hostname="cmp-01"}'
+        eval_time: 0s
+        exp_samples:
+          - labels: 'h0me_host:availability{hostname="cmp-01",role="compute",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 1
+      - expr: 'h0me_host:availability{hostname="cmp-01"}'
+        eval_time: 15s
+        exp_samples:
+          - labels: 'h0me_host:availability{hostname="cmp-01",role="compute",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 0
+      - expr: 'h0me_host:availability{hostname="cmp-01"}'
+        eval_time: 30s
+        exp_samples:
+          - labels: 'h0me_host:availability{hostname="cmp-01",role="compute",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 1
+
+  - name: Host availability SLI turns an absent scrape into zero
+    interval: 15s
+    input_series:
+      - series: 'up{job="node",hostname="mgmt-01",role="management",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '1x2'
+    promql_expr_test:
+      - expr: 'h0me_host:availability{hostname="ceph-01"}'
+        eval_time: 15s
+        exp_samples:
+          - labels: 'h0me_host:availability{hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 0
