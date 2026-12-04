@@ -2,7 +2,7 @@
 
 This document records the recovery policy designed in [ticket #57](https://github.com/lucianhanga/h0me-cl0ud/issues/57) for [epic #56](https://github.com/lucianhanga/h0me-cl0ud/issues/56).
 
-> **Implementation status:** #58 provides verified local Grafana and Alertmanager recovery points. #59 finalizes configuration-only Prometheus recovery with fresh history. #60 encrypts recovery points to Azure Blob Storage with verified transfer and retention. #61 proves isolated restoration and controlled Grafana/Alertmanager service recovery. Backup-health metrics and alerts remain in #62.
+> **Implementation status:** #58 provides verified local Grafana and Alertmanager recovery points. #59 finalizes configuration-only Prometheus recovery with fresh history. #60 encrypts recovery points to Azure Blob Storage with verified transfer and retention. #61 proves isolated restoration and controlled Grafana/Alertmanager service recovery. #62 exports backup health, evaluates low-noise failure/staleness alerts, provides a Grafana dashboard, and consolidates operational runbooks.
 
 ## Objectives and scope
 
@@ -246,6 +246,83 @@ Controlled service recovery requires the separate explicit approval flag:
 Before changing live state, the command creates and verifies a fresh local and Azure recovery point. It captures rollback state through SQLite online backup and stable file reads, stops only Grafana and Alertmanager, atomically installs restored files with their original ownership and modes, restarts the services, and checks Grafana authentication plus Alertmanager/Prometheus health. Any failure triggers restoration of the rollback state. Prometheus and its TSDB are never stopped or restored.
 
 On 2026-12-04, real Azure ciphertext readback and the isolated test passed. Controlled Grafana/Alertmanager recovery completed in **9.79 seconds**, within the 60-minute service-recovery target. Prometheus's start timestamp was identical before and after. The test restored zero silences because none existed, created a fresh backup immediately beforehand, and produced no intentional private-state delta. This is service-level recovery evidence, **not a measured full hardware replacement or 60-minute host-rebuild RTO**. Normal scheduled private-state RPO remains up to 24 hours. Backup-health alerting remains #62 work.
+
+## Operational monitoring and viewing guide
+
+#62 adds event-driven health export through `/usr/local/sbin/h0me-monitoring-backup-metrics`. Both oneshot backup services invoke it after completion with `ExecStopPost`; collector failure is ignored by systemd so it cannot turn a successful backup into a failed one. Missing samples are detected separately. The collector atomically replaces `/var/lib/h0me-cl0ud/metrics/monitoring-backup.prom` in node exporter's existing textfile directory.
+
+The only metric label is `scope="local"` or `scope="offsite"`; Prometheus adds the normal host/target labels. Samples contain no credential, object name, object path, checksum, or backup content.
+
+| Metric suffix | Meaning |
+| --- | --- |
+| `h0me_monitoring_backup_last_success_timestamp_seconds` | Newest successful local archive or verified Azure recovery point |
+| `h0me_monitoring_backup_last_attempt_timestamp_seconds` | Start of the last local/offsite service attempt |
+| `h0me_monitoring_backup_last_attempt_success` | `1` for success, `0` for failure |
+| `h0me_monitoring_backup_last_duration_seconds` | Last service duration |
+| `h0me_monitoring_backup_size_bytes` | Local archive or encrypted Azure object size |
+
+Prometheus loads these low-noise alerts:
+
+| Alert | Condition | Delay |
+| --- | --- | --- |
+| `MonitoringBackupFailed` | Last local/offsite attempt is unsuccessful | 15 minutes |
+| `MonitoringBackupStale` | Last success is older than 90000 seconds (25 hours) | 30 minutes |
+| `MonitoringBackupMetricsMissing` | A reachable management target has no backup-attempt samples | 30 minutes |
+
+Synthetic promtool tests cover pending, firing, recovery, the exact RPO threshold, and per-host missing samples. External notifications remain disabled: firing alerts appear in Prometheus, Alertmanager, and Grafana but do not send email or chat messages.
+
+### How to see backup health
+
+Start the existing encrypted tunnels from `ansible/` and leave the command running:
+
+```bash
+./h0me-host tunnel
+```
+
+Then open:
+
+- **Grafana Backup health dashboard:** http://localhost:3000/d/h0me-backup-health/backup-health
+- **Prometheus backup alerts:** http://localhost:9090/classic/alerts
+- **Alertmanager:** http://localhost:9093
+- **Grafana Cloud health overview:** http://localhost:3000/d/h0me-cloud-health/cloud-health
+
+The dashboard shows local/Azure backup age, last attempt result, recovery-point size, duration, firing-alert count, and age/result history. Green age is within 24 hours, amber starts at 24 hours, and red starts at 25 hours. Select the time range in Grafana's upper-right time picker; the default is the last 24 hours.
+
+For terminal verification:
+
+```bash
+./h0me-host audit mgmt-01
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'systemctl status h0me-monitoring-backup.service h0me-monitoring-offsite.service --no-pager'
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'curl -fsS http://127.0.0.1:9100/metrics | grep h0me_monitoring_backup'
+```
+
+### Scheduled and pre-upgrade operation
+
+Local backup runs at 02:17 and Azure synchronization at 02:37. Before an upgrade, create and verify both recovery points explicitly:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'sudo systemctl start h0me-monitoring-backup.service && sudo systemctl start h0me-monitoring-offsite.service'
+./h0me-host audit mgmt-01
+```
+
+### Alert response runbooks
+
+- **`MonitoringBackupFailed` for local:** inspect `systemctl status h0me-monitoring-backup.service` and its journal, confirm Grafana/Alertmanager source health and free space, rerun the local service, and verify `latest.tar.gz`. Previous valid archives remain intact after collection failure.
+- **`MonitoringBackupFailed` for offsite:** inspect the offsite service, management-host Internet connectivity, SAS expiry, and Azure availability. Rotate the SAS with `./h0me-host offsite-setup mgmt-01` if needed, then rerun the offsite service. Never print the SAS into logs or issues.
+- **`MonitoringBackupStale`:** check both timers with `systemctl list-timers`, host time synchronization, the last service result, and the most recent successful metadata. A service that never succeeds eventually produces both failure and stale alerts; fix the underlying failure rather than silencing only staleness.
+- **`MonitoringBackupMetricsMissing`:** run `sudo /usr/local/sbin/h0me-monitoring-backup-metrics`, verify `/var/lib/h0me-cl0ud/metrics/monitoring-backup.prom`, node exporter on port 9100, and the Prometheus target. Missing metrics do not prove that a backup failed; they mean its health cannot be observed.
+- **Azure outage:** local backups continue. The offsite service exits nonzero and preserves the last known-good remote/latest metadata. Retry after Azure or networking recovers; do not delete older remote objects to clear the alert.
+
+### Credential, retention, and recovery operations
+
+Rerun `offsite-setup` with a replacement SAS for routine rotation. Losing the SAS interrupts uploads but does not affect decryption of existing ciphertext. Losing the offline age private identity makes existing remote backups undecryptable: preserve a secure offline backup of that identity. If it is lost, generate a new identity through setup and create fresh recovery points; old ciphertext cannot be recovered.
+
+Retention deletes only exact managed local filenames and remote objects under the host's fixed prefix. Do not run broad container deletion or remove unrelated objects to resolve capacity issues. The latest remote object and current latest local archive are always retained; failures stop further pruning.
+
+For usable-state verification and recovery, use the existing `./h0me-host recovery-test mgmt-01`, `./h0me-host recover mgmt-01 --approve`, and replacement-host `--configure-only` / `--disaster-recovery` runbooks above. Backup-health visibility is not evidence that a new restore succeeded; record recovery tests separately.
 
 ## Consistency, retention, and failure behavior
 
