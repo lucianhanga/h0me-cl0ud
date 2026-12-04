@@ -124,7 +124,7 @@ ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
 ./h0me-host audit mgmt-01
 ```
 
-The root-only local archives are unencrypted. The offsite service encrypts them with post-quantum age v1.4.0, uploads `.tar.gz.age` objects and ciphertext checksums to the private Azure container at 02:37, verifies readback, and applies seven-daily/four-weekly retention locally and remotely. The SAS is stored only in `/etc/h0me-cl0ud/azure-backup.sas` on the management host, never in `.env` or Git. The private decryption identity remains on the operator laptop.
+The root-only local archives are unencrypted. The offsite service encrypts them with post-quantum age v1.4.0, uploads `.tar.gz.age` objects and ciphertext checksums to the private Azure container at 02:37, verifies readback, and applies seven-daily/four-weekly retention locally and remotely. The SAS is stored only in `/etc/h0me-cl0ud/monitoring-backup/azure-backup.sas` on the management host, never in `.env` or Git. The private decryption identity remains on the operator laptop.
 
 Configure or rotate protected offsite access, then run isolated restoration:
 

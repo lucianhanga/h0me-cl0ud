@@ -122,10 +122,10 @@ if __FILE__ == $PROGRAM_NAME
   puts
 
   ssh = ["ssh", "-i", key_path, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "cloudadmin@#{address}"]
-  run!(*ssh, "sudo install -d -m 0700 /etc/h0me-cl0ud")
+  run!(*ssh, "sudo install -d -m 0700 /etc/h0me-cl0ud/monitoring-backup")
   {
-    "/etc/h0me-cl0ud/backup-recipient" => [recipient, "0644"],
-    "/etc/h0me-cl0ud/azure-backup.sas" => [sas, "0600"]
+    "/etc/h0me-cl0ud/monitoring-backup/backup-recipient" => [recipient, "0644"],
+    "/etc/h0me-cl0ud/monitoring-backup/azure-backup.sas" => [sas, "0600"]
   }.each do |path, (content, mode)|
     status = nil
     Open3.popen2e(*ssh, "sudo tee #{path} >/dev/null && sudo chmod #{mode} #{path}") do |input, output, wait|

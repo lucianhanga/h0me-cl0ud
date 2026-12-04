@@ -14,7 +14,7 @@
 
 - Azure container: `https://h0mecl0ud.blob.core.windows.net/h0me-cl0ud-backups`; objects use `de-muc-1/HOST/monitoring/YYYY/MM/` prefixes.
 - Store `.tar.gz.age` objects and ciphertext SHA-256 files; never upload the plaintext archive or Prometheus TSDB.
-- SAS tokens never enter Git, `.env`, process arguments, output, issues, metrics, or logs. Store only in root-owned mode-`0600` `/etc/h0me-cl0ud/azure-backup.sas` on the management host.
+- SAS tokens never enter Git, `.env`, process arguments, output, issues, metrics, or logs. Store only in root-owned mode-`0600` `/etc/h0me-cl0ud/monitoring-backup/azure-backup.sas` on the management host.
 - The age private identity remains outside Git and outside monitored hosts; use age v1.4.0 post-quantum keys and require `AGE_PQC_REQUIRED=YES` for encryption/decryption.
 - Retain the latest seven UTC daily recovery points and the latest four ISO-weekly points, plus the current latest; never delete unrecognized objects or the last known-good remote object.
 - Any collection, encryption, listing, transfer, verification, or retention failure preserves known-good state and produces a nonzero service result without exposing secrets.

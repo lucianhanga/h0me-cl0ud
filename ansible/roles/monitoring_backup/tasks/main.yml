@@ -89,7 +89,7 @@
 
 - name: Create the monitoring credential directory
   ansible.builtin.file:
-    path: /etc/h0me-cl0ud
+    path: "{{ monitoring_backup_azure_sas_path | dirname }}"
     state: directory
     owner: root
     group: root

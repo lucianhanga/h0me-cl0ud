@@ -66,9 +66,9 @@ de-muc-1/mgmt-01/monitoring/YYYY/MM/monitoring-TIMESTAMP.tar.gz.age.sha256
 
 The `.age` file contains the complete local archive encrypted on the management host with age v1.4.0's post-quantum recipient type. The companion checksum authenticates ciphertext readback before the object becomes the latest known-good remote recovery point. Azure Storage encryption at rest and HTTPS transport are additional layers; neither replaces client-side encryption. No plaintext archive, SAS, decryption identity, or Prometheus TSDB is uploaded.
 
-The SAS is entered through `h0me-host offsite-setup`, is not stored on the laptop, and is written only to root-owned mode-`0600` `/etc/h0me-cl0ud/azure-backup.sas` on the management host. It never enters `.env`, Git, process arguments, logs, issues, or metrics. Rerun the setup command with a replacement SAS to rotate it, then revoke the old SAS in Azure.
+The SAS is entered through `h0me-host offsite-setup`, is not stored on the laptop, and is written only to root-owned mode-`0600` `/etc/h0me-cl0ud/monitoring-backup/azure-backup.sas` on the management host. It never enters `.env`, Git, process arguments, logs, issues, or metrics. Rerun the setup command with a replacement SAS to rotate it, then revoke the old SAS in Azure.
 
-The post-quantum private age identity remains only on the operator laptop, by default at `~/.config/h0me-cl0ud/backup-identity`, outside the repository and monitored hosts. The public recipient is stored at `/etc/h0me-cl0ud/backup-recipient`. Losing the private identity makes remote backups undecryptable; losing the SAS interrupts transfer but does not prevent decryption of existing ciphertext.
+The post-quantum private age identity remains only on the operator laptop, by default at `~/.config/h0me-cl0ud/backup-identity`, outside the repository and monitored hosts. The public recipient is stored at `/etc/h0me-cl0ud/monitoring-backup/backup-recipient`. Losing the private identity makes remote backups undecryptable; losing the SAS interrupts transfer but does not prevent decryption of existing ciphertext.
 
 ### Additional copies and failure domains
 
