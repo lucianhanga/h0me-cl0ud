@@ -1,8 +1,8 @@
 ---
 schema_version: 1
 release:
-  id: cloud-2026.12.7
-  version: 2026.12.7
+  id: cloud-2026.12.8
+  version: 2026.12.8
   scheme: calver
   status: supported
   released_at: "2026-12-04"
@@ -81,8 +81,15 @@ components:
     deployed_on: [mgmt-01]
   - name: monitoring-backup
     label: monitoring backup
-    version: 0.1.0
+    version: 0.2.0
     scheme: semver
+    status: supported
+    released_at: "2026-12-04"
+    deployed_on: [mgmt-01]
+  - name: age
+    label: age
+    version: 1.4.0
+    scheme: upstream
     status: supported
     released_at: "2026-12-04"
     deployed_on: [mgmt-01]

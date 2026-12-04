@@ -2,7 +2,7 @@
 
 This document records the recovery policy designed in [ticket #57](https://github.com/lucianhanga/h0me-cl0ud/issues/57) for [epic #56](https://github.com/lucianhanga/h0me-cl0ud/issues/56).
 
-> **Implementation status:** #58 provides verified local Grafana and Alertmanager recovery points on current management hosts. #59 finalizes configuration-only Prometheus recovery with fresh history and explicit 15-day retention. Off-host encryption and transfer, managed retention, private-state restoration testing, and backup-health alerts remain incomplete in #60–#62.
+> **Implementation status:** #58 provides verified local Grafana and Alertmanager recovery points. #59 finalizes configuration-only Prometheus recovery with fresh history. #60 encrypts recovery points to Azure Blob Storage with verified transfer and retention. #61 proves isolated restoration and controlled Grafana/Alertmanager service recovery. Backup-health metrics and alerts remain in #62.
 
 ## Objectives and scope
 
@@ -14,7 +14,7 @@ The initial policy uses:
 - An RTO target of 60 minutes for recovery onto an available, working host;
 - Seven daily and four weekly retained recovery points;
 - Encryption before any off-host transfer; and
-- An encrypted off-host copy on `ceph-01`.
+- An encrypted off-host copy in Azure Blob Storage.
 
 Replacement hardware procurement and physical access are outside the RTO. These are laboratory targets, not production-grade disaster-recovery claims.
 
@@ -49,23 +49,30 @@ Each management host stages its own backups in:
 
 The directory and generated files must be readable only by the backup identity and root. Local staging provides fast recovery from operational mistakes but does not protect against host loss.
 
-### Initial off-host destination
+### Azure off-host destination
 
-The initial encrypted off-host destination is the current storage-oriented host `ceph-01`, under a dedicated directory:
+#60 replaces the proposed same-room `ceph-01` destination with a private Azure Blob Storage container:
 
 ```text
-/var/lib/h0me-cl0ud-backups/mgmt-01
+https://h0mecl0ud.blob.core.windows.net/h0me-cl0ud-backups
 ```
 
-When `mgmt-02` is deployed, its independent recovery points use a separate `mgmt-02` directory. The implementation must use a dedicated restricted backup identity rather than expose broad host administration access.
+Each management host has an independent prefix. `mgmt-01` objects use:
 
-Backups are encrypted on the management host before transfer. The decryption private key remains with the operator in a secure location outside the repository and outside the monitored hosts. Public-key configuration may be managed as non-secret configuration; private keys and passphrases must never enter Git, logs, issues, or metric labels.
+```text
+de-muc-1/mgmt-01/monitoring/YYYY/MM/monitoring-TIMESTAMP.tar.gz.age
+de-muc-1/mgmt-01/monitoring/YYYY/MM/monitoring-TIMESTAMP.tar.gz.age.sha256
+```
 
-`ceph-01` is currently just another physical lab host. This design does not claim that Ceph, replication, erasure coding, or an independent storage cluster protects these files.
+The `.age` file contains the complete local archive encrypted on the management host with age v1.4.0's post-quantum recipient type. The companion checksum authenticates ciphertext readback before the object becomes the latest known-good remote recovery point. Azure Storage encryption at rest and HTTPS transport are additional layers; neither replaces client-side encryption. No plaintext archive, SAS, decryption identity, or Prometheus TSDB is uploaded.
 
-### Future offsite copy
+The SAS is entered through `h0me-host offsite-setup`, is not stored on the laptop, and is written only to root-owned mode-`0600` `/etc/h0me-cl0ud/monitoring-backup/azure-backup.sas` on the management host. It never enters `.env`, Git, process arguments, logs, issues, or metrics. Rerun the setup command with a replacement SAS to rotate it, then revoke the old SAS in Azure.
 
-The initial destination is in the same room and failure domain. It does not protect against theft, fire, site power loss, or loss of all Munich hosts. A later copy to encrypted operator-controlled laptop/NAS storage or the planned Timișoara site is required for site-loss recovery.
+The post-quantum private age identity remains only on the operator laptop, by default at `~/.config/h0me-cl0ud/backup-identity`, outside the repository and monitored hosts. The public recipient is stored at `/etc/h0me-cl0ud/monitoring-backup/backup-recipient`. Losing the private identity makes remote backups undecryptable; losing the SAS interrupts transfer but does not prevent decryption of existing ciphertext.
+
+### Additional copies and failure domains
+
+Azure is external to the Munich laboratory and removes the same-room dependency of the earlier `ceph-01` proposal. Storage-account redundancy, geographic failover, and an independently recoverable Azure account have not been verified and are not claimed. Internet access, the Azure service, the container credential, and the offline age identity are required for remote recovery. A future second copy to operator-controlled storage or another site can reduce shared control-plane and credential risks.
 
 ## Component policy
 
@@ -116,14 +123,30 @@ The nonintrusive audit checks configured and runtime retention, successful confi
 
    This installs the common baseline, node exporter, Prometheus, Alertmanager, Grafana, provisioned resources, and backup timer. Prometheus starts fresh history automatically; no TSDB files are copied back.
 
-4. Restore Grafana and Alertmanager private state from the encrypted off-host recovery point. This step remains incomplete until #60 provides the off-host copy and #61 implements and proves restoration. Local #58 archives cannot recover private state if the whole management host is lost.
-5. Verify the complete result:
+4. Configure access to the existing Azure recovery points **without uploading the newly initialized empty state**, then restore:
+
+   ```bash
+   ./h0me-host offsite-setup mgmt-01 --configure-only
+   ./h0me-host recover mgmt-01 --approve --disaster-recovery
+   ```
+
+   `--configure-only` disables the offsite timer so the replacement host cannot publish a new empty latest backup. Disaster recovery deliberately skips the normal preflight backup of current state; the existing remote recovery point remains authoritative, while controlled restoration still creates local rollback copies before replacing files.
+
+5. Re-enable normal backup operation and create a post-restore remote recovery point:
+
+   ```bash
+   ./h0me-host site mgmt-01
+   ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+     'sudo systemctl start h0me-monitoring-offsite.service'
+   ```
+
+6. Verify the complete result:
 
    ```bash
    ./h0me-host audit all
    ```
 
-   Confirm Grafana authentication and dashboards, every current Prometheus target, alert rules, Alertmanager health, and a new backup. Record actual downtime, recovery time, and the start of the new metrics history during the later #61 controlled drill.
+   Confirm Grafana authentication and dashboards, every current Prometheus target, alert rules, Alertmanager health, and a new backup. Record actual downtime, recovery time, and the start of the new metrics history. The commands support host replacement, but #61 measured only controlled service recovery; full hardware-replacement RTO remains unmeasured.
 
 If preserving historical metrics across total management-host or site loss becomes a requirement, supersede this decision with a separately reviewed and restore-tested TSDB strategy before including TSDB data in #60.
 
@@ -136,7 +159,7 @@ If preserving historical metrics across total management-host or site loss becom
 | Single current `mgmt-01` loss | Rebuild an available host from Ansible and restore private state; target RTO 60 minutes |
 | Single management-host loss after `mgmt-02` is current | Use the surviving host immediately; repair the failed host without stopping collection on the survivor |
 | Both management hosts lost | Rebuild from Git/Ansible and restore encrypted off-host state; fresh Prometheus history under the final #59 strategy |
-| Munich site loss | Not covered by `ceph-01` alone; requires the future offsite copy and available recovery hardware |
+| Munich site loss | Azure removes the same-room storage dependency; recovery still requires available hardware, Azure access, valid credentials, and the offline age identity |
 
 RPO for Git-managed configuration is the last merged and applied revision, not a 24-hour backup interval. The 24-hour RPO applies to private runtime state. Prometheus history is lost entirely in a both-host disaster under the final no-TSDB-backup strategy.
 
@@ -157,7 +180,7 @@ Each successful run creates a mode-`0600` archive in `/var/lib/h0me-cl0ud/backup
 - `alertmanager/silences` and `alertmanager/nflog`; and
 - `manifest.json` with format version, UTC creation time, sizes, and SHA-256 hashes.
 
-Grafana's database is captured through Python's SQLite online backup API. Both source and captured databases must pass `PRAGMA integrity_check`. Alertmanager 0.26.0 writes each snapshot through a synced temporary file and atomic rename in its [silence](https://github.com/prometheus/alertmanager/blob/v0.26.0/silence/silence.go) and [notification-log](https://github.com/prometheus/alertmanager/blob/v0.26.0/nflog/nflog.go) implementations. The backup accepts only stable regular files, rejects symlinks, and retries files replaced during capture. This provides complete per-file snapshots without an Alertmanager outage; it is not a cross-file database transaction. Restoration of both files is still subject to #61.
+Grafana's database is captured through Python's SQLite online backup API. Both source and captured databases must pass `PRAGMA integrity_check`. Alertmanager 0.26.0 writes each snapshot through a synced temporary file and atomic rename in its [silence](https://github.com/prometheus/alertmanager/blob/v0.26.0/silence/silence.go) and [notification-log](https://github.com/prometheus/alertmanager/blob/v0.26.0/nflog/nflog.go) implementations. The backup accepts only stable regular files, rejects symlinks, and retries files replaced during capture. This provides complete per-file snapshots without an Alertmanager outage; it is not a cross-file database transaction. #61 validates both restored files through isolated and controlled service recovery.
 
 The command builds in a temporary directory on the destination filesystem, verifies member names, safe paths, sizes, hashes, and SQLite integrity, and only then publishes the archive. A failed source read, SQLite check, or archive verification removes temporary objects and preserves previous valid archives and the latest pointer. Diagnostics deliberately omit backup contents and secret values.
 
@@ -177,7 +200,52 @@ ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
   'systemctl list-timers h0me-monitoring-backup.timer --no-pager'
 ```
 
-Local archives are **not encrypted** and contain credentials; the root-only directory is their current security boundary. They remain on the same host and do not protect against host loss. Encryption and off-host transfer belong to #60. Managed pruning is not active yet, so archives accumulate until #60 implements the seven-daily/four-weekly policy. No restore has yet been proven by #61.
+Local archives are **not encrypted** and contain credentials; the root-only directory is their security boundary. #60 applies the same managed daily/weekly selection to local files after their remote counterparts are verified, while always preserving the latest local archive.
+
+## Azure offsite operation
+
+The offsite oneshot service runs daily at **02:37 local time**, after the local backup, through `h0me-monitoring-offsite.timer`. It verifies each local archive, encrypts new recovery points with `AGE_PQC_REQUIRED=YES`, uploads with no-overwrite semantics, downloads and checks ciphertext, and only then updates non-secret `last-offsite-success.json` metadata. Existing remote objects are never overwritten.
+
+Remote and local retention keeps the latest seven UTC daily recovery points, the latest four ISO-weekly points, and the current latest. Only exact filenames under the management host's fixed prefix are eligible for pruning. Invalid or unrelated objects are ignored. A complete paginated listing is required before deletion. Collection, encryption, upload, listing, readback, or pruning errors abort with a detectable service failure and preserve known-good state; the latest remote object is always retained.
+
+Initial setup and manual verification use:
+
+```bash
+cd ansible
+./h0me-host site mgmt-01
+./h0me-host offsite-setup mgmt-01
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'sudo systemctl start h0me-monitoring-offsite.service'
+./h0me-host audit mgmt-01
+```
+
+The setup command downloads and verifies the pinned age toolchain, creates a post-quantum identity only if needed, prompts for the SAS without echo, and starts the first transfer. It prints only the local identity/recipient paths. `offsite-setup` also handles later SAS rotation. The audit checks protected credential modes, timer/service results, metadata freshness within 25 hours, pinned age v1.4.0, and remote ciphertext readback without displaying the SAS or object contents.
+
+## Recovery validation
+
+Run the nonintrusive isolated test with:
+
+```bash
+./h0me-host recovery-test mgmt-01
+```
+
+The wrapper downloads only encrypted ciphertext through the management host, decrypts it with the offline identity on the laptop, and transfers the verified archive over SSH into a private temporary directory. On `mgmt-01`, temporary Grafana, Alertmanager, and Prometheus instances listen on distinct loopback ports and use temporary data directories. The test verifies:
+
+- Grafana SQLite integrity, restored admin authentication, the Cloud health dashboard, and Prometheus/Alertmanager data sources;
+- Alertmanager startup and readable restored silences/runtime state; and
+- Prometheus configuration, synthetic rules, and a healthy new scrape in a fresh temporary TSDB.
+
+It terminates all temporary processes and removes temporary files without changing live service configuration or data.
+
+Controlled service recovery requires the separate explicit approval flag:
+
+```bash
+./h0me-host recover mgmt-01 --approve
+```
+
+Before changing live state, the command creates and verifies a fresh local and Azure recovery point. It captures rollback state through SQLite online backup and stable file reads, stops only Grafana and Alertmanager, atomically installs restored files with their original ownership and modes, restarts the services, and checks Grafana authentication plus Alertmanager/Prometheus health. Any failure triggers restoration of the rollback state. Prometheus and its TSDB are never stopped or restored.
+
+On 2026-12-04, real Azure ciphertext readback and the isolated test passed. Controlled Grafana/Alertmanager recovery completed in **9.79 seconds**, within the 60-minute service-recovery target. Prometheus's start timestamp was identical before and after. The test restored zero silences because none existed, created a fresh backup immediately beforehand, and produced no intentional private-state delta. This is service-level recovery evidence, **not a measured full hardware replacement or 60-minute host-rebuild RTO**. Normal scheduled private-state RPO remains up to 24 hours. Backup-health alerting remains #62 work.
 
 ## Consistency, retention, and failure behavior
 
@@ -193,7 +261,7 @@ Implementation tickets must ensure:
 
 ## Verification requirements
 
-The later implementation must provide three levels of evidence:
+The implementation provides three levels of evidence:
 
 1. **Nonintrusive:** file inventory, permissions, integrity, checksums, freshness, retention, and service health.
 2. **Isolated restoration:** restore into a temporary/disposable environment and prove database integrity, Grafana authentication, dashboards, Prometheus configuration/rules, and Alertmanager state without changing live services.
@@ -212,6 +280,6 @@ Backup success alone is not recovery evidence. The restore must be usable.
 
 - #58 implements Grafana and Alertmanager backup consistency and the local staging service/timer.
 - #59 confirms fresh Prometheus history, explicit 15-day local retention, and nonintrusive runtime recovery checks; no TSDB is backed up.
-- #60 implements encryption, the `ceph-01` destination, retention, and off-host verification without broad administrative exposure.
-- #61 proves isolated and controlled recovery against the documented scenarios.
+- #60 implements age encryption, the Azure Blob destination, seven-daily/four-weekly retention, and off-host verification without broad administrative exposure.
+- #61 proves isolated restoration and controlled Grafana/Alertmanager service recovery, records actual interruption, and leaves full hardware-replacement timing as a separately reported limitation.
 - #62 adds backup-health monitoring, expanded audits, and operational runbooks.

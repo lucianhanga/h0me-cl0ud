@@ -60,3 +60,74 @@
   ansible.builtin.command: "{{ monitoring_backup_command }} --verify-latest"
   register: monitoring_backup_verification
   changed_when: false
+
+- name: Check whether the offsite backup timer is active  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-active h0me-monitoring-offsite.timer
+  register: monitoring_backup_offsite_timer_active
+  changed_when: false
+
+- name: Check whether the offsite backup timer is enabled  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-enabled h0me-monitoring-offsite.timer
+  register: monitoring_backup_offsite_timer_enabled
+  changed_when: false
+
+- name: Read the offsite backup service result  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl show h0me-monitoring-offsite.service --property=Result --property=ExecMainStatus
+  register: monitoring_backup_offsite_service_result
+  changed_when: false
+
+- name: Inspect the offsite backup credential
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_azure_sas_path }}"
+    follow: false
+  register: monitoring_backup_azure_credential_audit
+
+- name: Inspect the offsite backup recipient
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_age_recipient_path }}"
+    follow: false
+  register: monitoring_backup_age_recipient_audit
+
+- name: Inspect the last offsite backup result
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_directory }}/last-offsite-success.json"
+  register: monitoring_backup_offsite_state
+
+- name: Calculate the offsite backup age
+  ansible.builtin.set_fact:
+    monitoring_backup_offsite_age_seconds: >-
+      {{ ansible_facts.date_time.epoch | int - monitoring_backup_offsite_state.stat.mtime | default(0) | int }}
+
+- name: Check the offsite backup inputs, schedule, and freshness
+  ansible.builtin.assert:
+    that:
+      - monitoring_backup_azure_credential_audit.stat.exists
+      - monitoring_backup_azure_credential_audit.stat.isreg
+      - monitoring_backup_azure_credential_audit.stat.mode == "0600"
+      - monitoring_backup_azure_credential_audit.stat.uid == 0
+      - monitoring_backup_age_recipient_audit.stat.exists
+      - monitoring_backup_age_recipient_audit.stat.isreg
+      - monitoring_backup_offsite_timer_active.stdout == "active"
+      - monitoring_backup_offsite_timer_enabled.stdout == "enabled"
+      - "'Result=success' in monitoring_backup_offsite_service_result.stdout_lines"
+      - "'ExecMainStatus=0' in monitoring_backup_offsite_service_result.stdout_lines"
+      - monitoring_backup_offsite_state.stat.exists
+      - monitoring_backup_offsite_state.stat.mode == "0600"
+      - monitoring_backup_offsite_age_seconds | int >= -300
+      - monitoring_backup_offsite_age_seconds | int <= monitoring_backup_offsite_max_age_seconds
+    fail_msg: "The offsite backup inputs, timer, last result, or freshness are unhealthy"
+
+- name: Check the pinned age version
+  ansible.builtin.command: "{{ monitoring_backup_age_command }} --version"
+  register: monitoring_backup_age_version_result
+  changed_when: false
+
+- name: Require the post-quantum age toolchain
+  ansible.builtin.assert:
+    that: monitoring_backup_age_version_result.stdout == monitoring_backup_age_version
+    fail_msg: "The monitoring backup age toolchain is not at the pinned version"
+
+- name: Verify the latest encrypted Azure backup
+  ansible.builtin.command: "{{ monitoring_backup_offsite_command }} --verify-latest"
+  register: monitoring_backup_offsite_verification
+  changed_when: false

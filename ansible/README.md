@@ -49,10 +49,13 @@ The `h0me-host` wrapper removes the repeated playbook, limit, and private-key pa
 ./h0me-host site cmp-01
 ./h0me-host health cmp-01
 ./h0me-host tunnel
+./h0me-host offsite-setup mgmt-01
+./h0me-host recovery-test mgmt-01
+./h0me-host recover mgmt-01 --approve
 ./h0me-host verify cmp-01 --reset-host-key
 ```
 
-Use `all` instead of a hostname to target every current host with `check`, `apply`, or `site`; `health` and `verify` require one hostname. Unknown and planned hosts are rejected. The verify action uses the same `.env` private-key override as every other wrapper action.
+Use `all` instead of a hostname to target every current host with `check`, `apply`, or `site`; `health` and `verify` require one hostname. Offsite setup and recovery actions require one current management host; controlled recovery additionally requires `--approve`. Unknown and planned hosts are rejected. The verify action uses the same `.env` private-key override as every other wrapper action.
 
 By default the wrapper uses `~/.ssh/h0me_cloud_admin`. To override it, copy `.env.example` to `.env`, set `H0ME_CLOUD_SSH_PRIVATE_KEY` to the private key's absolute path, and restrict the file to your account:
 
@@ -61,7 +64,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-The `.env` file is Git-ignored and is parsed as data, never executed. Store only the key path, not private-key contents or passwords.
+The `.env` file is Git-ignored and is parsed as data, never executed. Store only the key path, not private-key contents, passwords, SAS tokens, or other credentials. Azure SAS input uses the protected host credential file created by `offsite-setup`.
 
 ## Audit installed features
 
@@ -72,7 +75,7 @@ Use the read-only audit action after applying `common.yml` and `site.yml`:
 ./h0me-host audit all
 ```
 
-The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, the HTTP metrics endpoint, host-health timer, generated metric file, and textfile export. On current management hosts it also checks local Prometheus readiness, configured and runtime retention, configuration reload and storage health, disabled admin/lifecycle APIs, target labels, alert rules and synthetic tests, Alertmanager health and null-only routing, local Grafana health and authentication, exact loopback listeners, provisioned resources, and queries through Grafana to Prometheus. The monitoring-backup audit checks the timer, last service result, directory and archive permissions, freshness and size, and verifies the latest archive and SQLite integrity. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, stale backup, or failed security assertion fails the audit and exits nonzero.
+The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, the HTTP metrics endpoint, host-health timer, generated metric file, and textfile export. On current management hosts it also checks local Prometheus readiness, configured and runtime retention, configuration reload and storage health, disabled admin/lifecycle APIs, target labels, alert rules and synthetic tests, Alertmanager health and null-only routing, local Grafana health and authentication, exact loopback listeners, provisioned resources, and queries through Grafana to Prometheus. The monitoring-backup audit checks the timer, last service result, directory and archive permissions, freshness and size, and verifies the latest archive and SQLite integrity. The offsite audit additionally checks protected SAS/recipient modes, the 02:37 timer, transfer results and freshness, pinned age v1.4.0, and encrypted Azure readback without exposing credentials. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, stale backup, or failed security assertion fails the audit and exits nonzero.
 
 `all` means every current host. Planned hosts are rejected. If node exporter is missing, the error tells you to run `h0me-host site HOSTNAME`; after applying it, rerun the audit.
 
@@ -121,7 +124,29 @@ ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
 ./h0me-host audit mgmt-01
 ```
 
-The root-only archives remain local and unencrypted. Off-host transfer, retention, and restoration are separate recovery tickets. See [Monitoring backup and recovery](../docs/monitoring-backup-recovery.md#local-backup-operation) for archive contents, consistency, failure behavior, and security boundaries.
+The root-only local archives are unencrypted. The offsite service encrypts them with post-quantum age v1.4.0, uploads `.tar.gz.age` objects and ciphertext checksums to the private Azure container at 02:37, verifies readback, and applies seven-daily/four-weekly retention locally and remotely. The SAS is stored only in `/etc/h0me-cl0ud/monitoring-backup/azure-backup.sas` on the management host, never in `.env` or Git. The private decryption identity remains on the operator laptop.
+
+Configure or rotate protected offsite access, then run isolated restoration:
+
+```bash
+./h0me-host offsite-setup mgmt-01
+./h0me-host recovery-test mgmt-01
+```
+
+Controlled Grafana/Alertmanager service recovery requires explicit approval and takes a fresh backup first:
+
+```bash
+./h0me-host recover mgmt-01 --approve
+```
+
+For a newly rebuilt replacement host, prevent empty state from becoming the remote latest and use the disaster path instead:
+
+```bash
+./h0me-host offsite-setup mgmt-01 --configure-only
+./h0me-host recover mgmt-01 --approve --disaster-recovery
+```
+
+Afterward, reapply `site mgmt-01`, start `h0me-monitoring-offsite.service`, and run the full audit. See [Monitoring backup and recovery](../docs/monitoring-backup-recovery.md) for object layout, retention, failure behavior, measured results, rotation, and the complete host-rebuild sequence.
 
 ## Validate and apply
 

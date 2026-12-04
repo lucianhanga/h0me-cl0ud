@@ -10,3 +10,18 @@
     daemon_reload: true
     enabled: true
     state: restarted
+
+- name: Run offsite monitoring backup
+  ansible.builtin.service:
+    name: h0me-monitoring-offsite
+    state: started
+  when:
+    - monitoring_backup_azure_credential.stat.exists
+    - monitoring_backup_age_recipient.stat.exists
+
+- name: Restart offsite monitoring backup timer
+  ansible.builtin.systemd:
+    name: h0me-monitoring-offsite.timer
+    daemon_reload: true
+    enabled: true
+    state: restarted

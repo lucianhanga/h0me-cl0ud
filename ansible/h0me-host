@@ -11,6 +11,9 @@ def usage
       site    Apply the common baseline and monitoring roles
       audit   Audit common and monitoring features without changing the host
       tunnel  Forward Grafana, Prometheus, and Alertmanager (default: mgmt-01)
+      offsite-setup  Configure encrypted Azure backups [--configure-only]
+      recovery-test  Restore the latest Azure backup into isolated services
+      recover  Perform controlled recovery (--approve [--disaster-recovery])
       health  Run sudo h0me-health on one host
       verify  Verify one host; optionally pass --reset-host-key after reinstall
       list    List current hosts
@@ -49,9 +52,17 @@ end
 
 hostname = ARGV.shift || (action == "tunnel" ? "mgmt-01" : "all")
 reset_host_key = ARGV.delete("--reset-host-key")
+approve_recovery = ARGV.delete("--approve")
+disaster_recovery = ARGV.delete("--disaster-recovery")
+configure_only = ARGV.delete("--configure-only")
 abort "usage: h0me-host #{action} [HOST|all]" unless ARGV.empty?
-abort "Unknown action: #{action}" unless %w[check apply site audit tunnel health verify].include?(action)
+abort "Unknown action: #{action}" unless %w[check apply site audit tunnel offsite-setup recovery-test recover health verify].include?(action)
 abort "--reset-host-key is valid only with verify" if reset_host_key && action != "verify"
+abort "--approve is valid only with recover" if approve_recovery && action != "recover"
+abort "--disaster-recovery is valid only with recover" if disaster_recovery && action != "recover"
+abort "--configure-only is valid only with offsite-setup" if configure_only && action != "offsite-setup"
+abort "recover requires --approve" if action == "recover" && !approve_recovery
+abort "disaster recovery requires --approve" if disaster_recovery && !approve_recovery
 
 Dir.chdir(__dir__)
 inventory = YAML.safe_load(File.read("inventory/hosts.yml"), aliases: true)
@@ -60,13 +71,26 @@ current_hosts = children.dig("current", "hosts").keys.sort
 abort "Unknown or planned host: #{hostname}" unless hostname == "all" || current_hosts.include?(hostname)
 abort "health requires one hostname" if action == "health" && hostname == "all"
 abort "verify requires one hostname" if action == "verify" && hostname == "all"
-if action == "tunnel"
-  abort "tunnel requires one current management host" unless children.dig("management", "hosts").keys.include?(hostname)
+if %w[tunnel offsite-setup recovery-test recover].include?(action)
+  abort "#{action} requires one current management host" unless children.dig("management", "hosts").keys.include?(hostname)
 end
 
 load_env(File.join(__dir__, ".env"))
 key_path = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me_cloud_admin"))
 abort "SSH private key not found: #{key_path}" unless File.file?(key_path)
+
+if action == "offsite-setup"
+  arguments = [File.join(__dir__, "../script/monitoring-offsite-setup.rb"), hostname, key_path]
+  arguments << "--configure-only" if configure_only
+  exec(*arguments)
+end
+
+if %w[recovery-test recover].include?(action)
+  arguments = [File.join(__dir__, "../script/monitoring-recovery.rb"), hostname, key_path]
+  arguments << "--approve" if action == "recover" && !disaster_recovery
+  arguments << "--disaster-recovery" if disaster_recovery
+  exec(*arguments)
+end
 
 if action == "verify"
   arguments = [File.join(__dir__, "../autoinstall/verify-host.rb"), hostname]

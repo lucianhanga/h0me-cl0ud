@@ -40,3 +40,109 @@
     daemon_reload: true
     enabled: true
     state: started
+
+- name: Create the age toolchain cache
+  ansible.builtin.file:
+    path: /var/cache/h0me-cl0ud
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download the pinned age toolchain
+  ansible.builtin.get_url:
+    url: "{{ monitoring_backup_age_download_url }}"
+    dest: "/var/cache/h0me-cl0ud/age-{{ monitoring_backup_age_version }}-linux-amd64.tar.gz"
+    checksum: "{{ monitoring_backup_age_checksum }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Create the age toolchain directory
+  ansible.builtin.file:
+    path: "{{ monitoring_backup_age_directory | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Extract the pinned age toolchain
+  ansible.builtin.unarchive:
+    src: "/var/cache/h0me-cl0ud/age-{{ monitoring_backup_age_version }}-linux-amd64.tar.gz"
+    dest: /usr/local/lib/h0me-cl0ud/age-v1.4.0
+    remote_src: true
+    creates: "{{ monitoring_backup_age_command }}"
+    owner: root
+    group: root
+
+- name: Set age command permissions
+  ansible.builtin.file:
+    path: "{{ monitoring_backup_age_directory }}/{{ item }}"
+    state: file
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - age
+    - age-keygen
+    - age-inspect
+
+- name: Create the monitoring credential directory
+  ansible.builtin.file:
+    path: "{{ monitoring_backup_azure_sas_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the offsite backup command
+  ansible.builtin.copy:
+    src: h0me-monitoring-offsite
+    dest: "{{ monitoring_backup_offsite_command }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Run offsite monitoring backup
+
+- name: Install the monitoring recovery command
+  ansible.builtin.copy:
+    src: h0me-monitoring-restore
+    dest: "{{ monitoring_backup_restore_command }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Inspect the Azure backup credential
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_azure_sas_path }}"
+  register: monitoring_backup_azure_credential
+
+- name: Inspect the age backup recipient
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_age_recipient_path }}"
+  register: monitoring_backup_age_recipient
+
+- name: Configure the offsite backup service
+  ansible.builtin.template:
+    src: h0me-monitoring-offsite.service.j2
+    dest: /etc/systemd/system/h0me-monitoring-offsite.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Run offsite monitoring backup
+
+- name: Configure the offsite backup timer
+  ansible.builtin.template:
+    src: h0me-monitoring-offsite.timer.j2
+    dest: /etc/systemd/system/h0me-monitoring-offsite.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart offsite monitoring backup timer
+
+- name: Enable periodic offsite monitoring backups
+  ansible.builtin.systemd:
+    name: h0me-monitoring-offsite.timer
+    daemon_reload: true
+    enabled: true
+    state: started

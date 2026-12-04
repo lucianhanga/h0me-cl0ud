@@ -1,0 +1,11 @@
+[Unit]
+Description=Schedule encrypted Azure monitoring backups
+
+[Timer]
+OnCalendar={{ monitoring_backup_offsite_schedule }}
+Persistent=true
+AccuracySec=1min
+Unit=h0me-monitoring-offsite.service
+
+[Install]
+WantedBy=timers.target
