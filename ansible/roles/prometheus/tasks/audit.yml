@@ -24,6 +24,35 @@
     that: "'--web.listen-address=' + prometheus_listen_address + ':' + (prometheus_port | string) in (prometheus_default_config.content | b64decode)"
     fail_msg: "Prometheus is not configured on its loopback listener"
 
+- name: Read Prometheus runtime flags locally
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/status/flags"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_runtime_flags
+
+- name: Read Prometheus runtime recovery status locally
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/status/runtimeinfo"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_runtime_recovery
+
+- name: Check the fresh-history recovery policy
+  ansible.builtin.assert:
+    that:
+      - "'--storage.tsdb.retention.time=' + prometheus_tsdb_retention in (prometheus_default_config.content | b64decode)"
+      - "'--web.enable-admin-api' not in (prometheus_default_config.content | b64decode)"
+      - "'--web.enable-lifecycle' not in (prometheus_default_config.content | b64decode)"
+      - prometheus_runtime_flags.json.data["web.enable-admin-api"] == "false"
+      - prometheus_runtime_flags.json.data["web.enable-lifecycle"] == "false"
+      - prometheus_runtime_recovery.json.data.storageRetention == prometheus_tsdb_retention
+      - prometheus_runtime_recovery.json.data.reloadConfigSuccess
+      - prometheus_runtime_recovery.json.data.corruptionCount == 0
+    fail_msg: "Prometheus fresh-history retention, safe APIs, configuration reload, or storage health is incorrect"
+
 - name: Read listening TCP sockets
   ansible.builtin.command: ss -Hltn
   register: prometheus_listening_sockets
