@@ -15,3 +15,5 @@ monitoring_backup_offsite_command: /usr/local/sbin/h0me-monitoring-offsite
 monitoring_backup_restore_command: /usr/local/sbin/h0me-monitoring-restore
 monitoring_backup_offsite_schedule: "*-*-* 02:37:00"
 monitoring_backup_offsite_max_age_seconds: 90000
+monitoring_backup_metrics_command: /usr/local/sbin/h0me-monitoring-backup-metrics
+monitoring_backup_metrics_output: /var/lib/h0me-cl0ud/metrics/monitoring-backup.prom

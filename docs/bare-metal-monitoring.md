@@ -210,6 +210,12 @@ ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 \
 
 The audit requires fresh timestamps no more than 300 seconds old on every current host. The Grafana **Bare-metal resources** dashboard shows collector age, and a value above 300 seconds indicates stale data. No alert is generated merely because updates or a reboot are pending.
 
+## Backup health visibility
+
+The **Backup health** dashboard at http://localhost:3000/d/h0me-backup-health/backup-health shows local and Azure backup age, attempt status, recovery-point size, duration, firing-alert count, and history. It uses event-driven samples collected after each backup service and node exporter's existing textfile collector. No credential, object name, checksum, or backup content is exported.
+
+Prometheus continuously evaluates backup age, so a stale alert can develop between backup events. See [Monitoring backup and recovery](monitoring-backup-recovery.md#operational-monitoring-and-viewing-guide) for metric definitions, exact thresholds, terminal commands, and alert-response runbooks.
+
 ## Alert rules and delivery
 
 Prometheus loads `ansible/roles/prometheus/templates/host-alerts.yml.j2` into `/etc/prometheus/rules/host.yml` and evaluates the rules every 15 seconds. Alert annotations link to the relevant provisioned dashboard through the operator's Grafana tunnel.
@@ -223,6 +229,9 @@ Prometheus loads `ansible/roles/prometheus/templates/host-alerts.yml.j2` into `/
 | `ClockNotSynchronized` | The kernel clock is not synchronized | 2 minutes | Critical |
 | `HostServiceFailed` | A systemd unit reports failed state | 2 minutes | Critical |
 | `PrometheusScrapeFailing` | Prometheus cannot scrape its own local metrics | 2 minutes | Critical |
+| `MonitoringBackupFailed` | A local/offsite backup attempt is unsuccessful | 15 minutes | Warning |
+| `MonitoringBackupStale` | A local/offsite last success exceeds 25 hours | 30 minutes beyond the threshold | Critical |
+| `MonitoringBackupMetricsMissing` | A management target has no backup samples | 30 minutes | Warning |
 
 `HostMetricsMissing` is generated separately for each current host using `absent()`. This catches a newly admitted host that has never produced an `up` series. Planned hosts are not included.
 
@@ -242,6 +251,7 @@ cd ansible
 - **Prometheus alerts:** http://localhost:9090/classic/alerts
 - **Alertmanager:** http://localhost:9093
 - **Grafana Alerting:** http://localhost:3000/alerting
+- **Grafana Backup health:** http://localhost:3000/d/h0me-backup-health/backup-health
 
 In Grafana, choose the provisioned **Alertmanager** data source to inspect alerts and manage silences. Prometheus Alertmanager contact points and notification policies are read-only in Grafana; this deployment manages them through Ansible.
 

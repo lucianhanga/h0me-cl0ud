@@ -7,6 +7,15 @@
     group: root
     mode: "0700"
 
+- name: Install the monitoring backup metrics collector
+  ansible.builtin.copy:
+    src: h0me-monitoring-backup-metrics
+    dest: "{{ monitoring_backup_metrics_command }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Collect monitoring backup metrics
+
 - name: Install the monitoring backup command
   ansible.builtin.copy:
     src: h0me-monitoring-backup

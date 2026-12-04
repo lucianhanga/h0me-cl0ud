@@ -17,8 +17,8 @@ The deployed monitoring baseline also:
 - installs Ubuntu's `prometheus-node-exporter` package on every current inventory host and enables it on TCP port `9100`;
 - installs Prometheus on current management hosts to scrape every current inventory host every 15 seconds with host, role, region, and zone labels;
 - installs Alertmanager on current management hosts and routes alerts to an internal `null` receiver without external notifications;
-- installs Grafana OSS on current management hosts with provisioned Prometheus/Alertmanager data sources and linked Cloud health, bare-metal, and Node Exporter Full dashboards; and
-- creates verified root-only Grafana and Alertmanager recovery points in `/var/lib/h0me-cl0ud/backups` with a persistent daily systemd timer.
+- installs Grafana OSS on current management hosts with provisioned Prometheus/Alertmanager data sources and linked Cloud health, bare-metal, Backup health, and Node Exporter Full dashboards; and
+- creates verified root-only local and encrypted Azure recovery points, exports event-driven health metrics, and evaluates low-noise failed/stale/missing-metric alerts.
 
 Node exporter also enables aggregate process metrics for the individual-host view; process arguments and command lines are not collected. See the monitoring guide for dashboard navigation and current template compatibility.
 
@@ -75,7 +75,7 @@ Use the read-only audit action after applying `common.yml` and `site.yml`:
 ./h0me-host audit all
 ```
 
-The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, the HTTP metrics endpoint, host-health timer, generated metric file, and textfile export. On current management hosts it also checks local Prometheus readiness, configured and runtime retention, configuration reload and storage health, disabled admin/lifecycle APIs, target labels, alert rules and synthetic tests, Alertmanager health and null-only routing, local Grafana health and authentication, exact loopback listeners, provisioned resources, and queries through Grafana to Prometheus. The monitoring-backup audit checks the timer, last service result, directory and archive permissions, freshness and size, and verifies the latest archive and SQLite integrity. The offsite audit additionally checks protected SAS/recipient modes, the 02:37 timer, transfer results and freshness, pinned age v1.4.0, and encrypted Azure readback without exposing credentials. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, stale backup, or failed security assertion fails the audit and exits nonzero.
+The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, the HTTP metrics endpoint, host-health timer, generated metric file, and textfile export. On current management hosts it also checks local Prometheus readiness, configured and runtime retention, configuration reload and storage health, disabled admin/lifecycle APIs, target labels, alert rules and synthetic tests, Alertmanager health and null-only routing, local Grafana health and authentication, exact loopback listeners, provisioned resources, and queries through Grafana to Prometheus. The monitoring-backup audit checks the timer, last service result, directory and archive permissions, freshness and size, and verifies the latest archive and SQLite integrity. The offsite audit additionally checks protected SAS/recipient modes, the 02:37 timer, transfer results and freshness, pinned age v1.4.0, and encrypted Azure readback without exposing credentials. It also verifies local/offsite textfile and node-exporter samples, healthy Prometheus backup series, a quiet backup-alert path, synthetic backup alert tests, and the provisioned Backup health dashboard. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, stale backup, or failed security assertion fails the audit and exits nonzero.
 
 `all` means every current host. Planned hosts are rejected. If node exporter is missing, the error tells you to run `h0me-host site HOSTNAME`; after applying it, rerun the audit.
 
@@ -146,7 +146,9 @@ For a newly rebuilt replacement host, prevent empty state from becoming the remo
 ./h0me-host recover mgmt-01 --approve --disaster-recovery
 ```
 
-Afterward, reapply `site mgmt-01`, start `h0me-monitoring-offsite.service`, and run the full audit. See [Monitoring backup and recovery](../docs/monitoring-backup-recovery.md) for object layout, retention, failure behavior, measured results, rotation, and the complete host-rebuild sequence.
+Afterward, reapply `site mgmt-01`, start `h0me-monitoring-offsite.service`, and run the full audit. Backup services export last-success/attempt timestamps, result, duration, and size to `monitoring-backup.prom` after every completion. Prometheus evaluates failed, 25-hour stale, and missing-metric alerts with 15/30-minute delays.
+
+Open **Backup health** at http://localhost:3000/d/h0me-backup-health/backup-health while `./h0me-host tunnel` is running. Prometheus alerts remain at http://localhost:9090/classic/alerts and Alertmanager at http://localhost:9093. No external notification is sent. See [Monitoring backup and recovery](../docs/monitoring-backup-recovery.md) for object layout, retention, failure behavior, measured recovery results, rotation, alert response, and the complete host-rebuild sequence.
 
 ## Validate and apply
 

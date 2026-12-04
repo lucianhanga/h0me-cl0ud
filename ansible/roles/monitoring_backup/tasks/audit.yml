@@ -131,3 +131,78 @@
   ansible.builtin.command: "{{ monitoring_backup_offsite_command }} --verify-latest"
   register: monitoring_backup_offsite_verification
   changed_when: false
+
+- name: Inspect the monitoring backup metric file
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_metrics_output }}"
+  register: monitoring_backup_metrics_file
+
+- name: Read the monitoring backup metric file
+  ansible.builtin.slurp:
+    path: "{{ monitoring_backup_metrics_output }}"
+  register: monitoring_backup_metrics_content
+
+- name: Read backup samples through node exporter
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9100/metrics
+    method: GET
+    status_code: 200
+    return_content: true
+    timeout: 10
+  register: monitoring_backup_node_metrics
+
+- name: Check local and offsite backup samples
+  ansible.builtin.assert:
+    that:
+      - monitoring_backup_metrics_file.stat.exists
+      - monitoring_backup_metrics_file.stat.mode == "0644"
+      - "'h0me_monitoring_backup_' + item + '{scope=\"local\"} ' in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'h0me_monitoring_backup_' + item + '{scope=\"offsite\"} ' in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'h0me_monitoring_backup_' + item + '{scope=\"local\"} ' in monitoring_backup_node_metrics.content"
+      - "'h0me_monitoring_backup_' + item + '{scope=\"offsite\"} ' in monitoring_backup_node_metrics.content"
+    fail_msg: "Local or offsite backup metrics are absent from the textfile or node exporter"
+  loop:
+    - last_success_timestamp_seconds
+    - last_attempt_timestamp_seconds
+    - last_attempt_success
+    - last_duration_seconds
+    - size_bytes
+
+- name: Check that backup metrics contain no sensitive metadata
+  ansible.builtin.assert:
+    that:
+      - "'sig=' not in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'AGE-SECRET-KEY' not in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'.tar.gz.age' not in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'/etc/' not in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'de-muc-1/' not in (monitoring_backup_metrics_content.content | b64decode)"
+    fail_msg: "Backup metrics expose forbidden metadata"
+
+- name: Query backup attempt samples through Prometheus
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9090/api/v1/query?query=h0me_monitoring_backup_last_attempt_success"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: monitoring_backup_prometheus_samples
+
+- name: Check healthy local and offsite samples through Prometheus
+  ansible.builtin.assert:
+    that:
+      - monitoring_backup_prometheus_samples.json.data.result | length == 2
+      - (monitoring_backup_prometheus_samples.json.data.result | map(attribute='metric.scope') | sort) == ['local', 'offsite']
+      - (monitoring_backup_prometheus_samples.json.data.result | map(attribute='value') | map('last') | unique | list) == ['1']
+    fail_msg: "Prometheus does not report successful local and offsite backup attempts"
+
+- name: Query firing backup alerts
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9090/api/v1/query?query=ALERTS%7Balertname%3D~%22MonitoringBackup.%2A%22%2Calertstate%3D%22firing%22%7D"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: monitoring_backup_firing_alerts
+
+- name: Require a quiet backup alerting path
+  ansible.builtin.assert:
+    that: monitoring_backup_firing_alerts.json.data.result | length == 0
+    fail_msg: "One or more monitoring backup alerts are firing"

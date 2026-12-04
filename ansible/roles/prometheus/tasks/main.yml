@@ -39,6 +39,14 @@
     group: prometheus
     mode: "0640"
 
+- name: Install the synthetic backup alert tests
+  ansible.builtin.copy:
+    src: backup-alerts.test.yml
+    dest: /etc/prometheus/tests/backup-alerts.test.yml
+    owner: root
+    group: prometheus
+    mode: "0640"
+
 - name: Configure the Prometheus listener
   ansible.builtin.template:
     src: prometheus-default.j2
@@ -70,6 +78,11 @@
 - name: Run the synthetic alert tests
   ansible.builtin.command: promtool test rules /etc/prometheus/tests/host-alerts.test.yml
   register: prometheus_apply_rule_tests
+  changed_when: false
+
+- name: Run the synthetic backup alert tests
+  ansible.builtin.command: promtool test rules /etc/prometheus/tests/backup-alerts.test.yml
+  register: prometheus_apply_backup_rule_tests
   changed_when: false
 
 - name: Enable Prometheus
