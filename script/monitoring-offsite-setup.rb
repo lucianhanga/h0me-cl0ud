@@ -55,6 +55,13 @@ def install_age
   destination
 end
 
+def write_recipient(path, content)
+  abort("The derived age recipient is empty") if content.to_s.strip.empty?
+  FileUtils.mkdir_p(File.dirname(path), mode: 0o700)
+  File.open(path, File::WRONLY | File::CREAT | File::TRUNC, 0o644) { |file| file.write(content) }
+end
+
+
 def configure_identity(toolchain)
   identity = File.expand_path(ENV.fetch("H0ME_CLOUD_BACKUP_AGE_IDENTITY", "~/.config/h0me-cl0ud/backup-identity"))
   recipient = File.expand_path(ENV.fetch("H0ME_CLOUD_BACKUP_AGE_RECIPIENT", "~/.config/h0me-cl0ud/backup-recipient"))
@@ -65,7 +72,7 @@ def configure_identity(toolchain)
       output, status = Open3.capture2e(File.join(toolchain, "age-keygen"), "-o", identity)
       abort("Could not generate the age identity") unless status.success?
       generated = output[/^Public key:\s*(\S+)/, 1]
-      File.write(recipient, "#{generated}\n", mode: 0o644) if generated
+      write_recipient(recipient, "#{generated}\n") if generated
     ensure
       File.umask(old_umask)
     end
@@ -74,7 +81,7 @@ def configure_identity(toolchain)
   unless File.exist?(recipient)
     generated, status = Open3.capture2e(File.join(toolchain, "age-keygen"), "-y", identity)
     abort("Could not derive the age recipient") unless status.success?
-    File.write(recipient, generated, mode: 0o644)
+    write_recipient(recipient, generated)
   end
   recipient_text = File.read(recipient).strip
   abort("The age recipient must be post-quantum") unless recipient_text.start_with?("age1pq1")
