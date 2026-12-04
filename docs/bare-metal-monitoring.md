@@ -184,7 +184,7 @@ The **Host availability history** state timeline uses `up{job="node"}` over the 
 
 Availability percentage uses `avg_over_time` over `$__range`. Approximate downtime counts zero-valued samples using a subquery with the configured 15-second scrape interval. Transition counts use `changes`. Results are approximate and limited by Prometheus retention and the selected range. Scrape availability alone does not prove application or workload health.
 
-The current Prometheus binary documents a default retention of 15 days when no retention flag is set. This was verified against the installed binary and with an older-than-retention query returning no samples. The status API's `0s` value represents the unset flag, not unlimited retention. Retention remains an uncustomized package default rather than a long-term storage policy.
+The current Prometheus binary documents a default retention of 15 days, and Ansible now sets it explicitly with `--storage.tsdb.retention.time=15d`. The audit checks both configured and runtime retention, successful configuration reload, zero reported storage corruption, and disabled admin/lifecycle APIs. Retention is a bounded local metrics policy, not a backup or long-term archive; disaster recovery intentionally starts with fresh history as defined in [Monitoring backup and recovery](monitoring-backup-recovery.md#prometheus-history-decision).
 
 ## Host health collection
 
