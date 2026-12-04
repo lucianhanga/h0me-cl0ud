@@ -16,8 +16,9 @@ The deployed monitoring baseline also:
 
 - installs Ubuntu's `prometheus-node-exporter` package on every current inventory host and enables it on TCP port `9100`;
 - installs Prometheus on current management hosts to scrape every current inventory host every 15 seconds with host, role, region, and zone labels;
-- installs Alertmanager on current management hosts and routes alerts to an internal `null` receiver without external notifications; and
-- installs Grafana OSS on current management hosts with provisioned Prometheus/Alertmanager data sources and linked Cloud health, bare-metal, and Node Exporter Full dashboards.
+- installs Alertmanager on current management hosts and routes alerts to an internal `null` receiver without external notifications;
+- installs Grafana OSS on current management hosts with provisioned Prometheus/Alertmanager data sources and linked Cloud health, bare-metal, and Node Exporter Full dashboards; and
+- creates verified root-only Grafana and Alertmanager recovery points in `/var/lib/h0me-cl0ud/backups` with a persistent daily systemd timer.
 
 Node exporter also enables aggregate process metrics for the individual-host view; process arguments and command lines are not collected. See the monitoring guide for dashboard navigation and current template compatibility.
 
@@ -69,7 +70,7 @@ Use the read-only audit action after applying `common.yml` and `site.yml`:
 ./h0me-host audit all
 ```
 
-The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, the HTTP metrics endpoint, host-health timer, generated metric file, and textfile export. On current management hosts it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, Alertmanager health and null-only routing, local Grafana health and authentication, exact loopback listeners, provisioned resources, and queries through Grafana to Prometheus. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, or failed security assertion fails the audit and exits nonzero.
+The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, the HTTP metrics endpoint, host-health timer, generated metric file, and textfile export. On current management hosts it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, Alertmanager health and null-only routing, local Grafana health and authentication, exact loopback listeners, provisioned resources, and queries through Grafana to Prometheus. The monitoring-backup audit checks the timer, last service result, directory and archive permissions, freshness and size, and verifies the latest archive and SQLite integrity. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, stale backup, or failed security assertion fails the audit and exits nonzero.
 
 `all` means every current host. Planned hosts are rejected. If node exporter is missing, the error tells you to run `h0me-host site HOSTNAME`; after applying it, rerun the audit.
 
@@ -105,6 +106,20 @@ ansible-playbook playbooks/common.yml --limit mgmt-01 --private-key ~/.ssh/h0me_
 ```
 
 Use `playbooks/site.yml` only when also applying monitoring. It imports the common baseline before the monitoring roles, so running both `common.yml` and `site.yml` does not duplicate the role within either playbook.
+
+## Monitoring state backups
+
+Current management hosts receive a verified local Grafana and Alertmanager backup after installation and daily at 02:17 through `h0me-monitoring-backup.timer`. Stage a fresh recovery point manually before an upgrade and verify the latest archive without printing its contents:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'sudo systemctl start h0me-monitoring-backup.service'
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'sudo /usr/local/sbin/h0me-monitoring-backup --verify-latest'
+./h0me-host audit mgmt-01
+```
+
+The root-only archives remain local and unencrypted. Off-host transfer, retention, and restoration are separate recovery tickets. See [Monitoring backup and recovery](../docs/monitoring-backup-recovery.md#local-backup-operation) for archive contents, consistency, failure behavior, and security boundaries.
 
 ## Validate and apply
 

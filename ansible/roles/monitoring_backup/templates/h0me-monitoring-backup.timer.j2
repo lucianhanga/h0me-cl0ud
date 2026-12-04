@@ -1,0 +1,11 @@
+[Unit]
+Description=Schedule verified local monitoring backups
+
+[Timer]
+OnCalendar={{ monitoring_backup_schedule }}
+Persistent=true
+AccuracySec=1min
+Unit=h0me-monitoring-backup.service
+
+[Install]
+WantedBy=timers.target

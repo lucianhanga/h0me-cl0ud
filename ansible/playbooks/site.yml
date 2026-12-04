@@ -29,3 +29,10 @@
   become: true
   roles:
     - grafana
+
+- name: Back up monitoring state
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - monitoring_backup

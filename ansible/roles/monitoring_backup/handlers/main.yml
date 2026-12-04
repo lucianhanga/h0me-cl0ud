@@ -1,0 +1,12 @@
+---
+- name: Run monitoring backup
+  ansible.builtin.service:
+    name: h0me-monitoring-backup
+    state: started
+
+- name: Restart monitoring backup timer
+  ansible.builtin.systemd:
+    name: h0me-monitoring-backup.timer
+    daemon_reload: true
+    enabled: true
+    state: restarted

@@ -1,11 +1,11 @@
 ---
 schema_version: 1
 release:
-  id: cloud-2026.12.5
-  version: 2026.12.5
+  id: cloud-2026.12.6
+  version: 2026.12.6
   scheme: calver
   status: supported
-  released_at: "2026-12-03"
+  released_at: "2026-12-04"
 components:
   - name: common-host-baseline
     label: common role
@@ -78,6 +78,13 @@ components:
     scheme: upstream
     status: supported
     released_at: "2026-12-02"
+    deployed_on: [mgmt-01]
+  - name: monitoring-backup
+    label: monitoring backup
+    version: 0.1.0
+    scheme: semver
+    status: supported
+    released_at: "2026-12-04"
     deployed_on: [mgmt-01]
   - name: sysstat
     label: sysstat

@@ -1,0 +1,5 @@
+---
+monitoring_backup_directory: /var/lib/h0me-cl0ud/backups
+monitoring_backup_command: /usr/local/sbin/h0me-monitoring-backup
+monitoring_backup_schedule: "*-*-* 02:17:00"
+monitoring_backup_max_age_seconds: 90000

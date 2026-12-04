@@ -1,0 +1,62 @@
+---
+- name: Check whether the monitoring backup timer is active  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-active h0me-monitoring-backup.timer
+  register: monitoring_backup_timer_active
+  changed_when: false
+
+- name: Check whether the monitoring backup timer is enabled  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-enabled h0me-monitoring-backup.timer
+  register: monitoring_backup_timer_enabled
+  changed_when: false
+
+- name: Read the monitoring backup service result  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl show h0me-monitoring-backup.service --property=Result --property=ExecMainStatus
+  register: monitoring_backup_service_result
+  changed_when: false
+
+- name: Inspect the monitoring backup directory
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_directory }}"
+  register: monitoring_backup_directory_state
+
+- name: Inspect the latest monitoring backup link
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_directory }}/latest.tar.gz"
+    follow: false
+  register: monitoring_backup_latest_link
+
+- name: Inspect the latest monitoring backup archive
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_directory }}/latest.tar.gz"
+    follow: true
+  register: monitoring_backup_latest_archive
+
+- name: Calculate the latest monitoring backup age
+  ansible.builtin.set_fact:
+    monitoring_backup_age_seconds: >-
+      {{ ansible_facts.date_time.epoch | int - monitoring_backup_latest_archive.stat.mtime | default(0) | int }}
+
+- name: Check the monitoring backup schedule and latest result
+  ansible.builtin.assert:
+    that:
+      - monitoring_backup_timer_active.stdout == "active"
+      - monitoring_backup_timer_enabled.stdout == "enabled"
+      - "'Result=success' in monitoring_backup_service_result.stdout_lines"
+      - "'ExecMainStatus=0' in monitoring_backup_service_result.stdout_lines"
+      - monitoring_backup_directory_state.stat.isdir
+      - monitoring_backup_directory_state.stat.mode == "0700"
+      - monitoring_backup_directory_state.stat.uid == 0
+      - monitoring_backup_directory_state.stat.gid == 0
+      - monitoring_backup_latest_link.stat.islnk
+      - monitoring_backup_latest_archive.stat.exists
+      - monitoring_backup_latest_archive.stat.mode == "0600"
+      - monitoring_backup_latest_archive.stat.uid == 0
+      - monitoring_backup_latest_archive.stat.size > 0
+      - monitoring_backup_age_seconds | int >= -300
+      - monitoring_backup_age_seconds | int <= monitoring_backup_max_age_seconds
+    fail_msg: "The monitoring backup timer, last result, permissions, freshness, or size is unhealthy"
+
+- name: Verify the latest monitoring backup
+  ansible.builtin.command: "{{ monitoring_backup_command }} --verify-latest"
+  register: monitoring_backup_verification
+  changed_when: false
