@@ -11,6 +11,7 @@ def usage
       site    Apply the common baseline and monitoring roles
       audit   Audit common and monitoring features without changing the host
       tunnel  Forward Grafana, Prometheus, and Alertmanager (default: mgmt-01)
+      offsite-setup  Configure encrypted Azure backups on one management host
       health  Run sudo h0me-health on one host
       verify  Verify one host; optionally pass --reset-host-key after reinstall
       list    List current hosts
@@ -50,7 +51,7 @@ end
 hostname = ARGV.shift || (action == "tunnel" ? "mgmt-01" : "all")
 reset_host_key = ARGV.delete("--reset-host-key")
 abort "usage: h0me-host #{action} [HOST|all]" unless ARGV.empty?
-abort "Unknown action: #{action}" unless %w[check apply site audit tunnel health verify].include?(action)
+abort "Unknown action: #{action}" unless %w[check apply site audit tunnel offsite-setup health verify].include?(action)
 abort "--reset-host-key is valid only with verify" if reset_host_key && action != "verify"
 
 Dir.chdir(__dir__)
@@ -60,13 +61,17 @@ current_hosts = children.dig("current", "hosts").keys.sort
 abort "Unknown or planned host: #{hostname}" unless hostname == "all" || current_hosts.include?(hostname)
 abort "health requires one hostname" if action == "health" && hostname == "all"
 abort "verify requires one hostname" if action == "verify" && hostname == "all"
-if action == "tunnel"
-  abort "tunnel requires one current management host" unless children.dig("management", "hosts").keys.include?(hostname)
+if action == "tunnel" || action == "offsite-setup"
+  abort "#{action} requires one current management host" unless children.dig("management", "hosts").keys.include?(hostname)
 end
 
 load_env(File.join(__dir__, ".env"))
 key_path = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me_cloud_admin"))
 abort "SSH private key not found: #{key_path}" unless File.file?(key_path)
+
+if action == "offsite-setup"
+  exec(File.join(__dir__, "../script/monitoring-offsite-setup.rb"), hostname, key_path)
+end
 
 if action == "verify"
   arguments = [File.join(__dir__, "../autoinstall/verify-host.rb"), hostname]
