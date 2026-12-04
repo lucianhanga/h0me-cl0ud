@@ -109,7 +109,8 @@ end
 if __FILE__ == $PROGRAM_NAME
   hostname = ARGV.shift
   key_path = ARGV.shift
-  abort("usage: monitoring-offsite-setup.rb HOST PRIVATE_KEY") unless hostname && key_path && ARGV.empty?
+  configure_only = ARGV.shift == "--configure-only"
+  abort("usage: monitoring-offsite-setup.rb HOST PRIVATE_KEY [--configure-only]") unless hostname && key_path && ARGV.empty?
   inventory = YAML.safe_load(File.read(File.join(ROOT, "ansible/inventory/hosts.yml")), aliases: true)
   address = inventory.dig("all", "children", "management", "hosts", hostname, "ansible_host")
   abort("Unknown management host") unless address
@@ -135,8 +136,13 @@ if __FILE__ == $PROGRAM_NAME
     end
     abort("Could not configure #{path}") unless status.success?
   end
-  run!(*ssh, "sudo systemctl enable h0me-monitoring-offsite.timer && sudo systemctl start h0me-monitoring-offsite.service")
-  puts "Offsite backup configured on #{hostname}."
+  if configure_only
+    run!(*ssh, "sudo systemctl disable --now h0me-monitoring-offsite.timer")
+    puts "Offsite credentials configured on #{hostname}; uploads remain disabled for disaster recovery."
+  else
+    run!(*ssh, "sudo systemctl enable h0me-monitoring-offsite.timer && sudo systemctl start h0me-monitoring-offsite.service")
+    puts "Offsite backup configured on #{hostname}."
+  end
   puts "Private decryption identity: #{identity}"
   puts "Public recipient: #{recipient_path}"
 end

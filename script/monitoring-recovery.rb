@@ -13,8 +13,10 @@ end
 
 hostname = ARGV.shift
 key_path = ARGV.shift
-approve = ARGV.shift == "--approve"
-abort("usage: monitoring-recovery.rb HOST PRIVATE_KEY [--approve]") unless hostname && key_path && ARGV.empty?
+mode = ARGV.shift
+approve = ["--approve", "--disaster-recovery"].include?(mode)
+disaster_recovery = mode == "--disaster-recovery"
+abort("usage: monitoring-recovery.rb HOST PRIVATE_KEY [--approve|--disaster-recovery]") unless hostname && key_path && ARGV.empty?
 inventory = YAML.safe_load(File.read(File.join(ROOT, "ansible/inventory/hosts.yml")), aliases: true)
 address = inventory.dig("all", "children", "management", "hosts", hostname, "ansible_host")
 abort("Unknown management host") unless address
@@ -24,7 +26,7 @@ identity = File.expand_path(ENV.fetch("H0ME_CLOUD_BACKUP_AGE_IDENTITY", "~/.conf
 abort("No offline age identity; run h0me-host offsite-setup first") unless File.file?(identity)
 ssh = ["ssh", "-i", key_path, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "cloudadmin@#{address}"]
 
-if approve
+if approve && !disaster_recovery
   run_checked(*ssh, "sudo systemctl start h0me-monitoring-backup.service && sudo systemctl start h0me-monitoring-offsite.service")
 end
 
@@ -61,4 +63,10 @@ ensure
   File.umask(old_umask)
 end
 
-puts approve ? "Controlled recovery completed on #{hostname}." : "Isolated recovery test passed on #{hostname}."
+if disaster_recovery
+  puts "Disaster recovery completed on #{hostname}; re-enable offsite uploads after verification."
+elsif approve
+  puts "Controlled recovery completed on #{hostname}."
+else
+  puts "Isolated recovery test passed on #{hostname}."
+end
