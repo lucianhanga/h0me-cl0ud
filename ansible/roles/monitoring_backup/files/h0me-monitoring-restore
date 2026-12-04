@@ -5,6 +5,7 @@ import configparser
 from datetime import timezone
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -116,6 +117,33 @@ def credentials(config_path):
     return parser.get("security", "admin_user"), parser.get("security", "admin_password")
 
 
+def write_isolated_grafana_config(source, destination, port, data, logs, plugins):
+    parser = configparser.ConfigParser(interpolation=None)
+    with source.open(encoding="utf-8") as config_file:
+        parser.read_file(config_file)
+    for section in ("server", "paths", "database", "plugins", "analytics"):
+        if not parser.has_section(section):
+            parser.add_section(section)
+    parser.set("server", "http_addr", "127.0.0.1")
+    parser.set("server", "http_port", str(port))
+    parser.set("server", "root_url", f"http://localhost:{port}")
+    parser.set("paths", "data", str(data))
+    parser.set("paths", "logs", str(logs))
+    parser.set("paths", "plugins", str(plugins))
+    parser.set("paths", "provisioning", "/etc/grafana/provisioning")
+    parser.set("paths", "bundled_plugins", "/var/lib/grafana/plugins-bundled")
+    parser.set("database", "type", "sqlite3")
+    parser.set("database", "path", str(data / "grafana.db"))
+    parser.set("plugins", "preinstall_disabled", "true")
+    parser.set("plugins", "preinstall_auto_update", "false")
+    parser.set("analytics", "check_for_updates", "false")
+    parser.set("analytics", "check_for_plugin_updates", "false")
+    with io.StringIO() as output:
+        parser.write(output)
+        private_write(destination, output.getvalue().encode("utf-8"))
+    return destination
+
+
 def request_json(port, path, username=None, password=None, timeout=5):
     request = urllib.request.Request(f"http://127.0.0.1:{port}{path}")
     if username is not None:
@@ -123,6 +151,17 @@ def request_json(port, path, username=None, password=None, timeout=5):
         request.add_header("Authorization", "Basic " + encoded)
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.load(response)
+
+
+def wait_ready(port, path, timeout=75):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as response:
+                return response.read().decode("utf-8").strip()
+        except Exception:
+            time.sleep(0.5)
+    raise RecoveryError("a recovered service readiness endpoint failed")
 
 
 def wait_json(port, path, username=None, password=None, predicate=None, timeout=75):
@@ -150,7 +189,7 @@ def grafana_health(state, port=3000):
 
 def controlled_health(state):
     grafana_health(state)
-    wait_json(9093, "/-/ready")
+    wait_ready(9093, "/-/ready")
     active = subprocess.run(
         ["systemctl", "is-active", "prometheus"],
         capture_output=True,
@@ -223,6 +262,14 @@ def isolated_recovery(archive):
         prometheus_data.mkdir()
 
         grafana_port, alertmanager_port, prometheus_port = free_ports(3)
+        grafana_config = write_isolated_grafana_config(
+            state["grafana_config"],
+            temporary / "grafana.ini",
+            grafana_port,
+            grafana_data,
+            grafana_logs,
+            grafana_plugins,
+        )
         prometheus_config = temporary / "prometheus.yml"
         private_write(
             prometheus_config,
@@ -230,7 +277,7 @@ def isolated_recovery(archive):
   scrape_interval: 15s
   evaluation_interval: 15s
 rule_files:
-  - /etc/prometheus/rules/host-alerts.yml
+  - /etc/prometheus/rules/*.yml
 scrape_configs:
   - job_name: recovery-node
     static_configs:
@@ -268,17 +315,9 @@ alerting:
                 [
                     "/usr/sbin/grafana",
                     "server",
-                    f"--config={state['grafana_config']}",
+                    f"--config={grafana_config}",
                     "--homepath=/usr/share/grafana",
                     "--packaging=deb",
-                    f"cfg:default.server.http_addr=127.0.0.1",
-                    f"cfg:default.server.http_port={grafana_port}",
-                    f"cfg:default.server.root_url=http://localhost:{grafana_port}",
-                    f"cfg:default.paths.logs={grafana_logs}",
-                    f"cfg:default.paths.data={grafana_data}",
-                    f"cfg:default.paths.plugins={grafana_plugins}",
-                    "cfg:default.paths.provisioning=/etc/grafana/provisioning",
-                    "cfg:default.paths.bundled_plugins=/var/lib/grafana/plugins-bundled",
                 ],
                 [
                     "/usr/bin/prometheus",
@@ -293,7 +332,7 @@ alerting:
                 logs.append(log)
                 processes.append(subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT))
 
-            wait_json(alertmanager_port, "/-/ready")
+            wait_ready(alertmanager_port, "/-/ready")
             silences = wait_json(alertmanager_port, "/api/v2/silences")
             if not isinstance(silences, list):
                 raise RecoveryError("Alertmanager silences were not readable")
@@ -312,7 +351,7 @@ alerting:
             if dashboard.get("dashboard", {}).get("uid") != "h0me-cloud-health":
                 raise RecoveryError("the restored cloud-health dashboard is missing")
 
-            wait_json(prometheus_port, "/-/ready")
+            wait_ready(prometheus_port, "/-/ready")
             rules = wait_json(prometheus_port, "/api/v1/rules")
             if not rules.get("data", {}).get("groups"):
                 raise RecoveryError("Prometheus rules were not recreated")

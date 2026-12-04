@@ -58,6 +58,14 @@
     group: root
     mode: "0600"
 
+- name: Create the age toolchain directory
+  ansible.builtin.file:
+    path: "{{ monitoring_backup_age_directory | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Extract the pinned age toolchain
   ansible.builtin.unarchive:
     src: "/var/cache/h0me-cl0ud/age-{{ monitoring_backup_age_version }}-linux-amd64.tar.gz"

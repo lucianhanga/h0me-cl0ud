@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import unittest.mock
 
 
 ROLE = Path(__file__).resolve().parents[1]
@@ -143,6 +144,31 @@ class RestoreTest(unittest.TestCase):
                 healthcheck=unhealthy,
             )
         self.assert_original(live)
+
+    def test_isolated_grafana_config_preserves_auth_and_uses_temporary_paths(self):
+        module = load_restore()
+        state = module.extract_archive(self.archive, self.root / "config-source")
+        destination = self.root / "isolated.ini"
+        module.write_isolated_grafana_config(
+            state["grafana_config"],
+            destination,
+            13000,
+            self.root / "data",
+            self.root / "logs",
+            self.root / "plugins",
+        )
+        parser = module.configparser.ConfigParser(interpolation=None)
+        parser.read(destination)
+        self.assertEqual(parser.get("server", "http_port"), "13000")
+        self.assertEqual(parser.get("server", "http_addr"), "127.0.0.1")
+        self.assertEqual(parser.get("paths", "data"), str(self.root / "data"))
+        self.assertEqual(parser.get("security", "admin_password"), "recovered-private-password")
+        self.assertTrue(parser.getboolean("plugins", "preinstall_disabled"))
+
+    def test_plain_text_readiness_endpoint(self):
+        module = load_restore()
+        with unittest.mock.patch.object(module.urllib.request, "urlopen", return_value=io.BytesIO(b"OK")):
+            self.assertEqual(module.wait_ready(19093, "/-/ready"), "OK")
 
     def test_apply_requires_explicit_approval(self):
         live = self.live_state()
