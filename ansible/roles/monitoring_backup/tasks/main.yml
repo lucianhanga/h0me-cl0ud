@@ -87,6 +87,15 @@
     group: root
     mode: "0700"
 
+- name: Install the offsite backup command
+  ansible.builtin.copy:
+    src: h0me-monitoring-offsite
+    dest: "{{ monitoring_backup_offsite_command }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Run offsite monitoring backup
+
 - name: Inspect the Azure backup credential
   ansible.builtin.stat:
     path: "{{ monitoring_backup_azure_sas_path }}"
