@@ -99,35 +99,37 @@ rescue URI::InvalidURIError, ArgumentError
   abort("Invalid Azure SAS input")
 end
 
-hostname = ARGV.shift
-key_path = ARGV.shift
-abort("usage: monitoring-offsite-setup.rb HOST PRIVATE_KEY") unless hostname && key_path && ARGV.empty?
-inventory = YAML.safe_load(File.read(File.join(ROOT, "ansible/inventory/hosts.yml")), aliases: true)
-address = inventory.dig("all", "children", "management", "hosts", hostname, "ansible_host")
-abort("Unknown management host") unless address
+if __FILE__ == $PROGRAM_NAME
+  hostname = ARGV.shift
+  key_path = ARGV.shift
+  abort("usage: monitoring-offsite-setup.rb HOST PRIVATE_KEY") unless hostname && key_path && ARGV.empty?
+  inventory = YAML.safe_load(File.read(File.join(ROOT, "ansible/inventory/hosts.yml")), aliases: true)
+  address = inventory.dig("all", "children", "management", "hosts", hostname, "ansible_host")
+  abort("Unknown management host") unless address
 
-toolchain = install_age
-identity, recipient_path, recipient = configure_identity(toolchain)
-print "Paste the Azure container URL or SAS token: "
-sas = parse_sas(STDIN.noecho(&:gets).to_s)
-puts
+  toolchain = install_age
+  identity, recipient_path, recipient = configure_identity(toolchain)
+  print "Paste the Azure container URL or SAS token: "
+  sas = parse_sas(STDIN.noecho(&:gets).to_s)
+  puts
 
-ssh = ["ssh", "-i", key_path, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "cloudadmin@#{address}"]
-run!(*ssh, "sudo install -d -m 0700 /etc/h0me-cl0ud")
-{
-  "/etc/h0me-cl0ud/backup-recipient" => [recipient, "0644"],
-  "/etc/h0me-cl0ud/azure-backup.sas" => [sas, "0600"]
-}.each do |path, (content, mode)|
-  status = nil
-  Open3.popen2e(*ssh, "sudo tee #{path} >/dev/null && sudo chmod #{mode} #{path}") do |input, output, wait|
-    input.write("#{content}\n")
-    input.close
-    output.read
-    status = wait.value
+  ssh = ["ssh", "-i", key_path, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "cloudadmin@#{address}"]
+  run!(*ssh, "sudo install -d -m 0700 /etc/h0me-cl0ud")
+  {
+    "/etc/h0me-cl0ud/backup-recipient" => [recipient, "0644"],
+    "/etc/h0me-cl0ud/azure-backup.sas" => [sas, "0600"]
+  }.each do |path, (content, mode)|
+    status = nil
+    Open3.popen2e(*ssh, "sudo tee #{path} >/dev/null && sudo chmod #{mode} #{path}") do |input, output, wait|
+      input.write("#{content}\n")
+      input.close
+      output.read
+      status = wait.value
+    end
+    abort("Could not configure #{path}") unless status.success?
   end
-  abort("Could not configure #{path}") unless status.success?
+  run!(*ssh, "sudo systemctl enable h0me-monitoring-offsite.timer && sudo systemctl start h0me-monitoring-offsite.service")
+  puts "Offsite backup configured on #{hostname}."
+  puts "Private decryption identity: #{identity}"
+  puts "Public recipient: #{recipient_path}"
 end
-run!(*ssh, "sudo systemctl enable h0me-monitoring-offsite.timer && sudo systemctl start h0me-monitoring-offsite.service")
-puts "Offsite backup configured on #{hostname}."
-puts "Private decryption identity: #{identity}"
-puts "Public recipient: #{recipient_path}"

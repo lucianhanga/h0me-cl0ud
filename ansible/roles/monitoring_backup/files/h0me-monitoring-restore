@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+import argparse
+import base64
+import configparser
+from datetime import timezone
+import importlib.machinery
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+
+
+MEMBERS = {
+    "grafana_db": "grafana/grafana.db",
+    "grafana_config": "grafana/grafana.ini",
+    "nflog": "alertmanager/nflog",
+    "silences": "alertmanager/silences",
+}
+
+
+class RecoveryError(Exception):
+    pass
+
+
+def backup_tool():
+    path = Path(__file__).resolve().with_name("h0me-monitoring-backup")
+    loader = importlib.machinery.SourceFileLoader("monitoring_backup", str(path))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def private_write(path, payload):
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as output:
+        output.write(payload)
+        output.flush()
+        os.fsync(output.fileno())
+
+
+def extract_archive(archive, destination):
+    destination.mkdir(mode=0o700, exist_ok=True)
+    verifier = backup_tool()
+    verifier.verify_archive(archive)
+    state = {}
+    with tarfile.open(archive, "r:gz") as bundle:
+        for key, name in MEMBERS.items():
+            path = destination / key
+            private_write(path, bundle.extractfile(name).read())
+            state[key] = path
+    verifier.verify_database(state["grafana_db"])
+    return state
+
+
+def live_paths(root):
+    return {
+        "grafana_db": root / "var/lib/grafana/grafana.db",
+        "grafana_config": root / "etc/grafana/grafana.ini",
+        "nflog": root / "var/lib/prometheus/alertmanager/nflog",
+        "silences": root / "var/lib/prometheus/alertmanager/silences",
+    }
+
+
+def install_file(source, destination, owner, group, mode, change_owner=True):
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".recovery-", dir=destination.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as output:
+            with source.open("rb") as input_file:
+                shutil.copyfileobj(input_file, output)
+            output.flush()
+            os.fsync(output.fileno())
+            os.fchmod(output.fileno(), mode)
+        if change_owner:
+            shutil.chown(temporary_name, user=owner, group=group)
+        os.replace(temporary_name, destination)
+    except Exception:
+        Path(temporary_name).unlink(missing_ok=True)
+        raise
+
+
+def install_state(state, root, change_owner=True):
+    paths = live_paths(root)
+    settings = {
+        "grafana_db": ("grafana", "grafana", 0o640),
+        "grafana_config": ("root", "grafana", 0o640),
+        "nflog": ("prometheus", "prometheus", 0o644),
+        "silences": ("prometheus", "prometheus", 0o644),
+    }
+    for key, path in paths.items():
+        owner, group, mode = settings[key]
+        install_file(state[key], path, owner, group, mode, change_owner)
+
+
+def systemctl(action):
+    services = ["grafana-server", "prometheus-alertmanager"]
+    if action == "start":
+        services.reverse()
+    for service in services:
+        subprocess.run(["systemctl", action, service], check=True, capture_output=True, timeout=45)
+
+
+def credentials(config_path):
+    parser = configparser.ConfigParser(interpolation=None)
+    with config_path.open(encoding="utf-8") as source:
+        parser.read_file(source)
+    return parser.get("security", "admin_user"), parser.get("security", "admin_password")
+
+
+def request_json(port, path, username=None, password=None, timeout=5):
+    request = urllib.request.Request(f"http://127.0.0.1:{port}{path}")
+    if username is not None:
+        encoded = base64.b64encode(f"{username}:{password}".encode()).decode()
+        request.add_header("Authorization", "Basic " + encoded)
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.load(response)
+
+
+def wait_json(port, path, username=None, password=None, predicate=None, timeout=75):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            result = request_json(port, path, username, password)
+            if predicate is None or predicate(result):
+                return result
+        except Exception:
+            pass
+        time.sleep(0.5)
+    raise RecoveryError("a recovered service did not become ready")
+
+
+def grafana_health(state, port=3000):
+    username, password = credentials(state["grafana_config"])
+    health = wait_json(port, "/api/health")
+    if health.get("database") != "ok":
+        raise RecoveryError("Grafana database health failed")
+    user = wait_json(port, "/api/user", username, password)
+    if user.get("login") != username:
+        raise RecoveryError("Grafana restored authentication failed")
+
+
+def controlled_health(state):
+    grafana_health(state)
+    wait_json(9093, "/-/ready")
+    active = subprocess.run(
+        ["systemctl", "is-active", "prometheus"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=10,
+    )
+    if active.stdout.strip() != "active":
+        raise RecoveryError("Prometheus is not active after controlled recovery")
+
+
+def controlled_recovery(archive, live_root=Path("/"), run_units=systemctl, healthcheck=controlled_health):
+    with tempfile.TemporaryDirectory(prefix="h0me-controlled-recovery-") as temporary_directory:
+        temporary = Path(temporary_directory)
+        state = extract_archive(archive, temporary / "restored")
+        paths = live_paths(live_root)
+        rollback = temporary / "rollback"
+        rollback.mkdir()
+        rollback_state = {key: rollback / key for key in MEMBERS}
+        backup = backup_tool()
+        backup.backup_sqlite(paths["grafana_db"], rollback_state["grafana_db"])
+        for key in ("grafana_config", "nflog", "silences"):
+            private_write(rollback_state[key], backup.stable_read(paths[key]))
+
+        started = time.monotonic()
+        try:
+            run_units("stop")
+            install_state(state, live_root, change_owner=live_root == Path("/"))
+            run_units("start")
+            healthcheck(state)
+        except Exception:
+            try:
+                run_units("stop")
+                install_state(rollback_state, live_root, change_owner=live_root == Path("/"))
+                run_units("start")
+            except Exception as rollback_error:
+                raise RecoveryError("controlled recovery and rollback both failed") from rollback_error
+            raise
+        return time.monotonic() - started
+
+
+def free_ports(count):
+    listeners = [socket.socket() for _ in range(count)]
+    try:
+        ports = []
+        for listener in listeners:
+            listener.bind(("127.0.0.1", 0))
+            ports.append(listener.getsockname()[1])
+        return ports
+    finally:
+        for listener in listeners:
+            listener.close()
+
+
+def isolated_recovery(archive):
+    with tempfile.TemporaryDirectory(prefix="h0me-isolated-recovery-") as temporary_directory:
+        temporary = Path(temporary_directory)
+        state = extract_archive(archive, temporary / "state")
+        grafana_data = temporary / "grafana-data"
+        grafana_logs = temporary / "grafana-logs"
+        grafana_plugins = temporary / "grafana-plugins"
+        for directory in (grafana_data, grafana_logs, grafana_plugins):
+            directory.mkdir()
+        shutil.copyfile(state["grafana_db"], grafana_data / "grafana.db")
+        alertmanager_data = temporary / "alertmanager-data"
+        alertmanager_data.mkdir()
+        shutil.copyfile(state["nflog"], alertmanager_data / "nflog")
+        shutil.copyfile(state["silences"], alertmanager_data / "silences")
+        prometheus_data = temporary / "prometheus-data"
+        prometheus_data.mkdir()
+
+        grafana_port, alertmanager_port, prometheus_port = free_ports(3)
+        prometheus_config = temporary / "prometheus.yml"
+        private_write(
+            prometheus_config,
+            f"""global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files:
+  - /etc/prometheus/rules/host-alerts.yml
+scrape_configs:
+  - job_name: recovery-node
+    static_configs:
+      - targets: ['127.0.0.1:9100']
+        labels:
+          hostname: mgmt-01
+          role: management
+          region: de-muc-1
+          availability_zone: de-muc-1a
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['127.0.0.1:{alertmanager_port}']
+""".encode(),
+        )
+        subprocess.run(["promtool", "check", "config", str(prometheus_config)], check=True, capture_output=True)
+        subprocess.run(
+            ["promtool", "test", "rules", "/etc/prometheus/tests/host-alerts.test.yml"],
+            check=True,
+            capture_output=True,
+        )
+
+        processes = []
+        logs = []
+        try:
+            commands = [
+                [
+                    "/usr/bin/prometheus-alertmanager",
+                    "--config.file=/etc/prometheus/alertmanager.yml",
+                    f"--storage.path={alertmanager_data}",
+                    f"--web.listen-address=127.0.0.1:{alertmanager_port}",
+                    "--cluster.listen-address=",
+                    f"--web.external-url=http://localhost:{alertmanager_port}",
+                ],
+                [
+                    "/usr/sbin/grafana",
+                    "server",
+                    f"--config={state['grafana_config']}",
+                    "--homepath=/usr/share/grafana",
+                    "--packaging=deb",
+                    f"cfg:default.server.http_addr=127.0.0.1",
+                    f"cfg:default.server.http_port={grafana_port}",
+                    f"cfg:default.server.root_url=http://localhost:{grafana_port}",
+                    f"cfg:default.paths.logs={grafana_logs}",
+                    f"cfg:default.paths.data={grafana_data}",
+                    f"cfg:default.paths.plugins={grafana_plugins}",
+                    "cfg:default.paths.provisioning=/etc/grafana/provisioning",
+                    "cfg:default.paths.bundled_plugins=/var/lib/grafana/plugins-bundled",
+                ],
+                [
+                    "/usr/bin/prometheus",
+                    f"--config.file={prometheus_config}",
+                    f"--storage.tsdb.path={prometheus_data}",
+                    f"--web.listen-address=127.0.0.1:{prometheus_port}",
+                    "--storage.tsdb.retention.time=15d",
+                ],
+            ]
+            for index, command in enumerate(commands):
+                log = (temporary / f"service-{index}.log").open("wb")
+                logs.append(log)
+                processes.append(subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT))
+
+            wait_json(alertmanager_port, "/-/ready")
+            silences = wait_json(alertmanager_port, "/api/v2/silences")
+            if not isinstance(silences, list):
+                raise RecoveryError("Alertmanager silences were not readable")
+            grafana_health(state, grafana_port)
+            username, password = credentials(state["grafana_config"])
+            for uid in ("prometheus", "alertmanager"):
+                datasource = wait_json(grafana_port, f"/api/datasources/uid/{uid}", username, password)
+                if datasource.get("uid") != uid:
+                    raise RecoveryError("a restored Grafana data source is missing")
+            dashboard = wait_json(
+                grafana_port,
+                "/api/dashboards/uid/h0me-cloud-health",
+                username,
+                password,
+            )
+            if dashboard.get("dashboard", {}).get("uid") != "h0me-cloud-health":
+                raise RecoveryError("the restored cloud-health dashboard is missing")
+
+            wait_json(prometheus_port, "/-/ready")
+            rules = wait_json(prometheus_port, "/api/v1/rules")
+            if not rules.get("data", {}).get("groups"):
+                raise RecoveryError("Prometheus rules were not recreated")
+            query = urllib.parse.urlencode({"query": 'up{job="recovery-node"}'})
+            samples = wait_json(
+                prometheus_port,
+                "/api/v1/query?" + query,
+                predicate=lambda result: bool(result.get("data", {}).get("result")),
+            )
+            if samples["data"]["result"][0]["value"][1] != "1":
+                raise RecoveryError("fresh Prometheus history did not contain a healthy target")
+            return {
+                "dashboards_verified": 1,
+                "datasources_verified": 2,
+                "silences_recovered": len(silences),
+                "fresh_prometheus_targets": 1,
+            }
+        finally:
+            for process in reversed(processes):
+                process.terminate()
+            for process in reversed(processes):
+                try:
+                    process.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+            for log in logs:
+                log.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Verify and restore monitoring recovery points")
+    parser.add_argument("--archive", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--isolated", action="store_true")
+    mode.add_argument("--apply", action="store_true")
+    arguments = parser.parse_args()
+    os.umask(0o077)
+    archive = Path(arguments.archive)
+    if arguments.isolated:
+        result = isolated_recovery(archive)
+        print(json.dumps(result, sort_keys=True))
+    else:
+        if os.environ.get("H0ME_RECOVERY_APPROVE") != "YES":
+            raise RecoveryError("controlled recovery requires explicit approval")
+        live_root = Path(os.environ.get("H0ME_RESTORE_LIVE_ROOT", "/"))
+        duration = controlled_recovery(archive, live_root=live_root)
+        print(f"controlled monitoring recovery completed in {duration:.2f} seconds")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception:
+        print("error: monitoring recovery failed; no diagnostic data was exposed", file=sys.stderr)
+        raise SystemExit(1)

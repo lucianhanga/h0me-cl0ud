@@ -12,5 +12,6 @@ monitoring_backup_azure_container_url: "https://h0me-cl0ud.blob.core.windows.net
 monitoring_backup_azure_sas_path: /etc/h0me-cl0ud/azure-backup.sas
 monitoring_backup_age_recipient_path: /etc/h0me-cl0ud/backup-recipient
 monitoring_backup_offsite_command: /usr/local/sbin/h0me-monitoring-offsite
+monitoring_backup_restore_command: /usr/local/sbin/h0me-monitoring-restore
 monitoring_backup_offsite_schedule: "*-*-* 02:37:00"
 monitoring_backup_offsite_max_age_seconds: 90000

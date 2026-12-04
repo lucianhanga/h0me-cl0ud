@@ -96,6 +96,14 @@
     mode: "0755"
   notify: Run offsite monitoring backup
 
+- name: Install the monitoring recovery command
+  ansible.builtin.copy:
+    src: h0me-monitoring-restore
+    dest: "{{ monitoring_backup_restore_command }}"
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Inspect the Azure backup credential
   ansible.builtin.stat:
     path: "{{ monitoring_backup_azure_sas_path }}"
