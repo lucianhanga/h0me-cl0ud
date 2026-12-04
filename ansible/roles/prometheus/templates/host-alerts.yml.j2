@@ -61,6 +61,35 @@ groups:
           summary: "Prometheus self-scrape is failing on {{ $labels.hostname }}"
           description: "Prometheus has been unable to scrape its own metrics endpoint for more than two minutes on {{ $labels.hostname }}."
           dashboard_url: "http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources"
+      - alert: MonitoringBackupFailed
+        expr: h0me_monitoring_backup_last_attempt_success == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.hostname }} {{ $labels.scope }} backup failed"
+          description: "The last {{ $labels.scope }} backup attempt on {{ $labels.hostname }} has been unsuccessful for more than 15 minutes."
+          dashboard_url: "http://localhost:3000/d/h0me-backup-health/backup-health"
+
+      - alert: MonitoringBackupStale
+        expr: time() - h0me_monitoring_backup_last_success_timestamp_seconds > 90000
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.hostname }} {{ $labels.scope }} backup is stale"
+          description: "The newest successful {{ $labels.scope }} backup on {{ $labels.hostname }} has exceeded the 25-hour threshold for more than 30 minutes."
+          dashboard_url: "http://localhost:3000/d/h0me-backup-health/backup-health"
+
+      - alert: MonitoringBackupMetricsMissing
+        expr: up{job="node",role="management"} == 1 unless on(hostname, instance) h0me_monitoring_backup_last_attempt_success
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Backup metrics are missing on {{ $labels.hostname }}"
+          description: "Prometheus has seen no backup-attempt samples for management host {{ $labels.hostname }} for more than 30 minutes."
+          dashboard_url: "http://localhost:3000/d/h0me-backup-health/backup-health"
 {% endraw %}
 {% for host in groups['current'] | sort %}
 {% if host in groups['management'] %}
