@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Azure container: `https://h0me-cl0ud.blob.core.windows.net/h0me-cl0ud-backups`; objects use `de-muc-1/HOST/monitoring/YYYY/MM/` prefixes.
+- Azure container: `https://h0mecl0ud.blob.core.windows.net/h0me-cl0ud-backups`; objects use `de-muc-1/HOST/monitoring/YYYY/MM/` prefixes.
 - Store `.tar.gz.age` objects and ciphertext SHA-256 files; never upload the plaintext archive or Prometheus TSDB.
 - SAS tokens never enter Git, `.env`, process arguments, output, issues, metrics, or logs. Store only in root-owned mode-`0600` `/etc/h0me-cl0ud/azure-backup.sas` on the management host.
 - The age private identity remains outside Git and outside monitored hosts; use age v1.4.0 post-quantum keys and require `AGE_PQC_REQUIRED=YES` for encryption/decryption.

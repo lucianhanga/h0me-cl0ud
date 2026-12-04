@@ -8,7 +8,7 @@ monitoring_backup_age_download_url: "https://dl.filippo.io/age/v1.4.0?for=linux/
 monitoring_backup_age_checksum: "sha256:63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"
 monitoring_backup_age_directory: /usr/local/lib/h0me-cl0ud/age-v1.4.0/age
 monitoring_backup_age_command: /usr/local/lib/h0me-cl0ud/age-v1.4.0/age/age
-monitoring_backup_azure_container_url: "https://h0me-cl0ud.blob.core.windows.net/h0me-cl0ud-backups"
+monitoring_backup_azure_container_url: "https://h0mecl0ud.blob.core.windows.net/h0me-cl0ud-backups"
 monitoring_backup_azure_sas_path: /etc/h0me-cl0ud/azure-backup.sas
 monitoring_backup_age_recipient_path: /etc/h0me-cl0ud/backup-recipient
 monitoring_backup_offsite_command: /usr/local/sbin/h0me-monitoring-offsite

@@ -15,7 +15,7 @@ AGE_RELEASES = {
   ["arm64", "darwin"] => ["4df1e454ac5385da12332df159e74c1c834cd59aac80dc084d0dcac3a9ce4876", "darwin/arm64"],
   ["x86_64", "linux"] => ["63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd", "linux/amd64"]
 }.freeze
-CONTAINER_URL = "https://h0me-cl0ud.blob.core.windows.net/h0me-cl0ud-backups"
+CONTAINER_URL = "https://h0mecl0ud.blob.core.windows.net/h0me-cl0ud-backups"
 
 def run!(*arguments)
   system(*arguments) || abort("Command failed: #{arguments.first}")

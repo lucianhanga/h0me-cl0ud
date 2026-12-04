@@ -281,7 +281,7 @@ def configuration():
         "credential": Path(os.environ.get("H0ME_OFFSITE_CREDENTIAL_FILE", "/etc/h0me-cl0ud/azure-backup.sas")),
         "recipient": Path(os.environ.get("H0ME_OFFSITE_RECIPIENT_FILE", "/etc/h0me-cl0ud/backup-recipient")),
         "age": os.environ.get("H0ME_OFFSITE_AGE_COMMAND", "/usr/local/lib/h0me-cl0ud/age-v1.4.0/age/age"),
-        "container": os.environ.get("H0ME_OFFSITE_CONTAINER_URL", "https://h0me-cl0ud.blob.core.windows.net/h0me-cl0ud-backups"),
+        "container": os.environ.get("H0ME_OFFSITE_CONTAINER_URL", "https://h0mecl0ud.blob.core.windows.net/h0me-cl0ud-backups"),
         "hostname": os.environ.get("H0ME_OFFSITE_HOSTNAME", socket.gethostname()),
         "region": os.environ.get("H0ME_OFFSITE_REGION", "de-muc-1"),
     }
