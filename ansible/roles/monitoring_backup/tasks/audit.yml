@@ -147,6 +147,7 @@
     url: http://127.0.0.1:9100/metrics
     method: GET
     status_code: 200
+    return_content: true
     timeout: 10
   register: monitoring_backup_node_metrics
 
