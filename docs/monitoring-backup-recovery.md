@@ -245,7 +245,7 @@ Controlled service recovery requires the separate explicit approval flag:
 
 Before changing live state, the command creates and verifies a fresh local and Azure recovery point. It captures rollback state through SQLite online backup and stable file reads, stops only Grafana and Alertmanager, atomically installs restored files with their original ownership and modes, restarts the services, and checks Grafana authentication plus Alertmanager/Prometheus health. Any failure triggers restoration of the rollback state. Prometheus and its TSDB are never stopped or restored.
 
-On 2026-12-04, real Azure ciphertext readback and the isolated test passed. Controlled Grafana/Alertmanager recovery completed in **9.79 seconds**, within the 60-minute service-recovery target. Prometheus's start timestamp was identical before and after. The test restored zero silences because none existed, created a fresh backup immediately beforehand, and produced no intentional private-state delta. This is service-level recovery evidence, **not a measured full hardware replacement or 60-minute host-rebuild RTO**. Normal scheduled private-state RPO remains up to 24 hours. Backup-health alerting remains #62 work.
+On 2026-12-04, real Azure ciphertext readback and the isolated test passed. Controlled Grafana/Alertmanager recovery completed in **9.79 seconds**, within the 60-minute service-recovery target. Prometheus's start timestamp was identical before and after. The test restored zero silences because none existed, created a fresh backup immediately beforehand, and produced no intentional private-state delta. This is service-level recovery evidence, **not a measured full hardware replacement or 60-minute host-rebuild RTO**. Normal scheduled private-state RPO remains up to 24 hours. #62 now provides backup-health metrics, alerts, dashboard visibility, and operational response runbooks.
 
 ## Operational monitoring and viewing guide
 
@@ -353,7 +353,7 @@ Backup success alone is not recovery evidence. The restore must be usable.
 - Backup metrics may expose status and size only, not paths containing sensitive names or payload contents.
 - This epic does not back up full host images, Ceph/tenant/application data, or VMs and does not implement HA failover.
 
-## Decisions handed to implementation
+## Implementation record
 
 - #58 implements Grafana and Alertmanager backup consistency and the local staging service/timer.
 - #59 confirms fresh Prometheus history, explicit 15-day local retention, and nonintrusive runtime recovery checks; no TSDB is backed up.
