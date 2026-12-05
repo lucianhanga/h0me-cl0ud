@@ -1057,7 +1057,7 @@
         {
           "editorMode": "code",
           "exemplar": false,
-          "expr": "node_time_seconds{hostname=\"$node\",job=\"$job\"} - node_boot_time_seconds{hostname=\"$node\",job=\"$job\"}",
+          "expr": "time() - node_boot_time_seconds{hostname=\"$node\",job=\"$job\"}",
           "instant": true,
           "range": false,
           "refId": "A",

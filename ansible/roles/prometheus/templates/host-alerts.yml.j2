@@ -1,4 +1,22 @@
 groups:
+  - name: host-availability
+    rules:
+{% for host in groups['current'] | sort %}
+{% if host in groups['management'] %}
+{% set host_role = 'management' %}
+{% elif host in groups['compute'] %}
+{% set host_role = 'compute' %}
+{% else %}
+{% set host_role = 'ceph' %}
+{% endif %}
+      - record: h0me_host:availability
+        expr: max by(hostname,role,region,availability_zone) (up{job="node",hostname="{{ host }}"} == bool 1) or (vector(0) and on() absent(up{job="node",hostname="{{ host }}"}))
+        labels:
+          hostname: "{{ host }}"
+          role: "{{ host_role }}"
+          region: "{{ hostvars[host]['region'] }}"
+          availability_zone: "{{ hostvars[host]['availability_zone'] }}"
+{% endfor %}
   - name: bare-metal-hosts
     rules:
 {% raw %}
