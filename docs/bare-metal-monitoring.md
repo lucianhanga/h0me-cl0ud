@@ -127,8 +127,8 @@ In the **Bare metal** folder, open **Bare-metal hosts**. The dashboard provides:
 - disk and network throughput;
 - clock offset;
 - a red/green host-availability state timeline;
-- availability percentage and approximate downtime over the selected range; and
-- UP/DOWN transition counts.
+- availability percentage, approximate downtime, and observed nines over the selected range; and
+- instant boot uptime and reboot counts from `node_boot_time_seconds`.
 
 For detailed diagnosis, follow the dashboard's **Resource details** link or open **Bare-metal resources** directly at **http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources**. This second view follows the [USE method](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/best-practices/) for infrastructure resources and provides:
 
@@ -176,13 +176,33 @@ Dashboard links preserve time. The custom dashboards provide a separate single-s
 
 ## Availability history semantics
 
-The **Host availability history** state timeline uses `up{job="node"}` over the selected dashboard range:
+Prometheus generates one `h0me_host:availability` recording rule per current host. The normalized SLI has only host, role, region, and zone labels and evaluates every 15 seconds:
 
-- **UP** means Prometheus successfully scraped the configured target.
-- **DOWN** means Prometheus recorded a failed scrape for that target.
-- **A gap** means there was no series to display; a gap is not automatically rendered as DOWN. `HostMetricsMissing` provides the separate absent-series alert.
+- **1 / UP** means the configured node target was scraped successfully.
+- **0 / DOWN** means the scrape explicitly failed **or no `up` series existed**. An `absent()`-gated fallback produces zero only when the series is missing, avoiding duplicate samples while ensuring reboots do not disappear as uncounted gaps.
 
-Availability percentage uses `avg_over_time` over `$__range`. Approximate downtime counts zero-valued samples using a subquery with the configured 15-second scrape interval. Transition counts use `changes`. Results are approximate and limited by Prometheus retention and the selected range. Scrape availability alone does not prove application or workload health.
+The **Host availability history** timeline and all selected-range calculations use this normalized SLI rather than raw `up`. Planned hosts have no recording rule. SLI history begins when the recording group is deployed; earlier raw samples are not backfilled.
+
+The dashboard uses the same `$__range` for all three calculations:
+
+```promql
+availability_percent = 100 * avg_over_time(h0me_host:availability{...}[$__range])
+downtime_seconds = sum_over_time((1 - h0me_host:availability{...})[$__range:15s]) * 15
+nines = -log10(1 - avg_over_time(h0me_host:availability{...}[$__range]))
+```
+
+Examples for exactly 60 seconds of observed downtime:
+
+| Window | Availability | Observed nines |
+| --- | --- | --- |
+| 24 hours | 99.930556% | 3.16 |
+| 30 days | 99.997685% | 4.64 |
+
+A perfect observed window can display **Perfect (observed)** or `+Inf`. That means zero downtime was observed in the selected data; it does **not** claim infinite real-world availability. Very short events are approximate at the 15-second scrape/evaluation resolution, and network or Prometheus failures can make a host unavailable even when its OS is running. This is a laboratory scrape-based SLI, not a user-facing cloud SLA or proof of application health.
+
+**Uptime** is independent of the SLI. Both host dashboards now use instant `time() - node_boot_time_seconds` queries, so the value resets after a detected boot. **Reboots in selected range** uses `changes(node_boot_time_seconds[$__range])`; it can detect a boot-time change even when a short reboot is difficult to measure precisely through scrapes.
+
+For an optional manual check, select `cmp-01` and a one-hour range, note uptime/downtime/nines, then follow the [Level 3 reboot procedure](#level-3--intrusive-with-host-interruption). Use `systemctl reboot`, never shutdown. After the target returns, uptime should be small, reboot count should increase, and availability/downtime/nines should reflect the observed interruption at scrape resolution. Do not perform this test on `mgmt-01` or a storage host with quorum/data-at-risk concerns.
 
 The current Prometheus binary documents a default retention of 15 days, and Ansible now sets it explicitly with `--storage.tsdb.retention.time=15d`. The audit checks both configured and runtime retention, successful configuration reload, zero reported storage corruption, and disabled admin/lifecycle APIs. Retention is a bounded local metrics policy, not a backup or long-term archive; disaster recovery intentionally starts with fresh history as defined in [Monitoring backup and recovery](monitoring-backup-recovery.md#prometheus-history-decision).
 
@@ -341,13 +361,14 @@ Always perform the start and recovery checks even if the test is interrupted. Th
 
 3. Watch `HostDown{hostname="cmp-01"}` in Prometheus. If the outage lasts long enough, it becomes pending and can then fire and reach Alertmanager/Grafana. A fast reboot can recover before firing. **Do not delay recovery to force an alert.** Level 2 is the deterministic firing and Alertmanager-delivery test; Level 3 verifies reboot detection as observed plus complete recovery.
 4. Wait for `cmp-01` to boot, return to SSH, and start its services. Do not assume that a successful SSH connection alone proves that metrics have recovered.
-5. Confirm the Prometheus target is `UP`, the alert resolves, and the host passes its audit:
+5. In **Bare-metal hosts**, select `cmp-01` and the reboot window. Confirm instant **Uptime** restarted near zero, **Reboots in selected range** increased, and **Approximate downtime** / **Observed nines** reflect the detected interruption. Very fast reboots remain approximate at scrape resolution.
+6. Confirm the Prometheus target is `UP`, the alert resolves, and the host passes its audit:
 
    ```bash
    ./h0me-host audit cmp-01
    ```
 
-6. Confirm any intentionally drained workloads are restored according to their own workload-recovery procedure.
+7. Confirm any intentionally drained workloads are restored according to their own workload-recovery procedure.
 
 Level 3 is a manual operator-approved test. It is not run by the normal audit or implementation workflow.
 

@@ -1,11 +1,11 @@
 ---
 schema_version: 1
 release:
-  id: cloud-2026.12.9
-  version: 2026.12.9
+  id: cloud-2026.12.10
+  version: 2026.12.10
   scheme: calver
   status: supported
-  released_at: "2026-12-04"
+  released_at: "2026-12-05"
 components:
   - name: common-host-baseline
     label: common role
@@ -21,6 +21,13 @@ components:
     status: supported
     released_at: "2026-12-03"
     deployed_on: [mgmt-01, cmp-01, ceph-01]
+  - name: host-availability-sli
+    label: host availability
+    version: 0.1.0
+    scheme: semver
+    status: supported
+    released_at: "2026-12-05"
+    deployed_on: [mgmt-01]
   - name: ubuntu
     label: Ubuntu
     version: 24.04.5 LTS
