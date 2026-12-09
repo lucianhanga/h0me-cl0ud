@@ -1,0 +1,68 @@
+---
+- name: Require the wired interface to exist
+  ansible.builtin.stat:
+    path: "/sys/class/net/{{ wired_management_interface }}"
+  register: wired_management_interface_state
+
+- name: Require an existing wired interface
+  ansible.builtin.assert:
+    that:
+      - wired_management_interface_state.stat.exists
+    fail_msg: "Wired interface {{ wired_management_interface }} is not present."
+
+- name: Bring up the wired interface
+  ansible.builtin.command:
+    cmd: "ip link set {{ wired_management_interface }} up"
+  changed_when: false
+
+- name: Install wired management Netplan configuration
+  ansible.builtin.template:
+    src: h0me-wired.yaml.j2
+    dest: "{{ wired_management_config_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Apply wired management Netplan configuration
+
+- name: Validate Netplan configuration
+  ansible.builtin.command:
+    cmd: netplan generate
+  changed_when: false
+
+- name: Flush Netplan handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the management VLAN address
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    cmd: "ip -br addr show dev {{ wired_management_interface }}.{{ wired_management_vlan_id }}"
+  register: wired_management_vlan_address
+  changed_when: false
+
+- name: Require the management VLAN address
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "wired_management_address in wired_management_vlan_address.stdout"
+    fail_msg: "The management VLAN address is not configured."
+
+- name: Read the default route
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    cmd: ip route show default
+  register: wired_management_default_route
+  changed_when: false
+
+- name: Require Wi-Fi default routing to remain available
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "'default via 192.168.1.1 dev wlp3s0' in wired_management_default_route.stdout"
+    fail_msg: "The Wi-Fi default route changed unexpectedly."
+
+- name: Verify switch management through VLAN 10
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    cmd: "ping -c 3 {{ wired_management_switch_address }}"
+  register: wired_management_switch_ping
+  changed_when: false

@@ -1,0 +1,2 @@
+---
+wired_management_config_path: /etc/netplan/60-h0me-wired.yaml
