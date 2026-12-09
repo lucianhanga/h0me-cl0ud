@@ -1,0 +1,15 @@
+---
+- name: Reload networkd configuration
+  listen: Apply storage Netplan configuration
+  ansible.builtin.command:
+    cmd: networkctl reload
+  changed_when: true
+
+- name: Reconfigure only the storage interfaces
+  listen: Apply storage Netplan configuration
+  ansible.builtin.command:
+    cmd: >-
+      networkctl reconfigure {{ storage_interface }}
+      {{ storage_vlans | dictsort | map(attribute=0) | map('string') |
+      map('regex_replace', '^', storage_interface ~ '.') | join(' ') }}
+  changed_when: true

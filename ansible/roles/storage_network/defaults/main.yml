@@ -1,0 +1,2 @@
+---
+storage_network_config_path: /etc/netplan/60-h0me-storage.yaml
