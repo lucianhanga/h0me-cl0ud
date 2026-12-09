@@ -46,8 +46,9 @@ ansible-inventory --graph
 ansible-playbook playbooks/common.yml --syntax-check
 ansible-playbook playbooks/site.yml --syntax-check
 ansible-playbook playbooks/audit.yml --syntax-check
+ansible-playbook playbooks/switches.yml --syntax-check
 ansible-playbook playbooks/wired-management.yml --syntax-check
-ansible-lint playbooks/common.yml playbooks/site.yml playbooks/audit.yml playbooks/wired-management.yml
+ansible-lint playbooks/common.yml playbooks/site.yml playbooks/audit.yml playbooks/switches.yml playbooks/wired-management.yml
 ```
 
 Use existing host validators for provisioning changes and test on one current host before expanding. Never contact planned hosts.

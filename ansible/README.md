@@ -38,6 +38,46 @@ The inventory distinguishes current and planned hosts with `deployment_status`. 
 
 No private key, Wi-Fi passphrase, sudo password, or other secret is stored in this directory.
 
+## MikroTik switch management
+
+The `switches` inventory group is separate from the bare-metal `current` group, so host playbooks never target `sw-01`. The `routeros_switch` role uses the pinned `community.routeros` 3.23.0 collection and `librouteros` 3.2.1 over validated API-SSL. See [MikroTik switching](../docs/mikrotik-switching.md) for the OOB, management, VLAN, and recovery design.
+
+Install dependencies from this directory:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+ansible-galaxy collection install -r requirements.yml -p .collections --force
+```
+
+The virtual environment and collections directory are Git-ignored. Place the validated public CA certificate at `../.superpowers/shared/ca-v2.crt`; private CA/server keys remain outside this worktree. Store the API password in macOS Keychain under service `h0me-cl0ud-sw01-api`, then export it only for the current process:
+
+```bash
+read -s "H0ME_ANSIBLE_PASSWORD?Enter h0me-ansible API password: "; echo; export H0ME_ANSIBLE_PASSWORD
+```
+
+Preview the configuration with VLAN filtering disabled:
+
+```bash
+ansible-playbook playbooks/switches.yml --check --diff
+```
+
+Apply the preparatory configuration and require a zero-change rerun:
+
+```bash
+ansible-playbook playbooks/switches.yml
+```
+
+The role preserves the independent `ether1` OOB address `192.168.88.1/24`, creates `vlan10` with `192.168.1.209/24`, configures the documented host trunks, disables unused ports and factory DHCP, and leaves filtering disabled. It does not change hosts or routing.
+
+Enable filtering only after #81 or explicit recovery-risk acceptance, with OOB connected:
+
+```bash
+ansible-playbook playbooks/switches.yml -e routeros_switch_enable_vlan_filtering=true -e routeros_switch_recovery_risk_accepted=true
+```
+
+After serial validation, `routeros_switch_serial_recovery_validated=true` can replace the explicit risk-acceptance variable. Both final runs must be idempotent and preserve OOB access.
+
 ## Wired management on mgmt-01
 
 The `wired_management` role configures `enp2s0.10` on `mgmt-01` with `192.168.1.210/24`, preserving the Wi-Fi address and default route. The CRS326 port is `ether2`, carrying tagged VLAN 10. The switch management address is `192.168.1.209`; the independent OOB address remains `192.168.88.1`.

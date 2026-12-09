@@ -4,6 +4,10 @@ This document records the discovery and initial management bootstrap for [epic #
 
 The initial environment is one switch. It does not provide a redundant fabric or production-grade availability.
 
+![MikroTik switch connections and VLAN assignments](images/mikrotik-switch-connections.svg)
+
+The detailed implementation design is recorded in [CRS326 Layer 2 VLAN design](superpowers/specs/2026-12-09-mikrotik-switch-vlan-design.md).
+
 ## Validated hardware and initial state
 
 The switch identifies as a MikroTik `CRS326-24G-2S+` running RouterOS `7.20.7 (long-term)`. The [official CRS326-24G-2S+RM manual](https://help.mikrotik.com/docs/spaces/UM/pages/17956889/CRS326-24G-2S+RM) describes:
@@ -138,7 +142,7 @@ The current `/ip/ssh/print` output reports `always-allow-password-login=no`. Wit
 
 The dedicated `h0me-ansible` account belongs to the custom `h0me-switch` group, which grants only `read`, `write`, and `api` policies. It does not grant SSH, WinBox, WebFig, reboot, firewall-policy, sensitive-data, or other administrative privileges.
 
-API-SSL listens on TCP 8729 with certificate `sw-01-api-v2`. The certificate contains SANs for `192.168.88.1` and `sw-01`; the local CA and server certificate include subject and authority key identifiers required by strict TLS clients. The CA private key and server private key remain in the Git-ignored private workspace. The CA certificate used for validation is stored there as `ca-v2.crt`.
+API-SSL listens on TCP 8729 with certificate `sw-01-api-v2`. The certificate contains SANs for `192.168.88.1`, `192.168.1.209`, and `sw-01`; the local CA and server certificate include subject and authority key identifiers required by strict TLS clients. The CA private key and server private key remain in the Git-ignored private workspace. The CA certificate used for validation is stored there as `ca-v2.crt`.
 
 Both direct `librouteros` authentication and a read-only Ansible `community.routeros.api_info` query passed with TLS certificate and hostname validation. The API password is stored in the macOS Keychain under service `h0me-cl0ud-sw01-api` and read only into the process environment. It is not stored in Git or `.env`.
 
@@ -157,17 +161,57 @@ Physical interface names remain unchanged. Functional roles are recorded as comm
 | Port | Assigned role | State during bootstrap |
 | --- | --- | --- |
 | `ether1` | Development management and validated discovery link | Connected at 1 Gbps |
-| `ether2` | `mgmt-01` | Intentionally disconnected |
-| `ether3` | `cmp-01` | Intentionally disconnected |
-| `ether4` | `ceph-01` | Intentionally disconnected |
+| `ether2` | `mgmt-01` | Connected for wired management |
+| `ether9` | `cmp-01` | Assigned for compute networking |
+| `ether17` | `ceph-01` | Assigned for storage networking |
 | `ether24` | FRITZ!Box uplink | Intentionally disconnected |
-| `ether5`–`ether23` | Unassigned | No host configuration performed |
+| `ether5`–`ether8`, `ether10`–`ether16`, `ether18`–`ether23` | Unassigned | Disabled until assigned |
 | `sfp-sfpplus1`, `sfp-sfpplus2` | Reserved for future capacity/topology work | No configuration performed |
 
-The assignments for `ether2`, `ether3`, `ether4`, and `ether24` are the declared port plan for #37, not evidence that those devices are connected or online. Planned hosts must not be contacted.
+The assignments for `ether2`, `ether9`, `ether17`, and `ether24` are the declared port plan for #37, not evidence that every assigned device is connected or online. Planned hosts must not be contacted.
 
 ## Bootstrap outcome and deferred recovery work
 
 Issue #44 is closed with secure administration, restricted API automation, private text and encrypted binary backups, service hardening, and the assigned port map complete. Serial recovery is explicitly deferred to #81 because no USB-to-serial adapter is available. That ticket is tracked as technical debt in project #20.
 
 No VLAN, host-network, routing, firewall, firmware, or boot-OS changes were made during the discovery and management bootstrap. Enabling VLAN filtering requires the safety checks in #37 and completion of #81 or explicit user acceptance of the recovery risk.
+
+## Layer 2 VLAN configuration
+
+Issue #37 introduces declarative switch management through `ansible/playbooks/switches.yml` and the `routeros_switch` role. The switch is in the separate `switches` inventory group and is never included in the bare-metal `current` group. The role uses `community.routeros` 3.23.0 and `librouteros` 3.2.1 over validated API-SSL, with the password supplied only through the runtime environment.
+
+| VLAN | Purpose | Tagged host ports | Untagged ports |
+| --- | --- | --- | --- |
+| 10 | Management and metrics | `ether2`–`ether23` | `bridge`, `ether24` |
+| 20 | Tenant overlay | `ether9`–`ether16` | None |
+| 30 | Storage client | `ether9`–`ether23` | None |
+| 40 | Storage cluster | `ether17`–`ether23` | None |
+| 50 | Compute migration | `ether9`–`ether16` | None |
+
+The management address is `192.168.1.209/24` on `vlan10`. The independent OOB address `192.168.88.1/24` remains on physical `ether1`, which is removed from the VLAN bridge. `ether24` is the untagged VLAN 10 management and FRITZ!Box upstream port. The factory DHCP client and server are disabled. `ether5`–`ether8`, `ether10`–`ether16`, and `ether18`–`ether23` are disabled pending future assignments. Both SFP+ interfaces are also disabled.
+
+The role defaults to `routeros_switch_enable_vlan_filtering: false`. Filtering is enabled only with an explicit variable after recovery approval. Preparatory and enabled runs must both be idempotent, and read-back assertions run only after real applies so check mode never mistakes current state for simulated future state.
+
+The current validated configuration has bridge VLAN filtering enabled. `ether1` OOB management and API-SSL remain available independently of filtering. The `192.168.1.209` management path requires an untagged VLAN 10 connection on `ether24` or a tagged VLAN 10 host connection; it is not expected to work through `ether1`.
+
+## Validated host integration
+
+The current hosts were configured through separate role branches and retain their Wi-Fi default routes for internet and recovery. The switch has no internet upstream while the FRITZ!Box is disconnected.
+
+| Host | Switch port | Wired assignments |
+| --- | --- | --- |
+| `mgmt-01` | `ether2` | VLAN 10: `192.168.1.210/24` |
+| `cmp-01` | `ether9` | VLAN 10: `192.168.1.211/24`; VLAN 20: `192.168.20.211/24`; VLAN 30: `192.168.30.211/24`; VLAN 50: `192.168.50.211/24` |
+| `ceph-01` | `ether17` | VLAN 10: `192.168.1.212/24`; VLAN 30: `192.168.30.212/24`; VLAN 40: `192.168.40.212/24` |
+
+Validation completed:
+
+- Switch and host playbooks report zero changes on repeated runs.
+- `mgmt-01`, `cmp-01`, and `ceph-01` reach `192.168.1.209` through VLAN 10.
+- API-SSL at `192.168.1.209:8729` passes CA and IP SAN verification from `cmp-01`.
+- `cmp-01` and `ceph-01` reach each other through storage-client VLAN 30.
+- `mgmt-01` reaches `cmp-01` and `ceph-01` through management VLAN 10.
+- `cmp-01` cannot reach the Ceph cluster VLAN 40.
+- All hosts retain their Wi-Fi addresses and default routes.
+
+Before connecting `ether24` to the FRITZ!Box, reserve `192.168.1.209`–`192.168.1.213` in the router's address management so the switch and initial wired host addresses cannot be assigned elsewhere. VLAN 10 intentionally shares the existing home-LAN subnet; it is not an isolated management security boundary.

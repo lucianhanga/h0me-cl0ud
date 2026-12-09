@@ -1,0 +1,264 @@
+---
+- name: Require API credentials and CA trust
+  vars:
+    routeros_api_connection: &routeros_api
+      hostname: "{{ ansible_host }}"
+      username: "{{ routeros_api_username }}"
+      password: "{{ routeros_api_password }}"
+      tls: true
+      validate_certs: true
+      validate_cert_hostname: true
+      ca_path: "{{ routeros_api_ca_path }}"
+    routeros_api_modification: &routeros_api_modify
+      hostname: "{{ ansible_host }}"
+      username: "{{ routeros_api_username }}"
+      password: "{{ routeros_api_password }}"
+      tls: true
+      validate_certs: true
+      validate_cert_hostname: true
+      ca_path: "{{ routeros_api_ca_path }}"
+  ansible.builtin.assert:
+    that:
+      - routeros_api_password | length > 0
+      - routeros_api_ca_path is file
+    fail_msg: "Set H0ME_ANSIBLE_PASSWORD and provide the validated CA certificate."
+
+- name: Read switch identity
+  community.routeros.api_info:
+    <<: *routeros_api
+    path: system identity
+  register: routeros_switch_identity
+
+- name: Require the expected switch identity
+  ansible.builtin.assert:
+    that:
+      - routeros_switch_identity.result[0].name == "sw-01"
+    fail_msg: "Refusing to configure an unexpected RouterOS device."
+
+- name: Require recovery approval before enabling VLAN filtering
+  ansible.builtin.assert:
+    that:
+      - not routeros_switch_enable_vlan_filtering | bool or routeros_switch_serial_recovery_validated | bool or routeros_switch_recovery_risk_accepted | bool
+    fail_msg: "Complete #81 or explicitly set routeros_switch_recovery_risk_accepted=true before enabling VLAN filtering."
+
+- name: Disable unassigned Ethernet and SFP+ interfaces
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: interface ethernet
+    data:
+      - default-name: "{{ item }}"
+        disabled: true
+        comment: h0me-cl0ud unused
+  loop: "{{ routeros_disabled_interfaces }}"
+
+- name: Configure independent OOB management addressing
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: ip address
+    data:
+      - address: "{{ routeros_switch_oob_address }}"
+        interface: "{{ routeros_switch_oob_interface }}"
+        comment: h0me-cl0ud independent OOB management
+    handle_absent_entries: remove
+    restrict:
+      - field: address
+        values:
+          - "{{ routeros_switch_oob_address }}"
+
+- name: Remove the OOB interface from the VLAN bridge
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: interface bridge port
+    data: []
+    handle_absent_entries: remove
+    restrict:
+      - field: interface
+        values:
+          - "{{ routeros_switch_oob_interface }}"
+
+- name: Enable assigned bridge-port interfaces
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: interface ethernet
+    data:
+      - default-name: "{{ item.interface }}"
+        disabled: false
+        comment: "{{ item.comment }}"
+  loop: "{{ routeros_bridge_ports }}"
+  loop_control:
+    label: "{{ item.interface }}"
+
+- name: Configure active bridge ports
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: interface bridge port
+    data: "{{ routeros_bridge_ports | map('combine', {'bridge': routeros_switch_bridge_name, 'ingress-filtering': true, 'hw': true}) | list }}"
+
+- name: Configure bridge VLAN membership
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: interface bridge vlan
+    data:
+      - bridge: "{{ routeros_switch_bridge_name }}"
+        vlan-ids: "{{ item.id }}"
+        tagged: "{{ item.tagged }}"
+        untagged: "{{ item.untagged }}"
+        comment: "{{ item.comment }}"
+  loop: "{{ routeros_vlans }}"
+  loop_control:
+    label: "{{ item.comment }}"
+
+- name: Configure the management VLAN interface
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: interface vlan
+    data:
+      - name: "{{ routeros_switch_management_vlan_name }}"
+        interface: "{{ routeros_switch_bridge_name }}"
+        vlan-id: "{{ routeros_switch_management_vlan_id }}"
+        comment: h0me-cl0ud management
+
+- name: Configure replacement management addressing
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: ip address
+    data:
+      - address: "{{ routeros_management_address }}"
+        interface: "{{ routeros_switch_management_vlan_name }}"
+        comment: h0me-cl0ud management
+
+- name: Disable the factory DHCP client
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: ip dhcp-client
+    data:
+      - interface: "{{ routeros_switch_legacy_dhcp_client_interface }}"
+        disabled: true
+
+- name: Disable the factory DHCP server
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: ip dhcp-server
+    data:
+      - name: "{{ routeros_switch_legacy_dhcp_server_name }}"
+        interface: "{{ routeros_switch_bridge_name }}"
+        disabled: true
+
+- name: Configure the bridge with staged VLAN filtering
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: interface bridge
+    data:
+      - name: "{{ routeros_switch_bridge_name }}"
+        pvid: "{{ routeros_switch_enable_vlan_filtering | ternary(routeros_switch_management_vlan_id, omit) }}"
+        ingress-filtering: true
+        vlan-filtering: "{{ routeros_switch_enable_vlan_filtering | bool }}"
+        comment: h0me-cl0ud Layer 2 switching
+
+- name: Read back bridge state
+  community.routeros.api_info:
+    <<: *routeros_api
+    path: interface bridge
+  register: routeros_switch_bridge_state
+
+- name: Read back bridge port state
+  community.routeros.api_info:
+    <<: *routeros_api
+    path: interface bridge port
+  register: routeros_switch_bridge_port_state
+
+- name: Read back VLAN membership
+  community.routeros.api_info:
+    <<: *routeros_api
+    path: interface bridge vlan
+  register: routeros_switch_vlan_state
+
+- name: Read back management addresses
+  community.routeros.api_info:
+    <<: *routeros_api
+    path: ip address
+  register: routeros_switch_address_state
+
+- name: Read back Ethernet state
+  community.routeros.api_info:
+    <<: *routeros_api
+    path: interface ethernet
+  register: routeros_switch_ethernet_state
+
+- name: Read back DHCP client state
+  community.routeros.api_info:
+    <<: *routeros_api
+    path: ip dhcp-client
+  register: routeros_switch_dhcp_client_state
+
+- name: Read back DHCP server state
+  community.routeros.api_info:
+    <<: *routeros_api
+    path: ip dhcp-server
+  register: routeros_switch_dhcp_server_state
+
+- name: Verify bridge filtering and management state
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - >-
+        routeros_switch_bridge_state.result | selectattr('name', 'equalto', routeros_switch_bridge_name) |
+        map(attribute='vlan-filtering', default=false) | first == routeros_switch_enable_vlan_filtering | bool
+      - >-
+        routeros_switch_address_state.result | selectattr('address', 'equalto', routeros_management_address) |
+        list | length == 1
+      - >-
+        routeros_switch_address_state.result | selectattr('address', 'equalto', routeros_switch_oob_address) |
+        selectattr('interface', 'equalto', routeros_switch_oob_interface) | list | length == 1
+      - >-
+        routeros_switch_bridge_port_state.result | selectattr('interface', 'equalto', routeros_switch_oob_interface) |
+        list | length == 0
+      - >-
+        routeros_switch_dhcp_client_state.result | selectattr('interface', 'equalto', routeros_switch_legacy_dhcp_client_interface) |
+        map(attribute='disabled') | first
+      - >-
+        routeros_switch_dhcp_server_state.result | selectattr('name', 'equalto', routeros_switch_legacy_dhcp_server_name) |
+        map(attribute='disabled') | first
+
+- name: Verify active bridge port policy
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - >-
+        routeros_switch_bridge_port_state.result | selectattr('interface', 'equalto', item.interface) |
+        map(attribute='pvid', default=1) | first == item.pvid
+      - >-
+        routeros_switch_bridge_port_state.result | selectattr('interface', 'equalto', item.interface) |
+        map(attribute='frame-types', default='admit-all') | first == item['frame-types']
+      - >-
+        routeros_switch_bridge_port_state.result | selectattr('interface', 'equalto', item.interface) |
+        map(attribute='ingress-filtering', default=true) | first
+      - >-
+        routeros_switch_bridge_port_state.result | selectattr('interface', 'equalto', item.interface) |
+        map(attribute='hw', default=true) | first
+  loop: "{{ routeros_bridge_ports }}"
+  loop_control:
+    label: "{{ item.interface }}"
+
+- name: Verify declared VLAN membership
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - >-
+        routeros_switch_vlan_state.result | selectattr('vlan-ids', 'equalto', item.id) |
+        map(attribute='tagged', default='') | first == item.tagged
+      - >-
+        routeros_switch_vlan_state.result | selectattr('vlan-ids', 'equalto', item.id) |
+        map(attribute='untagged', default='') | first == item.untagged
+  loop: "{{ routeros_vlans }}"
+  loop_control:
+    label: "{{ item.comment }}"
+
+- name: Verify unassigned interfaces remain disabled
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - >-
+        routeros_switch_ethernet_state.result | selectattr('default-name', 'equalto', item) |
+        map(attribute='disabled') | first
+  loop: "{{ routeros_disabled_interfaces }}"
