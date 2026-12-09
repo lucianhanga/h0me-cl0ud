@@ -7,19 +7,26 @@ The `common` role provides the shared baseline for every current bare-metal host
 - persistent systemd journal storage;
 - `chrony`, `smartmontools`, `sysstat`, and `unattended-upgrades` services;
 - security updates with automatic reboots explicitly disabled; and
-- `/usr/local/sbin/h0me-health`, a read-only summary of cloud release, component versions, system, filesystem, network, time, sensor, disk, update, and reboot status.
+- `/usr/local/sbin/h0me-health`, a read-only summary of cloud release, component versions, system, filesystem, network, time, sensor, disk, update, and reboot status; and
+- `/usr/local/sbin/h0me-host-metrics`, a two-minute systemd-timed collector exporting atomic SMART, reboot, pending-update, and freshness metrics through node exporter's textfile collector.
 
 The role never runs `sensors-detect`, changes firewall rules, or installs compute/Ceph services. Unsupported hardware capabilities are reported by the health command rather than treated as installation failures.
 
 The deployed monitoring baseline also:
 
-- installs Ubuntu's `prometheus-node-exporter` package on every current inventory host;
-- enables the exporter on TCP port `9100`; and
-- installs Prometheus on current hosts in the `management` group and configures it to scrape every current inventory host every 15 seconds.
+- installs Ubuntu's `prometheus-node-exporter` package on every current inventory host and enables it on TCP port `9100`;
+- installs Prometheus on current management hosts to scrape every current inventory host every 15 seconds with host, role, region, and zone labels;
+- installs Alertmanager on current management hosts and routes alerts to an internal `null` receiver without external notifications;
+- installs Grafana OSS on current management hosts with provisioned Prometheus/Alertmanager data sources and linked Cloud health, bare-metal, Backup health, and Node Exporter Full dashboards; and
+- creates verified root-only local and encrypted Azure recovery points, exports event-driven health metrics, and evaluates low-noise failed/stale/missing-metric alerts.
 
-See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the architecture, end-to-end verification, PromQL examples, and operational limitations.
+Node exporter also enables aggregate process metrics for the individual-host view; process arguments and command lines are not collected. See the monitoring guide for dashboard navigation and current template compatibility.
 
-The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, and `ceph-01`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Grafana, alerting, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
+Prometheus retention is explicitly set to 15 days through `prometheus_tsdb_retention`. Configuration and rules are recreated from this repository; TSDB history is not backed up, so disaster recovery starts with fresh metrics. The admin and lifecycle APIs remain disabled. See [Monitoring backup and recovery](../docs/monitoring-backup-recovery.md#prometheus-history-decision) for the accepted data loss and management-host rebuild sequence.
+
+Prometheus, Grafana, and Alertmanager listen only on loopback and are accessed through SSH forwarding. See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the architecture, dashboard access, end-to-end verification, and operational limitations.
+
+The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, and `ceph-01`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. External notification channels, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
 
 ## Prerequisites
 
@@ -41,10 +48,14 @@ The `h0me-host` wrapper removes the repeated playbook, limit, and private-key pa
 ./h0me-host apply cmp-01
 ./h0me-host site cmp-01
 ./h0me-host health cmp-01
+./h0me-host tunnel
+./h0me-host offsite-setup mgmt-01
+./h0me-host recovery-test mgmt-01
+./h0me-host recover mgmt-01 --approve
 ./h0me-host verify cmp-01 --reset-host-key
 ```
 
-Use `all` instead of a hostname to target every current host with `check`, `apply`, or `site`; `health` and `verify` require one hostname. Unknown and planned hosts are rejected. The verify action uses the same `.env` private-key override as every other wrapper action.
+Use `all` instead of a hostname to target every current host with `check`, `apply`, or `site`; `health` and `verify` require one hostname. Offsite setup and recovery actions require one current management host; controlled recovery additionally requires `--approve`. Unknown and planned hosts are rejected. The verify action uses the same `.env` private-key override as every other wrapper action.
 
 By default the wrapper uses `~/.ssh/h0me_cloud_admin`. To override it, copy `.env.example` to `.env`, set `H0ME_CLOUD_SSH_PRIVATE_KEY` to the private key's absolute path, and restrict the file to your account:
 
@@ -53,7 +64,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-The `.env` file is Git-ignored and is parsed as data, never executed. Store only the key path, not private-key contents or passwords.
+The `.env` file is Git-ignored and is parsed as data, never executed. Store only the key path, not private-key contents, passwords, SAS tokens, or other credentials. Azure SAS input uses the protected host credential file created by `offsite-setup`.
 
 ## Audit installed features
 
@@ -64,7 +75,7 @@ Use the read-only audit action after applying `common.yml` and `site.yml`:
 ./h0me-host audit all
 ```
 
-The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, and the HTTP metrics endpoint. It changes nothing. A missing package, stopped service, absent file, incorrect release, or unreachable metrics endpoint fails the audit and exits nonzero.
+The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, the HTTP metrics endpoint, host-health timer, generated metric file, and textfile export. On current management hosts it also checks local Prometheus readiness, configured and runtime retention, configuration reload and storage health, disabled admin/lifecycle APIs, target labels, alert rules and synthetic tests, Alertmanager health and null-only routing, local Grafana health and authentication, exact loopback listeners, provisioned resources, and queries through Grafana to Prometheus. The monitoring-backup audit checks the timer, last service result, directory and archive permissions, freshness and size, and verifies the latest archive and SQLite integrity. The offsite audit additionally checks protected SAS/recipient modes, the 02:37 timer, transfer results and freshness, pinned age v1.4.0, and encrypted Azure readback without exposing credentials. It also verifies local/offsite textfile and node-exporter samples, healthy Prometheus backup series, a quiet backup-alert path, synthetic backup alert tests, normalized availability recording rules and samples for every current host, availability SLI state tests, and the provisioned Backup health dashboard. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, stale backup, or failed security assertion fails the audit and exits nonzero.
 
 `all` means every current host. Planned hosts are rejected. If node exporter is missing, the error tells you to run `h0me-host site HOSTNAME`; after applying it, rerun the audit.
 
@@ -101,6 +112,44 @@ ansible-playbook playbooks/common.yml --limit mgmt-01 --private-key ~/.ssh/h0me_
 
 Use `playbooks/site.yml` only when also applying monitoring. It imports the common baseline before the monitoring roles, so running both `common.yml` and `site.yml` does not duplicate the role within either playbook.
 
+## Monitoring state backups
+
+Current management hosts receive a verified local Grafana and Alertmanager backup after installation and daily at 02:17 through `h0me-monitoring-backup.timer`. Stage a fresh recovery point manually before an upgrade and verify the latest archive without printing its contents:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'sudo systemctl start h0me-monitoring-backup.service'
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'sudo /usr/local/sbin/h0me-monitoring-backup --verify-latest'
+./h0me-host audit mgmt-01
+```
+
+The root-only local archives are unencrypted. The offsite service encrypts them with post-quantum age v1.4.0, uploads `.tar.gz.age` objects and ciphertext checksums to the private Azure container at 02:37, verifies readback, and applies seven-daily/four-weekly retention locally and remotely. The SAS is stored only in `/etc/h0me-cl0ud/monitoring-backup/azure-backup.sas` on the management host, never in `.env` or Git. The private decryption identity remains on the operator laptop.
+
+Configure or rotate protected offsite access, then run isolated restoration:
+
+```bash
+./h0me-host offsite-setup mgmt-01
+./h0me-host recovery-test mgmt-01
+```
+
+Controlled Grafana/Alertmanager service recovery requires explicit approval and takes a fresh backup first:
+
+```bash
+./h0me-host recover mgmt-01 --approve
+```
+
+For a newly rebuilt replacement host, prevent empty state from becoming the remote latest and use the disaster path instead:
+
+```bash
+./h0me-host offsite-setup mgmt-01 --configure-only
+./h0me-host recover mgmt-01 --approve --disaster-recovery
+```
+
+Afterward, reapply `site mgmt-01`, start `h0me-monitoring-offsite.service`, and run the full audit. Backup services export last-success/attempt timestamps, result, duration, and size to `monitoring-backup.prom` after every completion. Prometheus evaluates failed, 25-hour stale, and missing-metric alerts with 15/30-minute delays.
+
+Open **Backup health** at http://localhost:3000/d/h0me-backup-health/backup-health while `./h0me-host tunnel` is running. Prometheus alerts remain at http://localhost:9090/classic/alerts and Alertmanager at http://localhost:9093. No external notification is sent. See [Monitoring backup and recovery](../docs/monitoring-backup-recovery.md) for object layout, retention, failure behavior, measured recovery results, rotation, alert response, and the complete host-rebuild sequence.
+
 ## Validate and apply
 
 Run commands from this `ansible/` directory:
@@ -122,20 +171,27 @@ ansible-playbook playbooks/site.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cl
 
 ## Verify collection
 
-Check one exporter from each host type, then confirm the Prometheus server:
+Check one exporter from each host type:
 
 ```bash
 curl http://192.168.1.208:9100/metrics
 curl http://192.168.1.202:9100/metrics
 curl http://192.168.1.204:9100/metrics
-curl http://192.168.1.208:9090/-/ready
 ```
 
-Open `http://192.168.1.208:9090/classic/targets` and verify that all three current `node` targets are `UP`. The installed Prometheus 2.45 package returns 404 at `/targets`; scripts should use `/api/v1/targets` instead of the HTML interface. Planned hosts must not appear as scrape targets until their status changes to `current`. A successful Ansible run alone does not prove that all scrape targets are reachable.
+Prometheus, Grafana, and Alertmanager listen only on the management host's loopback interface. Forward all three browser ports through SSH with the wrapper:
 
-See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md#3-check-every-prometheus-scrape-target) for API checks and PromQL verification.
+```bash
+./h0me-host tunnel
+```
 
-Both node exporter and this initial Prometheus configuration listen without authentication or TLS. Use them only on the trusted laboratory network, never expose them to the internet, and restrict their exposure when the management VLAN and firewall design is implemented.
+The wrapper defaults to `mgmt-01`, reads its address from inventory, and uses the configured private key. `./h0me-host tunnel HOSTNAME` selects another current management host. Compute, Ceph, unknown, and planned hosts are rejected.
+
+Keep that session open, then use `http://localhost:9090/classic/targets` for Prometheus, `http://localhost:3000` for Grafana, and `http://localhost:9093` for Alertmanager. Direct LAN access to ports `9090`, `3000`, and `9093` is intentionally unavailable. Planned hosts must not appear as scrape targets until their status changes to `current`.
+
+See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the full verification, dashboard workflow, alert rules, and three test levels.
+
+Node exporters listen without authentication or TLS on the trusted laboratory network. Never expose them to the internet; restrict their exposure when the management VLAN and firewall design is implemented.
 
 ### Host variables are missing during a playbook run
 

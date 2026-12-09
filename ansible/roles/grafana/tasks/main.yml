@@ -1,0 +1,192 @@
+---
+- name: Install Grafana repository prerequisites
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - gnupg
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the APT keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the Grafana signing key
+  ansible.builtin.get_url:
+    url: "{{ grafana_apt_key_url }}"
+    dest: "{{ grafana_apt_key_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure the Grafana stable repository
+  ansible.builtin.template:
+    src: grafana-apt.list.j2
+    dest: /etc/apt/sources.list.d/grafana.list
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Refresh Grafana APT cache
+
+- name: Apply the new repository before installing packages
+  ansible.builtin.meta: flush_handlers
+
+- name: Create the Grafana system group
+  ansible.builtin.group:
+    name: grafana
+    system: true
+
+- name: Create the Grafana configuration directory
+  ansible.builtin.file:
+    path: /etc/grafana
+    state: directory
+    owner: root
+    group: grafana
+    mode: "0755"
+
+- name: Check for an existing Grafana configuration
+  ansible.builtin.stat:
+    path: /etc/grafana/grafana.ini
+  register: grafana_config
+
+- name: Read the existing Grafana secrets
+  ansible.builtin.slurp:
+    path: /etc/grafana/grafana.ini
+  register: grafana_existing_config
+  no_log: true
+  when: grafana_config.stat.exists
+
+- name: Parse the existing Grafana secrets
+  ansible.builtin.set_fact:
+    grafana_existing_admin_password: >-
+      {{ grafana_existing_config.content | b64decode |
+         regex_findall('(?m)^admin_password\s*=\s*(\S+)\s*$', '\1') | first | default('') }}
+    grafana_existing_secret_key: >-
+      {{ grafana_existing_config.content | b64decode |
+         regex_findall('(?m)^secret_key\s*=\s*(\S+)\s*$', '\1') | first | default('') }}
+  no_log: true
+  when: grafana_config.stat.exists
+
+- name: Generate the initial Grafana admin password
+  ansible.builtin.command: openssl rand -hex 24
+  register: grafana_generated_admin_password
+  changed_when: true
+  no_log: true
+  when: (not grafana_config.stat.exists) or (grafana_existing_admin_password | default('') in ['', 'admin'])
+
+- name: Generate the Grafana encryption key
+  ansible.builtin.command: openssl rand -hex 24
+  register: grafana_generated_secret_key
+  changed_when: true
+  no_log: true
+  when: (not grafana_config.stat.exists) or (grafana_existing_secret_key | default('') in ['', 'SW2YcwTIb9zpOOhoPsMm'])
+
+- name: Preserve the effective Grafana secrets
+  ansible.builtin.set_fact:
+    grafana_admin_password: >-
+      {{ (grafana_existing_admin_password | default('') in ['', 'admin']) |
+         ternary(grafana_generated_admin_password.stdout, grafana_existing_admin_password) }}
+    grafana_secret_key: >-
+      {{ (grafana_existing_secret_key | default('') in ['', 'SW2YcwTIb9zpOOhoPsMm']) |
+         ternary(grafana_generated_secret_key.stdout, grafana_existing_secret_key) }}
+  no_log: true
+
+- name: Configure Grafana before the package starts
+  ansible.builtin.template:
+    src: grafana.ini.j2
+    dest: /etc/grafana/grafana.ini
+    owner: root
+    group: grafana
+    mode: "0640"
+  no_log: true
+  notify: Restart Grafana
+
+- name: Install Grafana OSS
+  ansible.builtin.apt:
+    name: "{{ grafana_package }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the managed dashboard directory
+  ansible.builtin.file:
+    path: /var/lib/grafana/dashboards/h0me-cl0ud
+    state: directory
+    owner: root
+    group: grafana
+    mode: "0750"
+
+- name: Provision the Prometheus data source
+  ansible.builtin.template:
+    src: prometheus-datasource.yml.j2
+    dest: /etc/grafana/provisioning/datasources/prometheus.yml
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Provision the dashboard provider
+  ansible.builtin.template:
+    src: dashboard-provider.yml.j2
+    dest: /etc/grafana/provisioning/dashboards/h0me-cl0ud.yml
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Install the bare-metal dashboard
+  ansible.builtin.copy:
+    src: bare-metal-hosts.json
+    dest: /var/lib/grafana/dashboards/h0me-cl0ud/bare-metal-hosts.json
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Install the bare-metal resource dashboard
+  ansible.builtin.copy:
+    src: bare-metal-resources.json
+    dest: /var/lib/grafana/dashboards/h0me-cl0ud/bare-metal-resources.json
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Install the cloud health dashboard
+  ansible.builtin.copy:
+    src: cloud-health.json
+    dest: /var/lib/grafana/dashboards/h0me-cl0ud/cloud-health.json
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Install the backup health dashboard
+  ansible.builtin.copy:
+    src: backup-health.json
+    dest: /var/lib/grafana/dashboards/h0me-cl0ud/backup-health.json
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Install the Node Exporter Full dashboard
+  ansible.builtin.copy:
+    src: node-exporter-full.json
+    dest: /var/lib/grafana/dashboards/h0me-cl0ud/node-exporter-full.json
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Enable Grafana
+  ansible.builtin.service:
+    name: grafana-server
+    enabled: true
+    state: started

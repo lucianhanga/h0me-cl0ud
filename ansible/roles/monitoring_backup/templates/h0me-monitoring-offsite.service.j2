@@ -1,0 +1,28 @@
+[Unit]
+Description=Encrypt and upload monitoring backups to Azure Blob Storage
+After=h0me-monitoring-backup.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+Environment=AGE_PQC_REQUIRED=YES
+Environment=H0ME_OFFSITE_HOSTNAME={{ inventory_hostname }}
+Environment=H0ME_OFFSITE_REGION={{ region }}
+ExecStart={{ monitoring_backup_offsite_command }}
+ExecStopPost=-{{ monitoring_backup_metrics_command }}
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths={{ monitoring_backup_directory }}
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true

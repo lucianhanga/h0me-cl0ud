@@ -73,7 +73,9 @@
     url: "http://{{ ansible_host }}:9100/metrics"
     method: GET
     status_code: 200
+    return_content: true
     timeout: 10
+  register: common_node_metrics
 
 - name: Read the cloud release record
   ansible.builtin.slurp:
@@ -115,6 +117,68 @@
         (common_reboot_effective.stdout | regex_findall('(?m)^' + common_reboot_users_setting + ' "[^"]*";$') | last)
         == common_reboot_users_setting + ' "false";'
     fail_msg: "The effective APT configuration does not disable automatic reboots"
+
+- name: Check the host metrics output file
+  ansible.builtin.stat:
+    path: /var/lib/h0me-cl0ud/metrics/health.prom
+  register: common_health_metrics_file
+
+- name: Check whether the host metrics timer is active  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-active h0me-host-metrics.timer
+  register: common_metrics_timer_active
+  changed_when: false
+
+- name: Check whether the host metrics timer is enabled  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-enabled h0me-host-metrics.timer
+  register: common_metrics_timer_enabled
+  changed_when: false
+
+- name: Read the host metrics service result  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl show h0me-host-metrics.service --property=Result --property=ExecMainStatus
+  register: common_metrics_service_result
+  changed_when: false
+
+- name: Check host metrics timer and output
+  ansible.builtin.assert:
+    that:
+      - common_metrics_timer_active.stdout == "active"
+      - common_metrics_timer_enabled.stdout == "enabled"
+      - common_health_metrics_file.stat.exists
+      - "'Result=success' in common_metrics_service_result.stdout_lines"
+      - "'ExecMainStatus=0' in common_metrics_service_result.stdout_lines"
+    fail_msg: "Host health metrics timer, last service result, or output file is unhealthy"
+
+- name: Read the generated host health metrics
+  ansible.builtin.slurp:
+    path: /var/lib/h0me-cl0ud/metrics/health.prom
+  register: common_health_metrics
+
+- name: Check local and exported scalar health samples
+  vars:
+    common_local_health_metrics: "{{ common_health_metrics.content | b64decode }}"
+    common_exported_health_metrics: "{{ common_node_metrics.content }}"
+    common_expected_scalar_metrics:
+      - h0me_host_reboot_required
+      - h0me_host_pending_updates
+      - h0me_host_metrics_last_run_timestamp_seconds
+  ansible.builtin.assert:
+    that:
+      - common_local_health_metrics | regex_findall('(?m)^' + item + ' [0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?$') | length > 0
+      - common_exported_health_metrics | regex_findall('(?m)^' + item + ' [0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?$') | length > 0
+    fail_msg: "A scalar host health metric has no numeric sample locally or from node exporter"
+  loop: "{{ common_expected_scalar_metrics }}"
+
+- name: Check local and exported SMART samples
+  vars:
+    common_local_smart_devices: >-
+      {{ common_health_metrics.content | b64decode | regex_findall('(?m)^h0me_host_smart_healthy\{device="[^"]+"\} [01]$') | sort }}
+    common_exported_smart_devices: >-
+      {{ common_node_metrics.content | regex_findall('(?m)^h0me_host_smart_healthy\{device="[^"]+"\} [01]$') | sort }}
+  ansible.builtin.assert:
+    that:
+      - common_local_smart_devices | length > 0
+      - common_local_smart_devices == common_exported_smart_devices
+    fail_msg: "SMART health must contain numeric samples for the same devices locally and from node exporter"
 
 - name: Report the completed audit
   ansible.builtin.debug:

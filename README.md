@@ -6,13 +6,20 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 
 ## Component versions
 
-[![Cloud release 2026.12.1](https://img.shields.io/badge/cloud-2026.12.1-blue.svg)](docs/versioning.md)
-[![Common role 0.2.0](https://img.shields.io/badge/common_role-0.2.0-blue.svg)](docs/versioning.md)
+[![Cloud release 2026.12.10](https://img.shields.io/badge/cloud-2026.12.10-blue.svg)](docs/versioning.md)
+[![Common role 0.3.0](https://img.shields.io/badge/common_role-0.3.0-blue.svg)](docs/versioning.md)
+[![Host metrics 0.1.0](https://img.shields.io/badge/host_metrics-0.1.0-blue.svg)](docs/versioning.md)
+[![Host availability 0.1.0](https://img.shields.io/badge/host_availability-0.1.0-blue.svg)](docs/versioning.md)
 [![Ubuntu 24.04.5 LTS](https://img.shields.io/badge/ubuntu-24.04.5_lts-orange.svg)](docs/versioning.md)
 [![Kernel 6.8.0-151-generic](https://img.shields.io/badge/kernel-6.8.0--151--generic-blue.svg)](docs/versioning.md)
 [![OpenSSH 9.6p1](https://img.shields.io/badge/openssh-9.6p1-blue.svg)](docs/versioning.md)
 [![Node exporter 1.7.0-1ubuntu0.3](https://img.shields.io/badge/node_exporter-1.7.0--1ubuntu0.3-blue.svg)](docs/versioning.md)
 [![Prometheus 2.45.3+ds-2ubuntu0.3](https://img.shields.io/badge/prometheus-2.45.3+ds--2ubuntu0.3-blue.svg)](docs/versioning.md)
+[![Grafana 13.3.2](https://img.shields.io/badge/grafana-13.3.2-blue.svg)](docs/versioning.md)
+[![Node Exporter Full rev42](https://img.shields.io/badge/node_exporter_full-rev42-blue.svg)](docs/versioning.md)
+[![Alertmanager 0.26.0+ds-1ubuntu0.3](https://img.shields.io/badge/alertmanager-0.26.0+ds--1ubuntu0.3-blue.svg)](docs/versioning.md)
+[![Monitoring backup 0.3.0](https://img.shields.io/badge/monitoring_backup-0.3.0-blue.svg)](docs/versioning.md)
+[![age 1.4.0](https://img.shields.io/badge/age-1.4.0-blue.svg)](docs/versioning.md)
 [![sysstat 12.6.1-2](https://img.shields.io/badge/sysstat-12.6.1--2-blue.svg)](docs/versioning.md)
 [![smartmontools 7.4-2build1](https://img.shields.io/badge/smartmontools-7.4--2build1-blue.svg)](docs/versioning.md)
 [![Ceph planned](https://img.shields.io/badge/ceph-planned-lightgrey.svg)](docs/versioning.md)
@@ -28,12 +35,13 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [Home-lab context](docs/lab-context.md) — the proposed mapping from data-center roles to laboratory roles, limitations, and open decisions.
 - [Implementation epics](docs/implementation-epics.md) — the ten project epics that implement the laboratory role mapping.
 - [Host onboarding](docs/host-onboarding.md) — epic #2's baseline for automated provisioning, secure access, role-specific VLANs, and monitoring.
-- [Bare-metal host monitoring](docs/bare-metal-monitoring.md) — node-exporter and Prometheus architecture, deployment, verification, security limits, and host onboarding.
+- [Bare-metal host monitoring](docs/bare-metal-monitoring.md) — node-exporter, Prometheus, and Grafana architecture, SSH-forwarded access, dashboards, verification, security limits, and host onboarding.
+- [Monitoring backup and recovery policy](docs/monitoring-backup-recovery.md) — local and encrypted Azure recovery points, retention, isolated/controlled restoration, backup-health metrics and alerts, Grafana visibility, and operational runbooks.
 - [MikroTik switching](docs/mikrotik-switching.md) — CRS326 discovery, secure management bootstrap, recovery, and the direction for VLAN automation.
 - [Versioning and component lifecycle](docs/versioning.md) — component versions, immutable cloud releases, upgrade strategies, and retirement rules.
 - [Parallel development](docs/parallel-development.md) — isolated worktrees, shared agent context, and ticket-linked sessions.
 - [Headless Ubuntu autoinstall](autoinstall/README.md) — unattended installer and NoCloud dongles with static Wi-Fi-based simulated OOB access.
-- [Ansible bare-metal baseline and monitoring](ansible/README.md) — common host configuration, health collection, node exporter on current hosts, and Prometheus collection on `mgmt-01`.
+- [Ansible bare-metal baseline and monitoring](ansible/README.md) — common host configuration, health collection, node exporter on current hosts, and Prometheus plus Grafana on `mgmt-01`.
 
 ## Laboratory topology
 
@@ -63,4 +71,29 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Iteration 1 implementation is in progress.**
 
-The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus on `mgmt-01` scrapes all three successfully, and the read-only host audit passes on each host. Wired VLANs, Grafana dashboards, alerting, Ceph, and OpenStack remain later work.
+The initial implementation provides [headless Ubuntu autoinstall media](autoinstall/README.md) and [validated bare-metal host monitoring](docs/bare-metal-monitoring.md). Node exporter runs on `mgmt-01`, `cmp-01`, and `ceph-01`; Prometheus scrapes all three successfully, evaluates baseline alerts, and sends them to Alertmanager. Grafana provides a Cloud health executive dashboard, linked overview and resource dashboards with availability history, and a pinned Node Exporter Full individual-host view. SMART health, reboot status, pending updates, and collector freshness are included. A normalized host SLI counts failed and missing scrapes as unavailable and drives selected-range availability, downtime, observed nines, instant boot uptime, and reboot counts. Current management hosts create verified root-only local Grafana and Alertmanager recovery points every day, encrypt them to Azure Blob Storage with post-quantum age keys, verify readback, and enforce seven-daily/four-weekly retention. Isolated restoration and controlled Grafana/Alertmanager recovery are tested. Event-driven metrics, low-noise alerts, and a Backup health dashboard monitor the process; full hardware-replacement RTO remains unmeasured and external notifications remain disabled. Prometheus uses explicit 15-day local retention and configuration-only recovery with fresh history; TSDB history is not backed up. Prometheus, Grafana, and Alertmanager are loopback-only and accessed through SSH forwarding. The full read-only audit passes on each host. The monitoring backup and recovery epic (#56) is complete. External notification channels, wired VLANs, Ceph, and OpenStack remain later work.
+
+## Access monitoring services
+
+Create all three encrypted tunnels with one shortcut and keep that session open:
+
+```bash
+cd ansible
+./h0me-host tunnel
+```
+
+The wrapper reads the management host's address from inventory and the SSH key path from `ansible/.env` (defaulting to `~/.ssh/h0me_cloud_admin`). It prints the local URLs and closes all tunnels when you press Ctrl+C. You can also name another current management host with `./h0me-host tunnel HOSTNAME`.
+
+Then open:
+
+- **Cloud health executive dashboard:** http://localhost:3000/d/h0me-cloud-health/cloud-health
+- **Backup health dashboard:** http://localhost:3000/d/h0me-backup-health/backup-health
+- **Node Exporter Full host details:** http://localhost:3000/d/h0me-node-exporter-full/node-exporter-full
+- **Bare-metal resource dashboard:** http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources
+- **Prometheus targets:** http://localhost:9090/classic/targets
+- **Prometheus alerts:** http://localhost:9090/classic/alerts
+- **Alertmanager:** http://localhost:9093
+- **Prometheus API:** http://localhost:9090/api/v1/targets
+- **Grafana health:** http://localhost:3000/api/health
+
+The destination `127.0.0.1` addresses are evaluated on `mgmt-01`; the browser `localhost` addresses are evaluated on your laptop. Direct access to ports `3000`, `9090`, and `9093` on `192.168.1.208` is intentionally unavailable. See [Bare-metal host monitoring](docs/bare-metal-monitoring.md#3-forward-the-management-interfaces-through-ssh) for dashboard login, password retrieval, verification, and three-level alert testing.

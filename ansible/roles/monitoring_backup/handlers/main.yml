@@ -1,0 +1,34 @@
+---
+- name: Run monitoring backup
+  ansible.builtin.systemd:
+    name: h0me-monitoring-backup
+    daemon_reload: true
+    state: started
+
+- name: Restart monitoring backup timer
+  ansible.builtin.systemd:
+    name: h0me-monitoring-backup.timer
+    daemon_reload: true
+    enabled: true
+    state: restarted
+
+- name: Run offsite monitoring backup
+  ansible.builtin.systemd:
+    name: h0me-monitoring-offsite
+    daemon_reload: true
+    state: started
+  when:
+    - monitoring_backup_azure_credential.stat.exists
+    - monitoring_backup_age_recipient.stat.exists
+
+- name: Restart offsite monitoring backup timer
+  ansible.builtin.systemd:
+    name: h0me-monitoring-offsite.timer
+    daemon_reload: true
+    enabled: true
+    state: restarted
+
+- name: Collect monitoring backup metrics
+  ansible.builtin.command: "{{ monitoring_backup_metrics_command }}"
+  register: monitoring_backup_metrics_collection
+  changed_when: false

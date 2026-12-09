@@ -1,19 +1,33 @@
 ---
 schema_version: 1
 release:
-  id: cloud-2026.12.1
-  version: 2026.12.1
+  id: cloud-2026.12.10
+  version: 2026.12.10
   scheme: calver
   status: supported
-  released_at: "2026-12-02"
+  released_at: "2026-12-05"
 components:
   - name: common-host-baseline
     label: common role
-    version: 0.2.0
+    version: 0.3.0
     scheme: semver
     status: supported
-    released_at: "2026-12-01"
+    released_at: "2026-12-03"
     deployed_on: [mgmt-01, cmp-01, ceph-01]
+  - name: host-health-metrics
+    label: host metrics
+    version: 0.1.0
+    scheme: semver
+    status: supported
+    released_at: "2026-12-03"
+    deployed_on: [mgmt-01, cmp-01, ceph-01]
+  - name: host-availability-sli
+    label: host availability
+    version: 0.1.0
+    scheme: semver
+    status: supported
+    released_at: "2026-12-05"
+    deployed_on: [mgmt-01]
   - name: ubuntu
     label: Ubuntu
     version: 24.04.5 LTS
@@ -50,6 +64,41 @@ components:
     scheme: upstream
     status: supported
     released_at: "2026-11-30"
+    deployed_on: [mgmt-01]
+  - name: grafana
+    label: Grafana
+    version: 13.3.2
+    scheme: upstream
+    status: supported
+    released_at: "2026-12-02"
+    deployed_on: [mgmt-01]
+  - name: node-exporter-full-dashboard
+    label: Node Exporter Full
+    version: rev42
+    scheme: upstream
+    status: supported
+    released_at: "2026-12-03"
+    deployed_on: [mgmt-01]
+  - name: alertmanager
+    label: Alertmanager
+    version: 0.26.0+ds-1ubuntu0.3
+    scheme: upstream
+    status: supported
+    released_at: "2026-12-02"
+    deployed_on: [mgmt-01]
+  - name: monitoring-backup
+    label: monitoring backup
+    version: 0.3.0
+    scheme: semver
+    status: supported
+    released_at: "2026-12-04"
+    deployed_on: [mgmt-01]
+  - name: age
+    label: age
+    version: 1.4.0
+    scheme: upstream
+    status: supported
+    released_at: "2026-12-04"
     deployed_on: [mgmt-01]
   - name: sysstat
     label: sysstat

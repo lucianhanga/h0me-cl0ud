@@ -1,0 +1,228 @@
+---
+- name: Collect Prometheus package information
+  ansible.builtin.package_facts:
+
+- name: Collect Prometheus service information
+  ansible.builtin.service_facts:
+
+- name: Check the Prometheus package and service
+  ansible.builtin.assert:
+    that:
+      - "'prometheus' in ansible_facts.packages"
+      - "'prometheus.service' in ansible_facts.services"
+      - ansible_facts.services["prometheus.service"].state == "running"
+      - ansible_facts.services["prometheus.service"].status == "enabled"
+    fail_msg: "Prometheus is not installed, running, and enabled"
+
+- name: Read the Prometheus listener configuration
+  ansible.builtin.slurp:
+    path: /etc/default/prometheus
+  register: prometheus_default_config
+
+- name: Check the configured Prometheus listener
+  ansible.builtin.assert:
+    that: "'--web.listen-address=' + prometheus_listen_address + ':' + (prometheus_port | string) in (prometheus_default_config.content | b64decode)"
+    fail_msg: "Prometheus is not configured on its loopback listener"
+
+- name: Read Prometheus runtime flags locally
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/status/flags"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_runtime_flags
+
+- name: Read Prometheus runtime recovery status locally
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/status/runtimeinfo"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_runtime_recovery
+
+- name: Check the fresh-history recovery policy
+  ansible.builtin.assert:
+    that:
+      - "'--storage.tsdb.retention.time=' + prometheus_tsdb_retention in (prometheus_default_config.content | b64decode)"
+      - "'--web.enable-admin-api' not in (prometheus_default_config.content | b64decode)"
+      - "'--web.enable-lifecycle' not in (prometheus_default_config.content | b64decode)"
+      - prometheus_runtime_flags.json.data["web.enable-admin-api"] == "false"
+      - prometheus_runtime_flags.json.data["web.enable-lifecycle"] == "false"
+      - prometheus_runtime_recovery.json.data.storageRetention == prometheus_tsdb_retention
+      - prometheus_runtime_recovery.json.data.reloadConfigSuccess
+      - prometheus_runtime_recovery.json.data.corruptionCount == 0
+    fail_msg: "Prometheus fresh-history retention, safe APIs, configuration reload, or storage health is incorrect"
+
+- name: Read listening TCP sockets
+  ansible.builtin.command: ss -Hltn
+  register: prometheus_listening_sockets
+  changed_when: false
+
+- name: Select sockets for the Prometheus port
+  ansible.builtin.set_fact:
+    prometheus_listening_endpoints: >-
+      {{ prometheus_listening_sockets.stdout_lines | map('split') | map(attribute=3) |
+         select('match', '.*:' + (prometheus_port | string) + '$') | list }}
+
+- name: Check that Prometheus listens only on its loopback endpoint
+  ansible.builtin.assert:
+    that:
+      - prometheus_listening_endpoints | length == 1
+      - prometheus_listening_endpoints[0] == prometheus_listen_address + ':' + (prometheus_port | string)
+    fail_msg: "Prometheus must have exactly one listener on its configured loopback endpoint"
+
+- name: Check Prometheus readiness locally
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/-/ready"
+    method: GET
+    status_code: 200
+    timeout: 10
+
+- name: Read Prometheus targets locally
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/targets"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_targets
+
+- name: Select the current node targets
+  ansible.builtin.set_fact:
+    prometheus_node_targets: >-
+      {{ prometheus_targets.json.data.activeTargets | default([]) |
+         selectattr('labels.job', 'equalto', 'node') | list }}
+
+- name: Check that every current host has one healthy target
+  ansible.builtin.assert:
+    that:
+      - prometheus_node_targets | length == groups['current'] | length
+      - (prometheus_node_targets | map(attribute='labels.hostname') | sort) == (groups['current'] | sort)
+      - (prometheus_node_targets | selectattr('health', 'equalto', 'up') | list | length) == (groups['current'] | length)
+    fail_msg: "Not every current host has exactly one healthy Prometheus target"
+
+- name: Check Prometheus target metadata
+  ansible.builtin.assert:
+    that:
+      - item.labels.hostname in groups['current']
+      - item.labels.role in ['management', 'compute', 'ceph']
+      - item.labels.region == hostvars[item.labels.hostname]['region']
+      - item.labels.availability_zone == hostvars[item.labels.hostname]['availability_zone']
+    fail_msg: "A Prometheus target has incorrect inventory labels"
+  loop: "{{ prometheus_node_targets }}"
+
+- name: Validate the effective Prometheus configuration
+  ansible.builtin.command: promtool check config /etc/prometheus/prometheus.yml
+  register: prometheus_config_check
+  changed_when: false
+
+- name: Read the Prometheus alert rules locally
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/rules"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_rules
+
+- name: Select the Prometheus alert rules
+  ansible.builtin.set_fact:
+    prometheus_alert_rules: >-
+      {{ prometheus_rules.json.data.groups | map(attribute='rules') | flatten |
+         selectattr('type', 'equalto', 'alerting') | list }}
+
+- name: Select the Prometheus alert names and missing-host rules
+  ansible.builtin.set_fact:
+    prometheus_alert_rule_names: "{{ prometheus_alert_rules | map(attribute='name') | list }}"
+    prometheus_missing_host_rules: >-
+      {{ prometheus_alert_rules | selectattr('name', 'equalto', 'HostMetricsMissing') | list }}
+
+- name: Check that every baseline alert rule is loaded
+  vars:
+    prometheus_expected_alerts:
+      - HostDown
+      - HostMetricsMissing
+      - RootFilesystemSpaceLow
+      - RootFilesystemInodeLow
+      - ClockNotSynchronized
+      - HostServiceFailed
+      - PrometheusScrapeFailing
+      - MonitoringBackupFailed
+      - MonitoringBackupStale
+      - MonitoringBackupMetricsMissing
+  ansible.builtin.assert:
+    that: prometheus_expected_alerts | difference(prometheus_alert_rule_names) | length == 0
+    fail_msg: "One or more baseline alert rules are not loaded"
+
+- name: Check missing-series coverage for every current host
+  ansible.builtin.assert:
+    that:
+      - prometheus_missing_host_rules | length == groups['current'] | length
+      - (prometheus_missing_host_rules | map(attribute='labels.hostname') | sort) == (groups['current'] | sort)
+    fail_msg: "HostMetricsMissing must have exactly one correctly labeled rule per current host"
+
+- name: Select the host availability recording rules
+  ansible.builtin.set_fact:
+    prometheus_availability_recording_rules: >-
+      {{ prometheus_rules.json.data.groups | map(attribute='rules') | flatten |
+         selectattr('type', 'equalto', 'recording') |
+         selectattr('name', 'equalto', 'h0me_host:availability') | list }}
+
+- name: Check one availability recording rule per current host
+  ansible.builtin.assert:
+    that:
+      - prometheus_availability_recording_rules | length == groups['current'] | length
+      - (prometheus_availability_recording_rules | map(attribute='labels.hostname') | sort) == (groups['current'] | sort)
+    fail_msg: "The availability SLI must have one correctly labeled recording rule per current host"
+
+- name: Query live host availability samples
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/query?query=h0me_host%3Aavailability"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_availability_samples
+
+- name: Check healthy live availability for every current host
+  ansible.builtin.assert:
+    that:
+      - prometheus_availability_samples.json.data.result | length == groups['current'] | length
+      - (prometheus_availability_samples.json.data.result | map(attribute='metric.hostname') | sort) == (groups['current'] | sort)
+      - (prometheus_availability_samples.json.data.result | map(attribute='value') | map('last') | unique | list) == ['1']
+    fail_msg: "The live availability SLI does not report every current host as healthy"
+
+- name: Query host health collector age
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/query?query=time()%20-%20h0me_host_metrics_last_run_timestamp_seconds"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_health_collector_age
+
+- name: Check that every current host has fresh health metrics
+  ansible.builtin.assert:
+    that:
+      - prometheus_health_collector_age.json.data.result | length == groups['current'] | length
+      - (prometheus_health_collector_age.json.data.result | map(attribute='metric.hostname') | sort) == (groups['current'] | sort)
+    fail_msg: "Not every current host has a host-health collector timestamp"
+
+- name: Check host health collector freshness
+  ansible.builtin.assert:
+    that:
+      - item.value[1] | float >= 0
+      - item.value[1] | float <= 300
+    fail_msg: "A host-health collector has stale or future-dated metrics"
+  loop: "{{ prometheus_health_collector_age.json.data.result }}"
+
+- name: Run the synthetic alert tests during the audit
+  ansible.builtin.command: promtool test rules /etc/prometheus/tests/host-alerts.test.yml
+  register: prometheus_audit_rule_tests
+  changed_when: false
+
+- name: Run the synthetic backup alert tests during the audit
+  ansible.builtin.command: promtool test rules /etc/prometheus/tests/backup-alerts.test.yml
+  register: prometheus_audit_backup_rule_tests
+  changed_when: false
+
+- name: Run the availability SLI tests during the audit
+  ansible.builtin.command: promtool test rules /etc/prometheus/tests/availability-sli.test.yml
+  register: prometheus_audit_availability_sli_tests
+  changed_when: false

@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import hmac
+import importlib.machinery
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+
+
+LOCAL_PATTERN = re.compile(r"\A(monitoring-(\d{8}T\d{6}\.\d{6})Z)\.tar\.gz\Z")
+
+
+class OffsiteError(Exception):
+    pass
+
+
+def sha256(payload):
+    return hashlib.sha256(payload).hexdigest()
+
+
+def private_read(path, required_mode=None):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        raise OffsiteError("protected inputs must be regular files")
+    if required_mode is not None and stat.S_IMODE(info.st_mode) != required_mode:
+        raise OffsiteError("the Azure credential must have mode 0600")
+    return path.read_bytes()
+
+
+def parse_local_time(name):
+    match = LOCAL_PATTERN.fullmatch(name)
+    if not match:
+        return None
+    return datetime.strptime(match.group(2) + "Z", "%Y%m%dT%H%M%S.%fZ").replace(tzinfo=timezone.utc)
+
+
+def parse_remote_time(name, prefix):
+    match = re.fullmatch(re.escape(prefix) + r"(\d{4})/(\d{2})/monitoring-(\d{8}T\d{6}\.\d{6})Z\.tar\.gz\.age", name)
+    if not match:
+        return None
+    return datetime.strptime(match.group(3) + "Z", "%Y%m%dT%H%M%S.%fZ").replace(tzinfo=timezone.utc)
+
+
+def select_keep(records):
+    if not records:
+        return set()
+    daily = {}
+    weekly = {}
+    for name, created in records.items():
+        day = created.date()
+        week = created.isocalendar()[:2]
+        if day not in daily or created > daily[day][0]:
+            daily[day] = (created, name)
+        if week not in weekly or created > weekly[week][0]:
+            weekly[week] = (created, name)
+    daily_keep = sorted(daily.values(), reverse=True)[:7]
+    weekly_keep = sorted(weekly.values(), reverse=True)[:4]
+    keep = {name for _, name in daily_keep + weekly_keep}
+    keep.add(max(records, key=records.get))
+    return keep
+
+
+def retention_delete(names, prefix):
+    names = set(names)
+    records = {name: created for name in names if (created := parse_remote_time(name, prefix)) is not None}
+    keep = select_keep(records)
+    delete = set(records) - keep
+    delete.update(name + ".sha256" for name in list(delete) if name + ".sha256" in names)
+    return delete
+
+
+def object_name(archive_name, prefix):
+    created = parse_local_time(archive_name)
+    if created is None:
+        raise OffsiteError("invalid local backup filename")
+    return f"{prefix}{created:%Y/%m}/{archive_name}.age"
+
+
+def write_metadata(path, content):
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".offsite-state-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+            os.fchmod(output.fileno(), 0o600)
+            json.dump(content, output, indent=2, sort_keys=True)
+            output.write("\n")
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary_name, path)
+    except Exception:
+        Path(temporary_name).unlink(missing_ok=True)
+        raise
+
+
+class AzureContainer:
+    def __init__(self, container_url, sas, allow_insecure=False):
+        parsed = urllib.parse.urlsplit(container_url)
+        if parsed.query or parsed.fragment or "@" in parsed.netloc:
+            raise OffsiteError("the Azure container URL must not contain credentials")
+        if parsed.scheme != "https" and not (allow_insecure and parsed.scheme == "http"):
+            raise OffsiteError("Azure backups require HTTPS")
+        self.base = container_url.rstrip("/")
+        self.sas = sas.strip().removeprefix("?")
+
+    def request(self, method, blob=None, parameters=None, payload=None):
+        url = self.base
+        if blob is not None:
+            url += "/" + urllib.parse.quote(blob, safe="/")
+        query = self.sas
+        if parameters:
+            query += "&" + urllib.parse.urlencode(parameters)
+        request = urllib.request.Request(url + "?" + query, data=payload, method=method)
+        request.add_header("Accept", "application/octet-stream")
+        if method == "PUT":
+            request.add_header("x-ms-blob-type", "BlockBlob")
+            request.add_header("If-None-Match", "*")
+            request.add_header("Content-Type", "application/octet-stream")
+        with urllib.request.urlopen(request, timeout=45) as response:
+            return response.read()
+
+    def list(self, prefix):
+        names = []
+        marker = None
+        seen_markers = set()
+        while True:
+            parameters = {"restype": "container", "comp": "list", "prefix": prefix}
+            if marker:
+                parameters["marker"] = marker
+            document = ET.fromstring(self.request("GET", parameters=parameters))
+            names.extend(element.text or "" for element in document.findall("./Blobs/Blob/Name"))
+            next_marker = document.findtext("NextMarker", default="")
+            if not next_marker:
+                return names
+            if next_marker in seen_markers:
+                raise OffsiteError("Azure pagination did not advance")
+            seen_markers.add(next_marker)
+            marker = next_marker
+
+    def put(self, name, payload):
+        self.request("PUT", name, payload=payload)
+
+    def get(self, name):
+        return self.request("GET", name)
+
+    def delete(self, name):
+        self.request("DELETE", name)
+
+
+def load_backup_verifier():
+    path = Path(__file__).resolve().with_name("h0me-monitoring-backup")
+    loader = importlib.machinery.SourceFileLoader("monitoring_backup", str(path))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def checksum_payload(name, payload):
+    return f"{sha256(payload)}  {name}\n".encode("utf-8")
+
+
+def verify_checksum(container, name):
+    payload = container.get(name)
+    recorded = container.get(name + ".sha256").decode("utf-8").split()
+    if len(recorded) != 2 or recorded[1] != name or not hmac.compare_digest(recorded[0], sha256(payload)):
+        raise OffsiteError("remote backup checksum verification failed")
+    return payload
+
+
+def latest_remote(container, prefix):
+    names = container.list(prefix)
+    records = {name: created for name in names if (created := parse_remote_time(name, prefix)) is not None}
+    if not records:
+        raise OffsiteError("no valid remote monitoring backup exists")
+    latest = max(records, key=records.get)
+    return latest, verify_checksum(container, latest)
+
+
+def encrypt(age_command, recipient, archive, destination):
+    environment = os.environ.copy()
+    environment["AGE_PQC_REQUIRED"] = "YES"
+    result = subprocess.run(
+        [age_command, "-r", recipient, "-o", str(destination), str(archive)],
+        env=environment,
+        capture_output=True,
+        check=False,
+        timeout=120,
+    )
+    if result.returncode != 0:
+        raise OffsiteError("age encryption failed")
+
+
+def sync(configuration):
+    source = configuration["source"]
+    credential = private_read(configuration["credential"], 0o600).decode("ascii").strip()
+    recipient = private_read(configuration["recipient"]).decode("ascii").strip()
+    if not recipient.startswith("age1pq1"):
+        raise OffsiteError("a post-quantum age recipient is required")
+    container = AzureContainer(
+        configuration["container"],
+        credential,
+        os.environ.get("H0ME_OFFSITE_ALLOW_INSECURE_HTTP") == "YES",
+    )
+    prefix = f"{configuration['region']}/{configuration['hostname']}/monitoring/"
+    archives = sorted(
+        path for path in source.iterdir()
+        if path.is_file() and parse_local_time(path.name) is not None
+    )
+    if not archives:
+        raise OffsiteError("no local monitoring backups exist")
+    verifier = load_backup_verifier()
+
+    with tempfile.TemporaryDirectory(prefix=".offsite-sync-", dir=source) as temporary_directory:
+        temporary = Path(temporary_directory)
+        for archive in archives:
+            verifier.verify_archive(archive)
+            name = object_name(archive.name, prefix)
+            remote_names = set(container.list(prefix))
+            if name in remote_names:
+                verify_checksum(container, name)
+                continue
+            encrypted = temporary / (archive.name + ".age")
+            encrypt(configuration["age"], recipient, archive, encrypted)
+            payload = private_read(encrypted)
+            container.put(name, payload)
+            returned = container.get(name)
+            if not hmac.compare_digest(sha256(returned), sha256(payload)):
+                raise OffsiteError("Azure readback did not match the encrypted backup")
+            checksum_name = name + ".sha256"
+            checksum = checksum_payload(name, payload)
+            if checksum_name in remote_names:
+                if container.get(checksum_name) != checksum:
+                    raise OffsiteError("an existing checksum does not match the backup")
+            else:
+                container.put(checksum_name, checksum)
+
+    remote_names = container.list(prefix)
+    latest, latest_payload = latest_remote(container, prefix)
+    for name in retention_delete(remote_names, prefix):
+        container.delete(name)
+    final_names = container.list(prefix)
+    latest_remote(container, prefix)
+
+    local_records = {path.name: parse_local_time(path.name) for path in archives}
+    local_keep = select_keep(local_records)
+    latest_link = source / "latest.tar.gz"
+    if latest_link.is_symlink():
+        local_keep.add(os.readlink(latest_link))
+    for archive in archives:
+        remote_name = object_name(archive.name, prefix)
+        if archive.name not in local_keep and remote_name in final_names:
+            archive.unlink()
+
+    metadata = {
+        "format_version": 1,
+        "object": latest,
+        "size": len(latest_payload),
+        "sha256": sha256(latest_payload),
+        "verified_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    write_metadata(configuration["state"], metadata)
+    print(f"encrypted Azure backup verified ({len(final_names)} managed objects)")
+
+
+def configuration():
+    source = Path(os.environ.get("H0ME_OFFSITE_SOURCE_DIR", "/var/lib/h0me-cl0ud/backups"))
+    return {
+        "source": source,
+        "state": Path(os.environ.get("H0ME_OFFSITE_STATE_FILE", source / "last-offsite-success.json")),
+        "credential": Path(os.environ.get("H0ME_OFFSITE_CREDENTIAL_FILE", "/etc/h0me-cl0ud/monitoring-backup/azure-backup.sas")),
+        "recipient": Path(os.environ.get("H0ME_OFFSITE_RECIPIENT_FILE", "/etc/h0me-cl0ud/monitoring-backup/backup-recipient")),
+        "age": os.environ.get("H0ME_OFFSITE_AGE_COMMAND", "/usr/local/lib/h0me-cl0ud/age-v1.4.0/age/age"),
+        "container": os.environ.get("H0ME_OFFSITE_CONTAINER_URL", "https://h0mecl0ud.blob.core.windows.net/h0me-cl0ud-backups"),
+        "hostname": os.environ.get("H0ME_OFFSITE_HOSTNAME", socket.gethostname()),
+        "region": os.environ.get("H0ME_OFFSITE_REGION", "de-muc-1"),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Encrypt, upload, verify, and retain monitoring backups")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify-latest", action="store_true")
+    mode.add_argument("--download-latest", action="store_true")
+    arguments = parser.parse_args()
+    os.umask(0o077)
+    current = configuration()
+    credential = private_read(current["credential"], 0o600).decode("ascii").strip()
+    container = AzureContainer(
+        current["container"],
+        credential,
+        os.environ.get("H0ME_OFFSITE_ALLOW_INSECURE_HTTP") == "YES",
+    )
+    prefix = f"{current['region']}/{current['hostname']}/monitoring/"
+    if arguments.download_latest:
+        _, payload = latest_remote(container, prefix)
+        sys.stdout.buffer.write(payload)
+    elif arguments.verify_latest:
+        _, payload = latest_remote(container, prefix)
+        print(f"verified latest encrypted Azure backup ({len(payload)} bytes)")
+    else:
+        sync(current)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception:
+        print("error: offsite backup operation failed; no diagnostic data was exposed", file=sys.stderr)
+        raise SystemExit(1)

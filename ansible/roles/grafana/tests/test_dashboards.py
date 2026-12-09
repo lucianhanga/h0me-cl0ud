@@ -1,0 +1,76 @@
+import json
+import math
+from pathlib import Path
+import unittest
+
+
+FILES = Path(__file__).resolve().parents[1] / "files"
+SELECTORS = 'hostname=~"$hostname",region=~"$region",availability_zone=~"$availability_zone"'
+
+
+class DashboardAvailabilityTest(unittest.TestCase):
+    def setUp(self):
+        self.bare = json.loads((FILES / "bare-metal-hosts.json").read_text())
+        self.full = json.loads((FILES / "node-exporter-full.json").read_text())
+
+    def panel(self, dashboard, title):
+        return next(panel for panel in dashboard["panels"] if panel.get("title") == title)
+
+    def target(self, dashboard, title):
+        return self.panel(dashboard, title)["targets"][0]
+
+    def test_normalized_availability_history_and_range(self):
+        history = self.target(self.bare, "Host availability history")["expr"]
+        percentage = self.target(self.bare, "Availability over selected range")["expr"]
+        downtime = self.target(self.bare, "Approximate downtime")["expr"]
+        self.assertIn("h0me_host:availability", history)
+        self.assertEqual(
+            percentage,
+            f'100 * avg_over_time(h0me_host:availability{{{SELECTORS}}}[$__range])',
+        )
+        self.assertEqual(
+            downtime,
+            f'sum_over_time((1 - h0me_host:availability{{{SELECTORS}}})[$__range:15s]) * 15',
+        )
+
+    def test_nines_uses_the_same_selected_range(self):
+        nines = self.target(self.bare, "Observed nines")["expr"]
+        self.assertEqual(
+            nines,
+            f'-log10(1 - avg_over_time(h0me_host:availability{{{SELECTORS}}}[$__range]))',
+        )
+
+    def test_reboots_use_boot_time_changes(self):
+        reboots = self.target(self.bare, "Reboots in selected range")["expr"]
+        self.assertIn("changes(node_boot_time_seconds", reboots)
+        self.assertIn("[$__range]", reboots)
+        self.assertIn("by (hostname)", reboots)
+
+    def test_bare_metal_uptime_is_instant_boot_age(self):
+        target = self.target(self.bare, "Uptime")
+        self.assertEqual(
+            target["expr"],
+            f'time() - node_boot_time_seconds{{job="node",{SELECTORS}}}',
+        )
+        self.assertTrue(target["instant"])
+        self.assertFalse(target["range"])
+
+    def test_full_host_uptime_is_instant_boot_age(self):
+        target = self.target(self.full, "Uptime")
+        self.assertEqual(target["expr"], 'time() - node_boot_time_seconds{hostname="$node",job="$job"}')
+        self.assertTrue(target["instant"])
+        self.assertFalse(target["range"])
+
+    def test_nines_reference_examples(self):
+        for observed_seconds, expected in ((86400, 3.16), (30 * 86400, 4.64)):
+            availability = 1 - 60 / observed_seconds
+            nines = -math.log10(1 - availability)
+            self.assertEqual(round(nines, 2), expected)
+
+    def test_stable_dashboard_uids(self):
+        self.assertEqual(self.bare["uid"], "h0me-bare-metal-hosts")
+        self.assertEqual(self.full["uid"], "h0me-node-exporter-full")
+
+
+if __name__ == "__main__":
+    unittest.main()

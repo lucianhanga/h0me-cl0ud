@@ -15,3 +15,24 @@
   become: true
   roles:
     - prometheus
+
+- name: Install the Alertmanager notification service
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - alertmanager
+
+- name: Install the Grafana visualization server
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - grafana
+
+- name: Back up monitoring state
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - monitoring_backup

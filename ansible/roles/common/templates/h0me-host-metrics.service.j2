@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect h0me-cl0ud host health metrics
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/h0me-host-metrics
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full

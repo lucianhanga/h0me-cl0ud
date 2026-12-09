@@ -9,3 +9,23 @@
   tasks:
     - name: Run the common feature audit
       ansible.builtin.import_tasks: ../roles/common/tasks/audit.yml
+
+- name: Audit management monitoring services
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../roles/prometheus/defaults/main.yml
+    - ../roles/alertmanager/defaults/main.yml
+    - ../roles/grafana/defaults/main.yml
+    - ../roles/monitoring_backup/defaults/main.yml
+  tasks:
+    - name: Run the Prometheus audit
+      ansible.builtin.import_tasks: ../roles/prometheus/tasks/audit.yml
+    - name: Run the Alertmanager audit
+      ansible.builtin.import_tasks: ../roles/alertmanager/tasks/audit.yml
+    - name: Run the Grafana audit
+      ansible.builtin.import_tasks: ../roles/grafana/tasks/audit.yml
+    - name: Run the monitoring backup audit
+      ansible.builtin.import_tasks: ../roles/monitoring_backup/tasks/audit.yml

@@ -1,0 +1,208 @@
+---
+- name: Check whether the monitoring backup timer is active  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-active h0me-monitoring-backup.timer
+  register: monitoring_backup_timer_active
+  changed_when: false
+
+- name: Check whether the monitoring backup timer is enabled  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-enabled h0me-monitoring-backup.timer
+  register: monitoring_backup_timer_enabled
+  changed_when: false
+
+- name: Read the monitoring backup service result  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl show h0me-monitoring-backup.service --property=Result --property=ExecMainStatus
+  register: monitoring_backup_service_result
+  changed_when: false
+
+- name: Inspect the monitoring backup directory
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_directory }}"
+  register: monitoring_backup_directory_state
+
+- name: Inspect the latest monitoring backup link
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_directory }}/latest.tar.gz"
+    follow: false
+  register: monitoring_backup_latest_link
+
+- name: Inspect the latest monitoring backup archive
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_directory }}/latest.tar.gz"
+    follow: true
+  register: monitoring_backup_latest_archive
+
+- name: Calculate the latest monitoring backup age
+  ansible.builtin.set_fact:
+    monitoring_backup_age_seconds: >-
+      {{ ansible_facts.date_time.epoch | int - monitoring_backup_latest_archive.stat.mtime | default(0) | int }}
+
+- name: Check the monitoring backup schedule and latest result
+  ansible.builtin.assert:
+    that:
+      - monitoring_backup_timer_active.stdout == "active"
+      - monitoring_backup_timer_enabled.stdout == "enabled"
+      - "'Result=success' in monitoring_backup_service_result.stdout_lines"
+      - "'ExecMainStatus=0' in monitoring_backup_service_result.stdout_lines"
+      - monitoring_backup_directory_state.stat.isdir
+      - monitoring_backup_directory_state.stat.mode == "0700"
+      - monitoring_backup_directory_state.stat.uid == 0
+      - monitoring_backup_directory_state.stat.gid == 0
+      - monitoring_backup_latest_link.stat.islnk
+      - monitoring_backup_latest_archive.stat.exists
+      - monitoring_backup_latest_archive.stat.mode == "0600"
+      - monitoring_backup_latest_archive.stat.uid == 0
+      - monitoring_backup_latest_archive.stat.size > 0
+      - monitoring_backup_age_seconds | int >= -300
+      - monitoring_backup_age_seconds | int <= monitoring_backup_max_age_seconds
+    fail_msg: "The monitoring backup timer, last result, permissions, freshness, or size is unhealthy"
+
+- name: Verify the latest monitoring backup
+  ansible.builtin.command: "{{ monitoring_backup_command }} --verify-latest"
+  register: monitoring_backup_verification
+  changed_when: false
+
+- name: Check whether the offsite backup timer is active  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-active h0me-monitoring-offsite.timer
+  register: monitoring_backup_offsite_timer_active
+  changed_when: false
+
+- name: Check whether the offsite backup timer is enabled  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-enabled h0me-monitoring-offsite.timer
+  register: monitoring_backup_offsite_timer_enabled
+  changed_when: false
+
+- name: Read the offsite backup service result  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl show h0me-monitoring-offsite.service --property=Result --property=ExecMainStatus
+  register: monitoring_backup_offsite_service_result
+  changed_when: false
+
+- name: Inspect the offsite backup credential
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_azure_sas_path }}"
+    follow: false
+  register: monitoring_backup_azure_credential_audit
+
+- name: Inspect the offsite backup recipient
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_age_recipient_path }}"
+    follow: false
+  register: monitoring_backup_age_recipient_audit
+
+- name: Inspect the last offsite backup result
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_directory }}/last-offsite-success.json"
+  register: monitoring_backup_offsite_state
+
+- name: Calculate the offsite backup age
+  ansible.builtin.set_fact:
+    monitoring_backup_offsite_age_seconds: >-
+      {{ ansible_facts.date_time.epoch | int - monitoring_backup_offsite_state.stat.mtime | default(0) | int }}
+
+- name: Check the offsite backup inputs, schedule, and freshness
+  ansible.builtin.assert:
+    that:
+      - monitoring_backup_azure_credential_audit.stat.exists
+      - monitoring_backup_azure_credential_audit.stat.isreg
+      - monitoring_backup_azure_credential_audit.stat.mode == "0600"
+      - monitoring_backup_azure_credential_audit.stat.uid == 0
+      - monitoring_backup_age_recipient_audit.stat.exists
+      - monitoring_backup_age_recipient_audit.stat.isreg
+      - monitoring_backup_offsite_timer_active.stdout == "active"
+      - monitoring_backup_offsite_timer_enabled.stdout == "enabled"
+      - "'Result=success' in monitoring_backup_offsite_service_result.stdout_lines"
+      - "'ExecMainStatus=0' in monitoring_backup_offsite_service_result.stdout_lines"
+      - monitoring_backup_offsite_state.stat.exists
+      - monitoring_backup_offsite_state.stat.mode == "0600"
+      - monitoring_backup_offsite_age_seconds | int >= -300
+      - monitoring_backup_offsite_age_seconds | int <= monitoring_backup_offsite_max_age_seconds
+    fail_msg: "The offsite backup inputs, timer, last result, or freshness are unhealthy"
+
+- name: Check the pinned age version
+  ansible.builtin.command: "{{ monitoring_backup_age_command }} --version"
+  register: monitoring_backup_age_version_result
+  changed_when: false
+
+- name: Require the post-quantum age toolchain
+  ansible.builtin.assert:
+    that: monitoring_backup_age_version_result.stdout == monitoring_backup_age_version
+    fail_msg: "The monitoring backup age toolchain is not at the pinned version"
+
+- name: Verify the latest encrypted Azure backup
+  ansible.builtin.command: "{{ monitoring_backup_offsite_command }} --verify-latest"
+  register: monitoring_backup_offsite_verification
+  changed_when: false
+
+- name: Inspect the monitoring backup metric file
+  ansible.builtin.stat:
+    path: "{{ monitoring_backup_metrics_output }}"
+  register: monitoring_backup_metrics_file
+
+- name: Read the monitoring backup metric file
+  ansible.builtin.slurp:
+    path: "{{ monitoring_backup_metrics_output }}"
+  register: monitoring_backup_metrics_content
+
+- name: Read backup samples through node exporter
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9100/metrics
+    method: GET
+    status_code: 200
+    return_content: true
+    timeout: 10
+  register: monitoring_backup_node_metrics
+
+- name: Check local and offsite backup samples
+  ansible.builtin.assert:
+    that:
+      - monitoring_backup_metrics_file.stat.exists
+      - monitoring_backup_metrics_file.stat.mode == "0644"
+      - "'h0me_monitoring_backup_' + item + '{scope=\"local\"} ' in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'h0me_monitoring_backup_' + item + '{scope=\"offsite\"} ' in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'h0me_monitoring_backup_' + item + '{scope=\"local\"} ' in monitoring_backup_node_metrics.content"
+      - "'h0me_monitoring_backup_' + item + '{scope=\"offsite\"} ' in monitoring_backup_node_metrics.content"
+    fail_msg: "Local or offsite backup metrics are absent from the textfile or node exporter"
+  loop:
+    - last_success_timestamp_seconds
+    - last_attempt_timestamp_seconds
+    - last_attempt_success
+    - last_duration_seconds
+    - size_bytes
+
+- name: Check that backup metrics contain no sensitive metadata
+  ansible.builtin.assert:
+    that:
+      - "'sig=' not in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'AGE-SECRET-KEY' not in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'.tar.gz.age' not in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'/etc/' not in (monitoring_backup_metrics_content.content | b64decode)"
+      - "'de-muc-1/' not in (monitoring_backup_metrics_content.content | b64decode)"
+    fail_msg: "Backup metrics expose forbidden metadata"
+
+- name: Query backup attempt samples through Prometheus
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9090/api/v1/query?query=h0me_monitoring_backup_last_attempt_success"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: monitoring_backup_prometheus_samples
+
+- name: Check healthy local and offsite samples through Prometheus
+  ansible.builtin.assert:
+    that:
+      - monitoring_backup_prometheus_samples.json.data.result | length == 2
+      - (monitoring_backup_prometheus_samples.json.data.result | map(attribute='metric.scope') | sort) == ['local', 'offsite']
+      - (monitoring_backup_prometheus_samples.json.data.result | map(attribute='value') | map('last') | unique | list) == ['1']
+    fail_msg: "Prometheus does not report successful local and offsite backup attempts"
+
+- name: Query firing backup alerts
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9090/api/v1/query?query=ALERTS%7Balertname%3D~%22MonitoringBackup.%2A%22%2Calertstate%3D%22firing%22%7D"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: monitoring_backup_firing_alerts
+
+- name: Require a quiet backup alerting path
+  ansible.builtin.assert:
+    that: monitoring_backup_firing_alerts.json.data.result | length == 0
+    fail_msg: "One or more monitoring backup alerts are firing"

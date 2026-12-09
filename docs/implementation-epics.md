@@ -28,11 +28,15 @@ The laboratory targets describe intended roles and directions. They are not mand
 
 The current Munich deployment and planned Timișoara deployment provide geographic context for the epics. Current Munich hosts are `mgmt-01`, `cmp-01`, and `ceph-01`; `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03` remain planned. Simulated zone labels do not satisfy production availability requirements by themselves.
 
+## Completed cross-cutting operations
+
+The role-focused epics are complemented by completed **epic #56 — Monitoring backup and recovery**. Its linked tickets #57–#62 established recovery objectives, consistent Grafana/Alertmanager backups, fresh-history Prometheus recovery, encrypted Azure storage and retention, isolated and controlled restoration, and [operational metrics, alerts, dashboards, and runbooks](monitoring-backup-recovery.md). Full hardware-replacement RTO remains explicitly unmeasured; completion does not imply production-grade disaster recovery.
+
 ## Working with epics
 
 - Keep each epic focused on its data-center role and its relationship with the other roles.
 - Refine implementation work into smaller, linked issues with explicit dependencies, decisions, and acceptance criteria.
-- Use the project board as the current source of status; the initial state of every epic is `Todo`.
+- Use the project board as the current source of status; new epics start in `Todo` and move through the documented lifecycle.
 - Make repository changes on topic branches and submit them through pull requests using GitHub Flow.
 - Record important implementation decisions and limitations in the repository documentation rather than leaving them only in issue discussions.
 - Do not treat simulated host groups or a future second location as independent availability zones or regions until the required physical and operational independence actually exists.

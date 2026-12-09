@@ -1,0 +1,86 @@
+rule_files:
+  - /etc/prometheus/rules/host.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: MonitoringBackupFailed waits fifteen minutes and recovers
+    interval: 1m
+    input_series:
+      - series: 'h0me_monitoring_backup_last_attempt_success{hostname="mgmt-01",instance="192.168.1.208:9100",scope="local"}'
+        values: '1 0x20 1'
+      - series: 'h0me_monitoring_backup_last_attempt_success{hostname="mgmt-01",instance="192.168.1.208:9100",scope="offsite"}'
+        values: '1x22'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: MonitoringBackupFailed
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: MonitoringBackupFailed
+        exp_alerts:
+          - exp_labels:
+              hostname: mgmt-01
+              instance: 192.168.1.208:9100
+              scope: local
+              severity: warning
+            exp_annotations:
+              summary: "mgmt-01 local backup failed"
+              description: "The last local backup attempt on mgmt-01 has been unsuccessful for more than 15 minutes."
+              dashboard_url: "http://localhost:3000/d/h0me-backup-health/backup-health"
+      - eval_time: 22m
+        alertname: MonitoringBackupFailed
+        exp_alerts: []
+
+  - name: MonitoringBackupStale enforces the RPO without alerting for fresh offsite state
+    interval: 1m
+    input_series:
+      - series: 'h0me_monitoring_backup_last_success_timestamp_seconds{hostname="mgmt-01",instance="192.168.1.208:9100",scope="local"}'
+        values: '0x1532'
+      - series: 'h0me_monitoring_backup_last_success_timestamp_seconds{hostname="mgmt-01",instance="192.168.1.208:9100",scope="offsite"}'
+        values: '0+60x1532'
+    alert_rule_test:
+      - eval_time: 24h
+        alertname: MonitoringBackupStale
+        exp_alerts: []
+      - eval_time: 25h
+        alertname: MonitoringBackupStale
+        exp_alerts: []
+      - eval_time: 25h31m
+        alertname: MonitoringBackupStale
+        exp_alerts:
+          - exp_labels:
+              hostname: mgmt-01
+              instance: 192.168.1.208:9100
+              scope: local
+              severity: critical
+            exp_annotations:
+              summary: "mgmt-01 local backup is stale"
+              description: "The newest successful local backup on mgmt-01 has exceeded the 25-hour threshold for more than 30 minutes."
+              dashboard_url: "http://localhost:3000/d/h0me-backup-health/backup-health"
+
+  - name: MonitoringBackupMetricsMissing identifies only the management host without samples
+    interval: 1m
+    input_series:
+      - series: 'up{job="node",role="management",hostname="mgmt-01",instance="192.168.1.208:9100"}'
+        values: '1x32'
+      - series: 'up{job="node",role="management",hostname="mgmt-02",instance="192.168.1.206:9100"}'
+        values: '1x32'
+      - series: 'h0me_monitoring_backup_last_attempt_success{hostname="mgmt-01",instance="192.168.1.208:9100",scope="local"}'
+        values: '1x32'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: MonitoringBackupMetricsMissing
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: MonitoringBackupMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              hostname: mgmt-02
+              instance: 192.168.1.206:9100
+              job: node
+              role: management
+              severity: warning
+            exp_annotations:
+              summary: "Backup metrics are missing on mgmt-02"
+              description: "Prometheus has seen no backup-attempt samples for management host mgmt-02 for more than 30 minutes."
+              dashboard_url: "http://localhost:3000/d/h0me-backup-health/backup-health"

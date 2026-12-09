@@ -6,6 +6,64 @@
     update_cache: true
     cache_valid_time: 3600
 
+- name: Create the Prometheus rule directory
+  ansible.builtin.file:
+    path: /etc/prometheus/rules
+    state: directory
+    owner: root
+    group: prometheus
+    mode: "0755"
+
+- name: Create the Prometheus test directory
+  ansible.builtin.file:
+    path: /etc/prometheus/tests
+    state: directory
+    owner: root
+    group: prometheus
+    mode: "0755"
+
+- name: Configure bare-metal alert rules
+  ansible.builtin.template:
+    src: host-alerts.yml.j2
+    dest: /etc/prometheus/rules/host.yml
+    owner: root
+    group: prometheus
+    mode: "0640"
+  notify: Restart Prometheus
+
+- name: Install the synthetic alert tests
+  ansible.builtin.copy:
+    src: host-alerts.test.yml
+    dest: /etc/prometheus/tests/host-alerts.test.yml
+    owner: root
+    group: prometheus
+    mode: "0640"
+
+- name: Install the synthetic backup alert tests
+  ansible.builtin.copy:
+    src: backup-alerts.test.yml
+    dest: /etc/prometheus/tests/backup-alerts.test.yml
+    owner: root
+    group: prometheus
+    mode: "0640"
+
+- name: Install the availability SLI tests
+  ansible.builtin.copy:
+    src: availability-sli.test.yml
+    dest: /etc/prometheus/tests/availability-sli.test.yml
+    owner: root
+    group: prometheus
+    mode: "0640"
+
+- name: Configure the Prometheus listener
+  ansible.builtin.template:
+    src: prometheus-default.j2
+    dest: /etc/default/prometheus
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Prometheus
+
 - name: Configure Prometheus host scraping
   ansible.builtin.template:
     src: prometheus.yml.j2
@@ -14,6 +72,31 @@
     group: prometheus
     mode: "0640"
   notify: Restart Prometheus
+
+- name: Validate the Prometheus configuration
+  ansible.builtin.command: promtool check config /etc/prometheus/prometheus.yml
+  register: prometheus_apply_config_check
+  changed_when: false
+
+- name: Validate the bare-metal alert rules
+  ansible.builtin.command: promtool check rules /etc/prometheus/rules/host.yml
+  register: prometheus_apply_rule_check
+  changed_when: false
+
+- name: Run the synthetic alert tests
+  ansible.builtin.command: promtool test rules /etc/prometheus/tests/host-alerts.test.yml
+  register: prometheus_apply_rule_tests
+  changed_when: false
+
+- name: Run the synthetic backup alert tests
+  ansible.builtin.command: promtool test rules /etc/prometheus/tests/backup-alerts.test.yml
+  register: prometheus_apply_backup_rule_tests
+  changed_when: false
+
+- name: Run the availability SLI tests
+  ansible.builtin.command: promtool test rules /etc/prometheus/tests/availability-sli.test.yml
+  register: prometheus_apply_availability_sli_tests
+  changed_when: false
 
 - name: Enable Prometheus
   ansible.builtin.service:

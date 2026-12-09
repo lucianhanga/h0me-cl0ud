@@ -1,0 +1,19 @@
+---
+monitoring_backup_directory: /var/lib/h0me-cl0ud/backups
+monitoring_backup_command: /usr/local/sbin/h0me-monitoring-backup
+monitoring_backup_schedule: "*-*-* 02:17:00"
+monitoring_backup_max_age_seconds: 90000
+monitoring_backup_age_version: v1.4.0
+monitoring_backup_age_download_url: "https://dl.filippo.io/age/v1.4.0?for=linux/amd64"
+monitoring_backup_age_checksum: "sha256:63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"
+monitoring_backup_age_directory: /usr/local/lib/h0me-cl0ud/age-v1.4.0/age
+monitoring_backup_age_command: /usr/local/lib/h0me-cl0ud/age-v1.4.0/age/age
+monitoring_backup_azure_container_url: "https://h0mecl0ud.blob.core.windows.net/h0me-cl0ud-backups"
+monitoring_backup_azure_sas_path: /etc/h0me-cl0ud/monitoring-backup/azure-backup.sas
+monitoring_backup_age_recipient_path: /etc/h0me-cl0ud/monitoring-backup/backup-recipient
+monitoring_backup_offsite_command: /usr/local/sbin/h0me-monitoring-offsite
+monitoring_backup_restore_command: /usr/local/sbin/h0me-monitoring-restore
+monitoring_backup_offsite_schedule: "*-*-* 02:37:00"
+monitoring_backup_offsite_max_age_seconds: 90000
+monitoring_backup_metrics_command: /usr/local/sbin/h0me-monitoring-backup-metrics
+monitoring_backup_metrics_output: /var/lib/h0me-cl0ud/metrics/monitoring-backup.prom

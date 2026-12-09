@@ -1,0 +1,861 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": false,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [
+    {
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Host overview",
+      "type": "link",
+      "url": "/d/h0me-bare-metal-hosts"
+    },
+    {
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Cloud health",
+      "type": "link",
+      "url": "/d/h0me-cloud-health"
+    },
+    {
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Full host details",
+      "type": "link",
+      "url": "/d/h0me-node-exporter-full?var-node=$detail_hostname&var-job=node&var-ds_prometheus=prometheus"
+    }
+  ],
+  "panels": [
+    {
+      "description": "Load average divided by each host's CPU core count. Values above 1 indicate sustained saturation.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "expr": "node_load1{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / on(hostname) group_left() count by (hostname) (node_cpu_seconds_total{job=\"node\",mode=\"idle\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+          "legendFormat": "{{hostname}} 1 minute",
+          "refId": "A"
+        },
+        {
+          "expr": "node_load5{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / on(hostname) group_left() count by (hostname) (node_cpu_seconds_total{job=\"node\",mode=\"idle\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+          "legendFormat": "{{hostname}} 5 minutes",
+          "refId": "B"
+        },
+        {
+          "expr": "node_load15{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} / on(hostname) group_left() count by (hostname) (node_cpu_seconds_total{job=\"node\",mode=\"idle\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+          "legendFormat": "{{hostname}} 15 minutes",
+          "refId": "C"
+        }
+      ],
+      "title": "Load per CPU core",
+      "type": "timeseries"
+    },
+    {
+      "description": "Percentage of time tasks are stalled waiting for CPU, memory, or I/O resources.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "expr": "100 * rate(node_pressure_cpu_waiting_seconds_total{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])",
+          "legendFormat": "{{hostname}} CPU",
+          "refId": "A"
+        },
+        {
+          "expr": "100 * rate(node_pressure_memory_waiting_seconds_total{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])",
+          "legendFormat": "{{hostname}} memory",
+          "refId": "B"
+        },
+        {
+          "expr": "100 * rate(node_pressure_io_waiting_seconds_total{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])",
+          "legendFormat": "{{hostname}} I/O",
+          "refId": "C"
+        }
+      ],
+      "title": "Pressure stall",
+      "type": "timeseries"
+    },
+    {
+      "description": "Swap space currently in use. Sustained swap activity can indicate memory pressure.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "expr": "node_memory_SwapTotal_bytes{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} - node_memory_SwapFree_bytes{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+          "legendFormat": "{{hostname}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Swap used",
+      "type": "timeseries"
+    },
+    {
+      "description": "Percentage of time each disk spends processing I/O requests.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "max": 100,
+          "min": 0,
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "expr": "100 * rate(node_disk_io_time_seconds_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])",
+          "legendFormat": "{{hostname}} {{device}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Disk utilization",
+      "type": "timeseries"
+    },
+    {
+      "description": "Average seconds per completed read or write operation. Idle periods without operations are omitted.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "expr": "(rate(node_disk_read_time_seconds_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval]) > 0)) > 0",
+          "legendFormat": "{{hostname}} {{device}} read",
+          "refId": "A"
+        },
+        {
+          "expr": "(rate(node_disk_write_time_seconds_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval]) > 0)) > 0",
+          "legendFormat": "{{hostname}} {{device}} write",
+          "refId": "B"
+        }
+      ],
+      "title": "Disk latency per operation",
+      "type": "timeseries"
+    },
+    {
+      "description": "Completed read and write operations per second for each disk.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "iops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "expr": "rate(node_disk_reads_completed_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])",
+          "legendFormat": "{{hostname}} {{device}} read",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(node_disk_writes_completed_total{job=\"node\",device!~\"loop.*|ram.*\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])",
+          "legendFormat": "{{hostname}} {{device}} write",
+          "refId": "B"
+        }
+      ],
+      "title": "Disk IOPS",
+      "type": "timeseries"
+    },
+    {
+      "description": "Network packets dropped or reported with errors per second, separated by interface and direction.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "pps"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "expr": "rate(node_network_receive_errs_total{job=\"node\",device!=\"lo\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])",
+          "legendFormat": "{{hostname}} {{device}} receive errors",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(node_network_transmit_errs_total{job=\"node\",device!=\"lo\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])",
+          "legendFormat": "{{hostname}} {{device}} transmit errors",
+          "refId": "B"
+        },
+        {
+          "expr": "rate(node_network_receive_drop_total{job=\"node\",device!=\"lo\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])",
+          "legendFormat": "{{hostname}} {{device}} receive drops",
+          "refId": "C"
+        },
+        {
+          "expr": "rate(node_network_transmit_drop_total{job=\"node\",device!=\"lo\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[$__rate_interval])",
+          "legendFormat": "{{hostname}} {{device}} transmit drops",
+          "refId": "D"
+        }
+      ],
+      "title": "Network errors and drops",
+      "type": "timeseries"
+    },
+    {
+      "description": "Hardware temperature sensors available through the host's hwmon drivers.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "expr": "node_hwmon_temp_celsius{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+          "legendFormat": "{{hostname}} {{chip}} {{sensor}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Hardware temperatures",
+      "type": "timeseries"
+    },
+    {
+      "description": "Whether the kernel reports that its clock is synchronized.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "red",
+                  "text": "Not synchronized"
+                },
+                "1": {
+                  "color": "green",
+                  "text": "Synchronized"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "expr": "node_timex_sync_status{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+          "legendFormat": "{{hostname}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Clock synchronization",
+      "type": "stat"
+    },
+    {
+      "description": "Active state of common host services and management-only Prometheus/Grafana services. Missing role-specific units are not failures.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "red",
+                  "text": "Not active"
+                },
+                "1": {
+                  "color": "green",
+                  "text": "Active"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 32
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "expr": "node_systemd_unit_state{job=\"node\",state=\"active\",name=~\"chrony.service|prometheus.service|grafana-server.service|prometheus-node-exporter.service|ssh.service|smartmontools.service|sysstat.service|unattended-upgrades.service\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+          "legendFormat": "{{hostname}} {{name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Service health",
+      "type": "stat"
+    },
+    {
+      "description": "SMART overall health for each detected SATA or NVMe device. Zero means unhealthy or unconfirmed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "red",
+                  "text": "Check disk"
+                },
+                "1": {
+                  "color": "green",
+                  "text": "Healthy"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 0,
+        "y": 40
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "expr": "h0me_host_smart_healthy{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+          "legendFormat": "{{hostname}} {{device}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SMART disk health",
+      "type": "stat"
+    },
+    {
+      "description": "Whether the operating system reports that a reboot is required.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "green",
+                  "text": "No reboot required"
+                },
+                "1": {
+                  "color": "orange",
+                  "text": "Reboot required"
+                }
+              },
+              "type": "value"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 8,
+        "y": 40
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "expr": "h0me_host_reboot_required{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+          "legendFormat": "{{hostname}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Reboot status",
+      "type": "stat"
+    },
+    {
+      "description": "Packages reported by a simulation using the local APT cache. No package lists or packages are changed by collection.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 16,
+        "y": 40
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "expr": "h0me_host_pending_updates{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+          "legendFormat": "{{hostname}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Pending package updates",
+      "type": "stat"
+    },
+    {
+      "description": "Age of the latest completed host-health collection. Values above 300 seconds indicate stale data.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "expr": "time() - h0me_host_metrics_last_run_timestamp_seconds{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+          "legendFormat": "{{hostname}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Health collector age",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 42,
+  "tags": [
+    "bare-metal",
+    "resources",
+    "prometheus"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(up{job=\"node\"}, hostname)",
+        "includeAll": true,
+        "label": "Host",
+        "multi": true,
+        "name": "hostname",
+        "options": [],
+        "query": {
+          "query": "label_values(up{job=\"node\"}, hostname)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(up{job=\"node\",hostname=~\"$hostname\"}, region)",
+        "includeAll": true,
+        "label": "Region",
+        "multi": true,
+        "name": "region",
+        "options": [],
+        "query": {
+          "query": "label_values(up{job=\"node\",hostname=~\"$hostname\"}, region)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\"}, availability_zone)",
+        "includeAll": true,
+        "label": "Availability zone",
+        "multi": true,
+        "name": "availability_zone",
+        "options": [],
+        "query": {
+          "query": "label_values(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\"}, availability_zone)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(up{job=\"node\"}, hostname)",
+        "includeAll": false,
+        "label": "Detail host",
+        "multi": false,
+        "name": "detail_hostname",
+        "options": [],
+        "query": {
+          "query": "label_values(up{job=\"node\"}, hostname)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Bare-metal resources",
+  "uid": "h0me-bare-metal-resources",
+  "version": 1,
+  "weekStart": ""
+}

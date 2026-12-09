@@ -1,0 +1,25 @@
+[Unit]
+Description=Create a verified local monitoring backup
+After=grafana-server.service prometheus-alertmanager.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart={{ monitoring_backup_command }}
+ExecStopPost=-{{ monitoring_backup_metrics_command }}
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths={{ monitoring_backup_directory }}
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true

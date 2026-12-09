@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+output_dir=${H0ME_METRICS_DIR:-/var/lib/h0me-cl0ud/metrics}
+output_file="$output_dir/health.prom"
+temporary_file=$(mktemp "$output_dir/.health.prom.XXXXXX") || exit 1
+trap 'rm -f "$temporary_file"' EXIT
+chmod 0644 "$temporary_file"
+
+{
+  printf '%s\n' '# HELP h0me_host_smart_healthy SMART overall health result (1 healthy, 0 unhealthy or unconfirmed).'
+  printf '%s\n' '# TYPE h0me_host_smart_healthy gauge'
+  smartctl --scan-open 2>/dev/null | while IFS= read -r scan; do
+    scan=${scan%%#*}
+    [ -n "${scan//[[:space:]]/}" ] || continue
+    set -- $scan
+    device=$1
+    health_output=$(smartctl -H "$device" 2>/dev/null || true)
+    healthy=0
+    if [[ "$health_output" == *"result: PASSED"* || "$health_output" == *"Health Status: OK"* ]]; then
+      healthy=1
+    fi
+    printf 'h0me_host_smart_healthy{device="%s"} %s\n' "$device" "$healthy"
+  done
+
+  printf '%s\n' '# HELP h0me_host_reboot_required Whether a package update requests a reboot.'
+  printf '%s\n' '# TYPE h0me_host_reboot_required gauge'
+  reboot_required=0
+  [ -f /var/run/reboot-required ] && reboot_required=1
+  printf 'h0me_host_reboot_required %s\n' "$reboot_required"
+
+  printf '%s\n' '# HELP h0me_host_pending_updates Packages reported by the local APT cache simulation.'
+  printf '%s\n' '# TYPE h0me_host_pending_updates gauge'
+  pending_updates=$(apt-get -s upgrade 2>/dev/null | awk '/^Inst / { count += 1 } END { print count + 0 }')
+  printf 'h0me_host_pending_updates %s\n' "$pending_updates"
+
+  printf '%s\n' '# HELP h0me_host_metrics_last_run_timestamp_seconds Unix time of the latest completed collection.'
+  printf '%s\n' '# TYPE h0me_host_metrics_last_run_timestamp_seconds gauge'
+  printf 'h0me_host_metrics_last_run_timestamp_seconds %s\n' "$(date +%s)"
+} > "$temporary_file"
+
+mv "$temporary_file" "$output_file"
+trap - EXIT

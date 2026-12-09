@@ -94,3 +94,45 @@
     owner: root
     group: root
     mode: "0755"
+
+- name: Create the host metrics directory
+  ansible.builtin.file:
+    path: /var/lib/h0me-cl0ud/metrics
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the host metrics collector
+  ansible.builtin.copy:
+    src: h0me-host-metrics
+    dest: /usr/local/sbin/h0me-host-metrics
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Run host metrics collection
+
+- name: Configure the host metrics service
+  ansible.builtin.template:
+    src: h0me-host-metrics.service.j2
+    dest: /etc/systemd/system/h0me-host-metrics.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Run host metrics collection
+
+- name: Configure the host metrics timer
+  ansible.builtin.template:
+    src: h0me-host-metrics.timer.j2
+    dest: /etc/systemd/system/h0me-host-metrics.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart host metrics timer
+
+- name: Enable periodic host metrics collection
+  ansible.builtin.systemd:
+    name: h0me-host-metrics.timer
+    daemon_reload: true
+    enabled: true
+    state: started

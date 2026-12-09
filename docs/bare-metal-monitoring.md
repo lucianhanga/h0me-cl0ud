@@ -2,21 +2,30 @@
 
 The current monitoring baseline collects operating-system and hardware-adjacent metrics from every current bare-metal host before that host is specialized for management, compute, or Ceph services. It has been deployed and verified on `mgmt-01`, `cmp-01`, and `ceph-01`.
 
-This is a metrics pipeline, not a centralized logging, tracing, alerting, or highly available observability system.
+This baseline provides metrics, dashboards, and internal alert routing. It is not centralized logging, tracing, external notification delivery, or a highly available observability system.
 
-The verified deployment uses node exporter `1.7.0-1ubuntu0.3` and Prometheus `2.45.3+ds-2ubuntu0.3`. The [release manifest](../releases/manifest.yml) records these versions and their deployment hosts in `cloud-2026.12.1`.
+The verified deployment uses node exporter `1.7.0-1ubuntu0.3`, Prometheus `2.45.3+ds-2ubuntu0.3`, Alertmanager `0.26.0+ds-1ubuntu0.3`, and Grafana OSS `13.3.2`. The [release manifest](../releases/manifest.yml) records versions and deployment hosts for the current cloud release.
 
 ## Architecture and data flow
 
 ```text
 mgmt-01  -- node exporter :9100 --+
-cmp-01   -- node exporter :9100 --+--> Prometheus on mgmt-01 :9090
-ceph-01  -- node exporter :9100 --+    scrapes every 15 seconds
+cmp-01   -- node exporter :9100 --+--> Prometheus  127.0.0.1:9090
+ceph-01  -- node exporter :9100 --+       |              |
+                                          v              +--> Alertmanager  127.0.0.1:9093
+                                     Grafana  127.0.0.1:3000         |
+                                                ^                  |
+                                                +------------------+
+
+Operator laptop -- SSH local forwarding --> Grafana, Prometheus, and Alertmanager on mgmt-01
 ```
 
 - The `node_exporter` Ansible role installs Ubuntu's `prometheus-node-exporter` package on every host in the inventory's `current` group. The exporter listens on TCP port `9100` and exposes host metrics over HTTP.
-- The `prometheus` Ansible role installs Prometheus on hosts in `management:&current`. Currently that is only `mgmt-01`. Prometheus listens on TCP port `9090` and scrapes every current host under the `node` job.
-- `playbooks/site.yml` applies the common baseline first, then node exporter, then Prometheus. Inventory changes therefore control both host onboarding and scrape membership.
+- The `prometheus` Ansible role installs Prometheus on hosts in `management:&current`. Currently that is only `mgmt-01`. Prometheus scrapes every current host under the `node` job every 15 seconds and adds `hostname`, `role`, `region`, and `availability_zone` labels from inventory.
+- The `alertmanager` role installs Alertmanager on current management hosts. Prometheus sends grouped alerts to `http://127.0.0.1:9093`; the `null` receiver intentionally sends no external notifications.
+- The `grafana` role installs Grafana OSS on `management:&current` after Prometheus and Alertmanager. Grafana queries Prometheus at `http://127.0.0.1:9090` and Alertmanager at `http://127.0.0.1:9093` and visualizes the same inventory labels.
+- Prometheus listens on `127.0.0.1:9090`, Grafana on `127.0.0.1:3000`, and Alertmanager on `127.0.0.1:9093`. Their browser interfaces are not exposed on the LAN; operators reach them through SSH local port forwarding.
+- `playbooks/site.yml` applies the common baseline first, then node exporter, Prometheus, Alertmanager, and Grafana. Inventory changes therefore control host onboarding, scrape membership, labels, and dashboard variables.
 - Planned hosts are neither contacted by the playbooks nor included as scrape targets. They become eligible only after an intentional inventory transition to `current`.
 
 Prometheus records time-series data for CPU, memory, load, filesystems, disks, network interfaces, and other host state. The exact available series depend on the enabled collectors and host hardware.
@@ -26,6 +35,8 @@ The monitoring tools complement each other:
 | Tool | Purpose |
 | --- | --- |
 | Prometheus and node exporter | Continuous time-series collection and PromQL queries |
+| Grafana | Provisioned dashboards and interactive exploration through the Prometheus data source |
+| Alertmanager | Alert grouping, active/resolved state, and silences without external notification delivery |
 | `h0me-host health HOST` | On-demand operator summary, including SMART/NVMe and sensor output |
 | `sysstat` | Local historical system-activity collection |
 | `journald` | Local persistent service and system logs |
@@ -34,10 +45,10 @@ The baseline does not yet add Ceph, OpenStack, application, or virtual-machine-s
 
 ## Apply or update monitoring
 
-Run these commands from the `ansible/` directory. Use one current host as the canary before expanding to all current hosts:
+Run these commands from the `ansible/` directory. Use the management host as the canary for monitoring-server changes before expanding to all current hosts:
 
 ```bash
-./h0me-host site cmp-01
+./h0me-host site mgmt-01
 ./h0me-host site all
 ```
 
@@ -53,61 +64,323 @@ The wrapper targets only current inventory hosts. See the [Ansible operations gu
 ./h0me-host audit all
 ```
 
-Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, and the assigned cloud release. It does not change host configuration.
+Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, assigned cloud release, health-metrics timer, generated metric file, and textfile export. On `mgmt-01` it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, host-health freshness, local Grafana health and authentication, loopback listeners, all four provisioned dashboards, and Grafana-to-Prometheus queries. It does not change host configuration.
 
 After a reviewed change to the inventory's `cloud_release`, first run `./h0me-host apply all` to update the host release records. The audit intentionally reports a stale record until the hosts have converged.
 
-### 2. Check exporter and Prometheus endpoints
+### 2. Check the exporter endpoints
 
 ```bash
 curl -fsS http://192.168.1.202:9100/metrics >/dev/null
 curl -fsS http://192.168.1.204:9100/metrics >/dev/null
 curl -fsS http://192.168.1.208:9100/metrics >/dev/null
-curl -fsS http://192.168.1.208:9090/-/ready
 ```
 
-These checks prove that the endpoints respond. They do not replace checking Prometheus's scrape health.
+These checks prove that the exporters respond. They do not replace checking Prometheus's scrape health.
 
-### 3. Check every Prometheus scrape target
+### 3. Forward the management interfaces through SSH
 
-Open **http://192.168.1.208:9090/classic/targets** and confirm that all three `node` targets are `UP`.
-
-The installed Prometheus 2.45 package serves the classic targets page at `/classic/targets`; `/targets` returns 404 on this deployment. For scripts, use the API instead of scraping the HTML UI:
+Run this shortcut from the `ansible/` directory and keep the session open while using the browser interfaces:
 
 ```bash
-curl -fsS http://192.168.1.208:9090/api/v1/targets |
-  jq -r '.data.activeTargets[] | select(.labels.job == "node") | "\(.labels.instance) \(.health)"'
+./h0me-host tunnel
 ```
 
-The output must contain `192.168.1.202:9100`, `192.168.1.204:9100`, and `192.168.1.208:9100`, each marked `up`. No planned-host address should appear.
+The wrapper defaults to `mgmt-01`, reads its address from inventory, and opens forwarding-only SSH connections for Grafana, Prometheus, and Alertmanager using the configured private key. `./h0me-host tunnel HOSTNAME` selects another current management host; non-management, unknown, and planned hosts are rejected. All destination `127.0.0.1` addresses are evaluated on the management host; the matching browser addresses below are evaluated on your laptop. Direct access to ports `3000`, `9090`, and `9093` on `192.168.1.208` is intentionally unavailable. Press Ctrl+C to close all tunnels.
 
-### 4. Confirm useful metrics are being stored
+### 4. Check every Prometheus scrape target
 
-Use the Prometheus query interface or API with queries such as:
+Open **http://localhost:9090/classic/targets** and confirm that all three `node` targets are `UP`. The installed Prometheus 2.45 package returns 404 at `/targets`; use the classic UI path or the API.
 
-- `up{job="node"}` — scrape health for each host;
-- `node_cpu_seconds_total` — CPU time by core and mode;
-- `node_memory_MemAvailable_bytes` — available memory;
-- `node_filesystem_avail_bytes` — filesystem capacity; and
-- `node_network_receive_bytes_total` — received network traffic.
+```bash
+curl -fsS http://localhost:9090/api/v1/targets |
+  jq -r '.data.activeTargets[] | select(.labels.job == "node") | "\(.labels.hostname) \(.labels.role) \(.labels.region) \(.labels.availability_zone) \(.health)"'
+```
 
-For example, this API query returns one current `up` value per scrape target:
+The output must contain `mgmt-01`, `cmp-01`, and `ceph-01` with their inventory roles, regions, and zones, each marked `up`. No planned hostname should appear.
+
+For a PromQL check, this query returns one current `up` value per scrape target:
 
 ```bash
 curl -fsS --get --data-urlencode 'query=up{job="node"}' \
-  http://192.168.1.208:9090/api/v1/query |
-  jq -r '.data.result[] | "\(.metric.instance) \(.value[1])"'
+  http://localhost:9090/api/v1/query |
+  jq -r '.data.result[] | "\(.metric.hostname) \(.value[1])"'
 ```
 
-All current instances must have the value `1`.
+All current hostnames must have the value `1`.
+
+### 5. Open the bare-metal Grafana dashboard
+
+Open **http://localhost:3000**. Sign in as `admin` with the initial password retained in the management host's protected configuration. Retrieve it only through an SSH session and do not paste it into tickets, logs, or Git:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  "sudo sed -n 's/^admin_password = //p' /etc/grafana/grafana.ini"
+```
+
+In the **Bare metal** folder, open **Bare-metal hosts**. The dashboard provides:
+
+- host, region, and availability-zone selectors;
+- scrape availability and uptime;
+- CPU and memory utilization;
+- root filesystem space and inode utilization;
+- disk and network throughput;
+- clock offset;
+- a red/green host-availability state timeline;
+- availability percentage, approximate downtime, and observed nines over the selected range; and
+- instant boot uptime and reboot counts from `node_boot_time_seconds`.
+
+For detailed diagnosis, follow the dashboard's **Resource details** link or open **Bare-metal resources** directly at **http://localhost:3000/d/h0me-bare-metal-resources/bare-metal-resources**. This second view follows the [USE method](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/best-practices/) for infrastructure resources and provides:
+
+- load per CPU core and CPU/memory/I/O pressure;
+- swap usage;
+- disk utilization, latency, and IOPS;
+- network errors and drops;
+- hardware temperatures;
+- clock synchronization;
+- common and management-specific service health;
+- SMART disk health;
+- reboot-required status;
+- pending package updates; and
+- host-health collector age.
+
+The **Host overview** link returns to the first dashboard. Links preserve the selected time range and host, region, and zone variables. The resource dashboard queries only metrics verified on the current hosts; missing role-specific services are expected rather than shown as failures.
+
+Grafana health is available at `http://localhost:3000/api/health`. Its Prometheus data source uses `http://127.0.0.1:9090` on `mgmt-01`, not on the operator laptop.
+
+The dashboards and data source are owned by Ansible file provisioning. UI edits are disabled; change the dashboard JSON in `ansible/roles/grafana/files/` or the provisioning templates through Git and apply `site mgmt-01` again.
+
+## Dashboard hierarchy and executive cloud health
+
+Use the linked hierarchy for progressively deeper diagnosis:
+
+```text
+Cloud health -> Bare-metal hosts -> Bare-metal resources -> Node Exporter Full
+```
+
+### Cloud health
+
+Open **http://localhost:3000/d/h0me-cloud-health/cloud-health** for the executive view. It uses essential tiles rather than an arbitrary composite score.
+
+Global tiles show hosts UP, total hosts, current availability, critical/warning alerts, disks requiring attention, hosts requiring reboot, hosts with pending updates, and active Prometheus/Alertmanager/Grafana services. Alert/problem tiles return numeric zero instead of disappearing when everything is healthy.
+
+Reusable host tiles show UP/DOWN status, firing alerts, CPU, memory, and root filesystem utilization. A repeated row titled with the hostname contains the five tiles for each selected host, so one definition covers every current and future host without overlapping panels. Global and host tiles honor the host, region, and zone selectors.
+
+### Individual host details
+
+Open **http://localhost:3000/d/h0me-node-exporter-full/node-exporter-full** for deep diagnostics. This is [Node Exporter Full](https://grafana.com/grafana/dashboards/1860-node-exporter-full/), community dashboard ID 1860, pinned at revision 42. The provisioned copy retains its panel structure and source attribution, but its **Host** selector uses the existing `hostname` label rather than raw IP:port instances.
+
+The process collector is enabled on every current host for this view. It exposes aggregate process counts and state, never command lines or process arguments. Hardware-dependent or unavailable-collector sections can legitimately show no data; they are not converted to healthy zeroes. The current compatibility check parsed all 270 distinct template expressions successfully, with 247 returning current data after deployment.
+
+Dashboard links preserve time. The custom dashboards provide a separate single-select **Detail host** variable for Node Exporter Full, so **Full host details** works even when the multi-select **Host** variable is set to All or several hosts. The destination's `node` variable receives `detail_hostname`; returning to the custom views maps that one host back to `hostname`. UI edits remain disabled; all dashboards are provisioned from version-controlled JSON.
+
+## Availability history semantics
+
+Prometheus generates one `h0me_host:availability` recording rule per current host. The normalized SLI has only host, role, region, and zone labels and evaluates every 15 seconds:
+
+- **1 / UP** means the configured node target was scraped successfully.
+- **0 / DOWN** means the scrape explicitly failed **or no `up` series existed**. An `absent()`-gated fallback produces zero only when the series is missing, avoiding duplicate samples while ensuring reboots do not disappear as uncounted gaps.
+
+The **Host availability history** timeline and all selected-range calculations use this normalized SLI rather than raw `up`. Planned hosts have no recording rule. SLI history begins when the recording group is deployed; earlier raw samples are not backfilled.
+
+The dashboard uses the same `$__range` for all three calculations:
+
+```promql
+availability_percent = 100 * avg_over_time(h0me_host:availability{...}[$__range])
+downtime_seconds = sum_over_time((1 - h0me_host:availability{...})[$__range:15s]) * 15
+nines = -log10(1 - avg_over_time(h0me_host:availability{...}[$__range]))
+```
+
+Examples for exactly 60 seconds of observed downtime:
+
+| Window | Availability | Observed nines |
+| --- | --- | --- |
+| 24 hours | 99.930556% | 3.16 |
+| 30 days | 99.997685% | 4.64 |
+
+A perfect observed window can display **Perfect (observed)** or `+Inf`. That means zero downtime was observed in the selected data; it does **not** claim infinite real-world availability. Very short events are approximate at the 15-second scrape/evaluation resolution, and network or Prometheus failures can make a host unavailable even when its OS is running. This is a laboratory scrape-based SLI, not a user-facing cloud SLA or proof of application health.
+
+**Uptime** is independent of the SLI. Both host dashboards now use instant `time() - node_boot_time_seconds` queries, so the value resets after a detected boot. **Reboots in selected range** uses `changes(node_boot_time_seconds[$__range])`; it can detect a boot-time change even when a short reboot is difficult to measure precisely through scrapes.
+
+For an optional manual check, select `cmp-01` and a one-hour range, note uptime/downtime/nines, then follow the [Level 3 reboot procedure](#level-3--intrusive-with-host-interruption). Use `systemctl reboot`, never shutdown. After the target returns, uptime should be small, reboot count should increase, and availability/downtime/nines should reflect the observed interruption at scrape resolution. Do not perform this test on `mgmt-01` or a storage host with quorum/data-at-risk concerns.
+
+The current Prometheus binary documents a default retention of 15 days, and Ansible now sets it explicitly with `--storage.tsdb.retention.time=15d`. The audit checks both configured and runtime retention, successful configuration reload, zero reported storage corruption, and disabled admin/lifecycle APIs. Retention is a bounded local metrics policy, not a backup or long-term archive; disaster recovery intentionally starts with fresh history as defined in [Monitoring backup and recovery](monitoring-backup-recovery.md#prometheus-history-decision).
+
+## Host health collection
+
+Every current host runs `/usr/local/sbin/h0me-host-metrics` after boot and every two minutes through `h0me-host-metrics.timer`. The collector writes `/var/lib/h0me-cl0ud/metrics/health.prom` using a temporary file in the same directory followed by an atomic rename, so node exporter never reads a partially written file. Node exporter enables its textfile collector on that directory.
+
+| Metric | Meaning |
+| --- | --- |
+| `h0me_host_smart_healthy{device="..."}` | 1 for a recognized healthy SMART result; 0 for unhealthy or unconfirmed |
+| `h0me_host_reboot_required` | 1 when `/var/run/reboot-required` exists; otherwise 0 |
+| `h0me_host_pending_updates` | Packages reported by `apt-get -s upgrade` using the local APT cache |
+| `h0me_host_metrics_last_run_timestamp_seconds` | Unix timestamp of the latest completed collection |
+
+SMART collection uses smartctl's overall-health result for every detected device and supports SATA and NVMe devices. The current hosts expose SATA disks and no NVMe devices, so there is deliberately no empty NVMe-utilization panel. Device paths are runtime-local labels; no serial number, MAC address, WWN, or other sensitive hardware identifier is exported as a label.
+
+APT simulation does not refresh package lists, install packages, or change package state. Pending-update counts therefore depend on the local cache maintained by the normal unattended-upgrades process. Collection makes no external call and does not interrupt workloads.
+
+To request an immediate collection without waiting for the timer, run:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 \
+  'sudo systemctl start h0me-host-metrics.service'
+```
+
+The audit requires fresh timestamps no more than 300 seconds old on every current host. The Grafana **Bare-metal resources** dashboard shows collector age, and a value above 300 seconds indicates stale data. No alert is generated merely because updates or a reboot are pending.
+
+## Backup health visibility
+
+The **Backup health** dashboard at http://localhost:3000/d/h0me-backup-health/backup-health shows local and Azure backup age, attempt status, recovery-point size, duration, firing-alert count, and history. It uses event-driven samples collected after each backup service and node exporter's existing textfile collector. No credential, object name, checksum, or backup content is exported.
+
+Prometheus continuously evaluates backup age, so a stale alert can develop between backup events. See [Monitoring backup and recovery](monitoring-backup-recovery.md#operational-monitoring-and-viewing-guide) for metric definitions, exact thresholds, terminal commands, and alert-response runbooks.
+
+## Alert rules and delivery
+
+Prometheus loads `ansible/roles/prometheus/templates/host-alerts.yml.j2` into `/etc/prometheus/rules/host.yml` and evaluates the rules every 15 seconds. Alert annotations link to the relevant provisioned dashboard through the operator's Grafana tunnel.
+
+| Alert | Condition | Fires after | Severity |
+| --- | --- | --- | --- |
+| `HostDown` | A current node-exporter target is down | 2 minutes | Critical |
+| `HostMetricsMissing` | A current host has no `up` series at all | 5 minutes | Critical |
+| `RootFilesystemSpaceLow` | Root filesystem utilization exceeds 85% | 15 minutes | Warning |
+| `RootFilesystemInodeLow` | Root filesystem inode utilization exceeds 85% | 15 minutes | Warning |
+| `ClockNotSynchronized` | The kernel clock is not synchronized | 2 minutes | Critical |
+| `HostServiceFailed` | A systemd unit reports failed state | 2 minutes | Critical |
+| `PrometheusScrapeFailing` | Prometheus cannot scrape its own local metrics | 2 minutes | Critical |
+| `MonitoringBackupFailed` | A local/offsite backup attempt is unsuccessful | 15 minutes | Warning |
+| `MonitoringBackupStale` | A local/offsite last success exceeds 25 hours | 30 minutes beyond the threshold | Critical |
+| `MonitoringBackupMetricsMissing` | A management target has no backup samples | 30 minutes | Warning |
+
+`HostMetricsMissing` is generated separately for each current host using `absent()`. This catches a newly admitted host that has never produced an `up` series. Planned hosts are not included.
+
+Alertmanager groups alerts by `alertname` and `hostname`, waits 30 seconds before grouping a notification, and uses a receiver named `null`. **No email, chat, webhook, or other external notification is sent.** Alerts remain visible in Prometheus, Alertmanager, and Grafana. An external channel requires a separate reviewed configuration and secret-handling design.
+
+`PrometheusScrapeFailing` detects a failed self-scrape while Prometheus is running. A completely stopped Prometheus cannot deliver an alert about itself; external black-box monitoring remains future work.
+
+### View alerts
+
+Start or restart the tunnel after updating the wrapper:
+
+```bash
+cd ansible
+./h0me-host tunnel
+```
+
+- **Prometheus alerts:** http://localhost:9090/classic/alerts
+- **Alertmanager:** http://localhost:9093
+- **Grafana Alerting:** http://localhost:3000/alerting
+- **Grafana Backup health:** http://localhost:3000/d/h0me-backup-health/backup-health
+
+In Grafana, choose the provisioned **Alertmanager** data source to inspect alerts and manage silences. Prometheus Alertmanager contact points and notification policies are read-only in Grafana; this deployment manages them through Ansible.
+
+## Test alerts at three levels
+
+Use the levels in order. Level 1 is always safe. Level 2 intentionally creates a metrics outage on `cmp-01` without stopping its workloads. Level 3 intentionally interrupts the host and its workloads.
+
+### Level 1 — nonintrusive
+
+No host or service state is changed.
+
+1. Run the full read-only audit:
+
+   ```bash
+   cd ansible
+   ./h0me-host audit all
+   ```
+
+2. Run the synthetic alert timing and label tests on the management host:
+
+   ```bash
+   ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+     'sudo promtool test rules /etc/prometheus/tests/host-alerts.test.yml'
+   ```
+
+   Expected: `SUCCESS`. The tests cover pending/firing timing and labels for host downtime, clock synchronization, filesystem pressure, and failed services.
+
+3. Validate the deployed Prometheus and Alertmanager configuration without restarting anything:
+
+   ```bash
+   ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+     'sudo promtool check config /etc/prometheus/prometheus.yml && sudo promtool check rules /etc/prometheus/rules/host.yml && sudo amtool check-config /etc/prometheus/alertmanager.yml'
+   ```
+
+4. With the tunnel running, inspect Prometheus alerts, Alertmanager, and Grafana Alerting. On healthy hosts, no baseline alert should be firing. The Alertmanager status must show cluster `disabled`, and the configured receiver must remain `null`.
+
+### Level 2 — intrusive without affecting workloads
+
+This test stops **only** `prometheus-node-exporter` on `cmp-01`. Compute processes continue running, but metrics for that host are unavailable during the test. Keep Prometheus, Alertmanager, and the tunnel running on `mgmt-01`.
+
+1. Confirm no `HostDown` alert is active, then stop the exporter:
+
+   ```bash
+   ssh -t -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 \
+     'sudo systemctl stop prometheus-node-exporter'
+   ```
+
+2. Watch http://localhost:9090/classic/alerts. `HostDown{hostname="cmp-01"}` should become **pending**, then **firing** after approximately two minutes of failed scrapes. Allow up to three minutes including scrape and evaluation intervals.
+
+3. Watch http://localhost:9093 and Grafana Alerting. Alertmanager should receive the alert as **active** after its grouping delay. To verify the delivery through the API:
+
+   ```bash
+   curl -fsS http://localhost:9093/api/v2/alerts |
+     jq -r '.[] | select(.labels.alertname == "HostDown" and .labels.hostname == "cmp-01") | "\(.labels.hostname) \(.status.state)"'
+   ```
+
+   Expected output: `cmp-01 active`. No external notification is sent because the receiver is `null`.
+
+4. Restore the exporter:
+
+   ```bash
+   ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 \
+     'sudo systemctl start prometheus-node-exporter'
+   ```
+
+5. Confirm that the exporter target returns to `UP`, `HostDown` resolves, and the host audit is green:
+
+   ```bash
+   ./h0me-host audit cmp-01
+   ```
+
+Always perform the start and recovery checks even if the test is interrupted. The implementation's own Level 2 verification uses an automatic restart trap for this reason.
+
+### Level 3 — intrusive with host interruption
+
+> **Warning:** This interrupts `cmp-01` and every workload running on it. Drain or deliberately stop workloads first. Use **only** `systemctl reboot`. Never substitute shutdown, poweroff, or halt: the operator is remote and must be able to recover the host. Do not run this test on `mgmt-01`, which hosts monitoring, or on a Ceph host when quorum or data availability could be affected.
+
+1. Start the tunnel and confirm Prometheus, Alertmanager, and Grafana are healthy on `mgmt-01`.
+2. Reboot the compute host:
+
+   ```bash
+   ssh -t -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.202 \
+     'sudo systemctl reboot'
+   ```
+
+   The SSH command is expected to disconnect during reboot.
+
+3. Watch `HostDown{hostname="cmp-01"}` in Prometheus. If the outage lasts long enough, it becomes pending and can then fire and reach Alertmanager/Grafana. A fast reboot can recover before firing. **Do not delay recovery to force an alert.** Level 2 is the deterministic firing and Alertmanager-delivery test; Level 3 verifies reboot detection as observed plus complete recovery.
+4. Wait for `cmp-01` to boot, return to SSH, and start its services. Do not assume that a successful SSH connection alone proves that metrics have recovered.
+5. In **Bare-metal hosts**, select `cmp-01` and the reboot window. Confirm instant **Uptime** restarted near zero, **Reboots in selected range** increased, and **Approximate downtime** / **Observed nines** reflect the detected interruption. Very fast reboots remain approximate at scrape resolution.
+6. Confirm the Prometheus target is `UP`, the alert resolves, and the host passes its audit:
+
+   ```bash
+   ./h0me-host audit cmp-01
+   ```
+
+7. Confirm any intentionally drained workloads are restored according to their own workload-recovery procedure.
+
+Level 3 is a manual operator-approved test. It is not run by the normal audit or implementation workflow.
 
 ## Current limitations and security boundary
 
-- Prometheus runs only on `mgmt-01`. Its loss interrupts central metric collection and access to stored metrics; this is not a highly available deployment.
-- Node exporter and Prometheus currently listen without authentication or TLS. Their endpoints reveal detailed host information and must remain on the trusted laboratory network. Do not expose them to the internet.
-- The initial configuration uses Ubuntu package defaults except for the rendered scrape configuration. Retention, capacity, remote storage, and long-term backup policies remain separate design work.
-- Metrics do not replace logs, backups, security monitoring, or recovery testing.
-- Grafana dashboards, alert rules, and Alertmanager routing are tracked separately in [issue #45](https://github.com/lucianhanga/h0me-cl0ud/issues/45).
+- Prometheus, Alertmanager, and Grafana run only on `mgmt-01`. Losing that host interrupts central collection, dashboards, alert evaluation, and alert inspection; this is not a highly available deployment.
+- Prometheus, Grafana, and Alertmanager listen only on loopback and require SSH forwarding for browser access. Grafana rejects anonymous access and self-registration, and its generated admin password and encryption key remain in its protected host configuration. No credential is stored in Git.
+- Node exporters listen without authentication or TLS on the trusted laboratory network. Their endpoints reveal detailed host information. Do not expose them to the internet; restrict them to the management host when the firewall design is implemented.
+- Retention, capacity, remote storage, Grafana database backup, and long-term metric backup policies remain separate design work. The current recovery targets, proposed encrypted storage locations, and implementation boundaries are documented in the [Monitoring backup and recovery policy](monitoring-backup-recovery.md); no scheduled backup or restore capability is operational yet.
+- Metrics and dashboards do not replace logs, backups, security monitoring, or recovery testing.
+- The `null` receiver provides no external notification. Adding one requires an explicit channel choice and secret handling. A stopped monitoring host cannot notify about its own failure; external black-box monitoring remains future work.
+- Future logs and traces should use separate backends such as Loki and Tempo with matching host, role, region, and zone labels; Grafana alone does not store those signals.
 
 ## Add a host to monitoring
 
