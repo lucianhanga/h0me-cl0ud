@@ -38,6 +38,70 @@ The inventory distinguishes current and planned hosts with `deployment_status`. 
 
 No private key, Wi-Fi passphrase, sudo password, or other secret is stored in this directory.
 
+## MikroTik switch management
+
+The `switches` inventory group is separate from the bare-metal `current` group, so host playbooks never target `sw-01`. The `routeros_switch` role uses the pinned `community.routeros` 3.23.0 collection and `librouteros` 3.2.1 over validated API-SSL. See [MikroTik switching](../docs/mikrotik-switching.md) for the OOB, management, VLAN, and recovery design.
+
+Install dependencies from this directory:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+ansible-galaxy collection install -r requirements.yml -p .collections --force
+```
+
+The virtual environment and collections directory are Git-ignored. Place the validated public CA certificate at `../.superpowers/shared/ca-v2.crt`; private CA/server keys remain outside this worktree. Store the API password in macOS Keychain under service `h0me-cl0ud-sw01-api`, then export it only for the current process:
+
+```bash
+read -s "H0ME_ANSIBLE_PASSWORD?Enter h0me-ansible API password: "; echo; export H0ME_ANSIBLE_PASSWORD
+```
+
+Preview the configuration with VLAN filtering disabled:
+
+```bash
+ansible-playbook playbooks/switches.yml --check --diff
+```
+
+Apply the preparatory configuration and require a zero-change rerun:
+
+```bash
+ansible-playbook playbooks/switches.yml
+```
+
+The role preserves the independent `ether1` OOB address `192.168.88.1/24`, creates `vlan10` with `192.168.1.209/24`, configures the documented host trunks, disables unused ports and factory DHCP, and leaves filtering disabled. It does not change hosts or routing.
+
+Enable filtering only after #81 or explicit recovery-risk acceptance, with OOB connected:
+
+```bash
+ansible-playbook playbooks/switches.yml -e routeros_switch_enable_vlan_filtering=true -e routeros_switch_recovery_risk_accepted=true
+```
+
+After serial validation, `routeros_switch_serial_recovery_validated=true` can replace the explicit risk-acceptance variable. Both final runs must be idempotent and preserve OOB access.
+
+## Wired management on mgmt-01
+
+The `wired_management` role configures `enp2s0.10` on `mgmt-01` with `192.168.1.210/24`, preserving the Wi-Fi address and default route. The CRS326 port is `ether2`, carrying tagged VLAN 10. The switch management address is `192.168.1.209`; the independent OOB address remains `192.168.88.1`.
+
+Preview and apply only to `mgmt-01`:
+
+```bash
+ansible-playbook playbooks/wired-management.yml --check --diff --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/wired-management.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin
+```
+
+The role brings up `enp2s0`, installs `/etc/netplan/60-h0me-wired.yaml` with mode `0600`, runs `netplan generate`, then uses `networkctl reload` and interface-specific reconfiguration rather than restarting Wi-Fi with a full `netplan apply`. It verifies the VLAN address and preserved Wi-Fi default route and pings the switch through VLAN 10. Post-apply assertions are skipped in check mode because the future interface does not yet exist.
+
+## Compute networking on cmp-01
+
+The `compute_network` role configures tagged VLANs 10, 20, 30, and 50 on `enp1s0` with addresses `192.168.1.211`, `192.168.20.211`, `192.168.30.211`, and `192.168.50.211`. `cmp-01` connects to switch `ether9`; Wi-Fi remains the default route and recovery path. The role uses `networkctl reload` and interface-specific reconfiguration rather than a full Netplan apply.
+
+```bash
+ansible-playbook playbooks/compute-network.yml --check --diff --limit cmp-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/compute-network.yml --limit cmp-01 --private-key ~/.ssh/h0me_cloud_admin
+```
+
+The role validates all four addresses and the preserved Wi-Fi default route, then verifies switch management at `192.168.1.209` through `enp1s0.10`.
+
 ## Storage networking on ceph-01
 
 The `storage_network` role configures tagged VLANs 10, 30, and 40 on `enp2s0` with addresses `192.168.1.212`, `192.168.30.212`, and `192.168.40.212`. `ceph-01` connects to switch `ether17`; Wi-Fi remains the default route and recovery path. The role uses `networkctl reload` and interface-specific reconfiguration rather than a full Netplan apply.

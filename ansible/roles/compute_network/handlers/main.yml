@@ -1,0 +1,15 @@
+---
+- name: Reload networkd configuration
+  listen: Apply compute Netplan configuration
+  ansible.builtin.command:
+    cmd: networkctl reload
+  changed_when: true
+
+- name: Reconfigure only the compute interfaces
+  listen: Apply compute Netplan configuration
+  ansible.builtin.command:
+    cmd: >-
+      networkctl reconfigure {{ compute_interface }}
+      {{ compute_vlans | dictsort | map(attribute=0) | map('string') |
+      map('regex_replace', '^', compute_interface ~ '.') | join(' ') }}
+  changed_when: true
