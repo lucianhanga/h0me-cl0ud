@@ -91,6 +91,17 @@ ansible-playbook playbooks/wired-management.yml --limit mgmt-01 --private-key ~/
 
 The role brings up `enp2s0`, installs `/etc/netplan/60-h0me-wired.yaml` with mode `0600`, runs `netplan generate`, then uses `networkctl reload` and interface-specific reconfiguration rather than restarting Wi-Fi with a full `netplan apply`. It verifies the VLAN address and preserved Wi-Fi default route and pings the switch through VLAN 10. Post-apply assertions are skipped in check mode because the future interface does not yet exist.
 
+## Compute networking on cmp-01
+
+The `compute_network` role configures tagged VLANs 10, 20, 30, and 50 on `enp1s0` with addresses `192.168.1.211`, `192.168.20.211`, `192.168.30.211`, and `192.168.50.211`. `cmp-01` connects to switch `ether9`; Wi-Fi remains the default route and recovery path. The role uses `networkctl reload` and interface-specific reconfiguration rather than a full Netplan apply.
+
+```bash
+ansible-playbook playbooks/compute-network.yml --check --diff --limit cmp-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/compute-network.yml --limit cmp-01 --private-key ~/.ssh/h0me_cloud_admin
+```
+
+The role validates all four addresses and the preserved Wi-Fi default route, then verifies switch management at `192.168.1.209` through `enp1s0.10`.
+
 ## Host-management shortcut
 
 The `h0me-host` wrapper removes the repeated playbook, limit, and private-key parameters:
