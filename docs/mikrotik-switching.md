@@ -120,7 +120,7 @@ The public key was uploaded through the authenticated channel and imported with:
 
 The temporary uploaded public-key file was removed afterward. The private key was not uploaded, printed, copied into the workspace, or exposed to the automation session; only the local OpenSSH client used it for authentication.
 
-Key-only authentication was verified using:
+Key-only authentication was first verified for `admin`. The current equivalent verification command for `h0me-admin` is:
 
 ```bash
 ssh -i ~/.ssh/h0me_cloud_admin -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/h0me-sw01/known_hosts" h0me-admin@192.168.88.1 '/system/identity/print'
