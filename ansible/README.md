@@ -78,6 +78,19 @@ ansible-playbook playbooks/switches.yml -e routeros_switch_enable_vlan_filtering
 
 After serial validation, `routeros_switch_serial_recovery_validated=true` can replace the explicit risk-acceptance variable. Both final runs must be idempotent and preserve OOB access.
 
+## Wired management on mgmt-01
+
+The `wired_management` role configures `enp2s0.10` on `mgmt-01` with `192.168.1.210/24`, preserving the Wi-Fi address and default route. The CRS326 port is `ether2`, carrying tagged VLAN 10. The switch management address is `192.168.1.209`; the independent OOB address remains `192.168.88.1`.
+
+Preview and apply only to `mgmt-01`:
+
+```bash
+ansible-playbook playbooks/wired-management.yml --check --diff --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/wired-management.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin
+```
+
+The role brings up `enp2s0`, installs `/etc/netplan/60-h0me-wired.yaml` with mode `0600`, runs `netplan generate`, then uses `networkctl reload` and interface-specific reconfiguration rather than restarting Wi-Fi with a full `netplan apply`. It verifies the VLAN address and preserved Wi-Fi default route and pings the switch through VLAN 10. Post-apply assertions are skipped in check mode because the future interface does not yet exist.
+
 ## Host-management shortcut
 
 The `h0me-host` wrapper removes the repeated playbook, limit, and private-key parameters:

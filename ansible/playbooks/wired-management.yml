@@ -1,0 +1,7 @@
+---
+- name: Apply wired management networking
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - wired_management
