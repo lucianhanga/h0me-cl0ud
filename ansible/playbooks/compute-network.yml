@@ -1,0 +1,7 @@
+---
+- name: Apply compute networking
+  hosts: compute:&current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - compute_network

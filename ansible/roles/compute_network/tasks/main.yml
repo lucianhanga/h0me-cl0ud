@@ -1,0 +1,75 @@
+---
+- name: Require the compute interface to exist
+  ansible.builtin.stat:
+    path: "/sys/class/net/{{ compute_interface }}"
+  register: compute_network_interface_state
+
+- name: Require an existing compute interface
+  ansible.builtin.assert:
+    that:
+      - compute_network_interface_state.stat.exists
+    fail_msg: "Compute interface {{ compute_interface }} is not present."
+
+- name: Bring up the compute interface
+  ansible.builtin.command:
+    cmd: "ip link set {{ compute_interface }} up"
+  changed_when: false
+
+- name: Install compute Netplan configuration
+  ansible.builtin.template:
+    src: h0me-compute.yaml.j2
+    dest: "{{ compute_network_config_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Apply compute Netplan configuration
+
+- name: Validate Netplan configuration
+  ansible.builtin.command:
+    cmd: netplan generate
+  changed_when: false
+
+- name: Flush Netplan handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Read compute VLAN addresses
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    cmd: "ip -br addr show dev {{ compute_interface }}.{{ item.0 }}"
+  register: compute_network_vlan_addresses
+  changed_when: false
+  loop: "{{ compute_vlans | dictsort }}"
+  loop_control:
+    label: "{{ compute_interface }}.{{ item.0 }}"
+
+- name: Require compute VLAN addresses
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "item.1 in compute_network_vlan_addresses.results[index].stdout"
+    fail_msg: "Compute VLAN address {{ item.1 }} is not configured."
+  loop: "{{ compute_vlans | dictsort }}"
+  loop_control:
+    label: "{{ compute_interface }}.{{ item.0 }}"
+    index_var: index
+
+- name: Read the default route
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    cmd: ip route show default
+  register: compute_network_default_route
+  changed_when: false
+
+- name: Require Wi-Fi default routing to remain available
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "'default via 192.168.1.1 dev wlp2s0' in compute_network_default_route.stdout"
+    fail_msg: "The Wi-Fi default route changed unexpectedly."
+
+- name: Verify switch management through VLAN 10
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    cmd: "ping -c 3 {{ compute_switch_address }}"
+  register: compute_network_switch_ping
+  changed_when: false

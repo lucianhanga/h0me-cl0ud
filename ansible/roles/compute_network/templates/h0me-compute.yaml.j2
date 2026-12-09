@@ -1,0 +1,20 @@
+---
+network:
+  version: 2
+  ethernets:
+    {{ compute_interface }}:
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+  vlans:
+{% for vlan_id, address in compute_vlans | dictsort %}
+    {{ compute_interface }}.{{ vlan_id }}:
+      id: {{ vlan_id }}
+      link: {{ compute_interface }}
+      addresses:
+        - {{ address }}
+{% if vlan_id == 10 %}
+      routes:
+        - to: "{{ compute_switch_address }}/32"
+{% endif %}
+{% endfor %}

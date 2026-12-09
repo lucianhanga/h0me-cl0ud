@@ -38,6 +38,17 @@ The inventory distinguishes current and planned hosts with `deployment_status`. 
 
 No private key, Wi-Fi passphrase, sudo password, or other secret is stored in this directory.
 
+## Compute networking on cmp-01
+
+The `compute_network` role configures tagged VLANs 10, 20, 30, and 50 on `enp1s0` with addresses `192.168.1.211`, `192.168.20.211`, `192.168.30.211`, and `192.168.50.211`. `cmp-01` connects to switch `ether9`; Wi-Fi remains the default route and recovery path. The role uses `networkctl reload` and interface-specific reconfiguration rather than a full Netplan apply.
+
+```bash
+ansible-playbook playbooks/compute-network.yml --check --diff --limit cmp-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/compute-network.yml --limit cmp-01 --private-key ~/.ssh/h0me_cloud_admin
+```
+
+The role validates all four addresses and the preserved Wi-Fi default route, then verifies switch management at `192.168.1.209` through `enp1s0.10`.
+
 ## Host-management shortcut
 
 The `h0me-host` wrapper removes the repeated playbook, limit, and private-key parameters:

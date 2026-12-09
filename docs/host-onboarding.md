@@ -94,7 +94,9 @@ The initial connectivity requirements are:
 
 This table describes logical requirements, not a final VLAN allocation. A traffic domain does not automatically require a dedicated VLAN, and metrics traffic does not necessarily require its own network.
 
-VLAN IDs, subnets, addressing, trunk/access-port behavior, WLAN integration, and any shared interfaces remain open design decisions. Each host should receive only the connectivity required by its assigned role and approved shared services.
+The initial CRS326 assignments are VLAN 10 for management and metrics, VLAN 20 for tenant overlay, VLAN 30 for storage client, VLAN 40 for storage cluster, and VLAN 50 for compute migration. `mgmt-01` uses `enp2s0.10` with `192.168.1.210/24` on switch `ether2`; `cmp-01` uses `enp1s0.10`, `.20`, `.30`, and `.50` with `192.168.1.211`, `192.168.20.211`, `192.168.30.211`, and `192.168.50.211` on switch `ether9`. Both hosts retain their Wi-Fi addresses and default routes as recovery paths. The full switch and connection design is recorded in [MikroTik switching](mikrotik-switching.md).
+
+Later host roles and shared-interface decisions remain open. Each host should receive only the connectivity required by its assigned role and approved shared services.
 
 ## Prometheus and Grafana
 
