@@ -1,0 +1,7 @@
+---
+- name: Manage RouterOS switches
+  hosts: switches
+  gather_facts: false
+  become: false
+  roles:
+    - routeros_switch

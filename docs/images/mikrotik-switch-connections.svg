@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" role="img" aria-labelledby="title description">
+  <title id="title">MikroTik CRS326 connections and VLAN assignments</title>
+  <desc id="description">The CRS326 has an independent ether1 OOB management port at 192.168.88.1, ether24 for FRITZ!Box upstream and VLAN 10 management at 192.168.1.209, ether2 for mgmt-01, ether9 for cmp-01, and ether17 for ceph-01. Host links are connected and validated. The FRITZ!Box is disconnected during initial switch validation. Unused ports are disabled.</desc>
+  <defs>
+    <style>
+      :root { color-scheme: light dark; }
+      .bg { fill: #f5f8fc; }
+      .card { fill: #ffffff; stroke: #b9c8d9; stroke-width: 1.5; }
+      .switch { fill: #eaf2fb; stroke: #3974ad; stroke-width: 2; }
+      .oob { fill: #e7f6ed; stroke: #25854c; stroke-width: 2; }
+      .upstream { fill: #fff5df; stroke: #ad7314; stroke-width: 2; }
+      .host { fill: #edf5ff; stroke: #3974ad; stroke-width: 1.5; }
+      .pending { stroke-dasharray: 8 6; }
+      .line { fill: none; stroke: #54708e; stroke-width: 2; }
+      .line-oob { fill: none; stroke: #25854c; stroke-width: 3; }
+      .line-upstream { fill: none; stroke: #ad7314; stroke-width: 3; stroke-dasharray: 8 6; }
+      .line-host { fill: none; stroke: #3974ad; stroke-width: 2.5; }
+      .title { fill: #12233a; font: 700 32px Inter, system-ui, sans-serif; }
+      .subtitle { fill: #536a82; font: 400 17px Inter, system-ui, sans-serif; }
+      .heading { fill: #12233a; font: 700 21px Inter, system-ui, sans-serif; }
+      .label { fill: #29435f; font: 600 16px Inter, system-ui, sans-serif; }
+      .text { fill: #425c76; font: 400 15px Inter, system-ui, sans-serif; }
+      .code { fill: #29435f; font: 500 15px ui-monospace, SFMono-Regular, Consolas, monospace; }
+      .small { fill: #536a82; font: 400 13px Inter, system-ui, sans-serif; }
+      .status { fill: #25854c; font: 700 12px Inter, system-ui, sans-serif; letter-spacing: 1px; }
+      .pending-text { fill: #9a650f; font: 700 12px Inter, system-ui, sans-serif; letter-spacing: 1px; }
+      @media (prefers-color-scheme: dark) {
+        .bg { fill: #111923; }
+        .card { fill: #1b2735; stroke: #49637e; }
+        .switch { fill: #20364c; stroke: #71a9db; }
+        .oob { fill: #17392a; stroke: #63c48a; }
+        .upstream { fill: #3c301b; stroke: #d5a44c; }
+        .host { fill: #20364c; stroke: #71a9db; }
+        .title, .heading, .label, .code { fill: #e7eef6; }
+        .subtitle, .text, .small { fill: #b3c3d4; }
+        .line { stroke: #8ca4ba; }
+        .line-oob { stroke: #63c48a; }
+        .line-upstream { stroke: #d5a44c; }
+        .line-host { stroke: #71a9db; }
+        .status { fill: #63c48a; }
+        .pending-text { fill: #d5a44c; }
+      }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1200" height="820"/>
+  <text x="60" y="64" class="title">MikroTik switching connections</text>
+  <text x="60" y="96" class="subtitle">CRS326-24G-2S+ · de-muc-1a · single-switch laboratory topology</text>
+
+  <rect x="60" y="142" width="290" height="160" rx="18" class="card oob"/>
+  <text x="84" y="178" class="status">VALIDATED OOB</text>
+  <text x="84" y="209" class="heading">Development machine</text>
+  <text x="84" y="240" class="code">ether1 · 192.168.88.1/24</text>
+  <text x="84" y="268" class="text">Independent direct management</text>
+  <text x="84" y="289" class="small">Not a bridge member</text>
+
+  <path d="M350 222 H475" class="line-oob"/>
+  <text x="374" y="207" class="code">ether1</text>
+
+  <rect x="475" y="132" width="250" height="490" rx="20" class="switch"/>
+  <text x="512" y="174" class="heading">sw-01</text>
+  <text x="512" y="202" class="text">CRS326-24G-2S+</text>
+  <text x="512" y="232" class="code">RouterOS 7.20.7</text>
+  <line x1="505" y1="252" x2="695" y2="252" class="line"/>
+  <text x="505" y="282" class="label">Bridge VLAN filtering: ON</text>
+  <text x="505" y="316" class="code">VLAN 10 · management</text>
+  <text x="505" y="343" class="code">192.168.1.209/24</text>
+  <text x="505" y="380" class="code">VLAN 20 · tenant</text>
+  <text x="505" y="407" class="code">VLAN 30 · storage client</text>
+  <text x="505" y="434" class="code">VLAN 40 · storage cluster</text>
+  <text x="505" y="461" class="code">VLAN 50 · migration</text>
+  <line x1="505" y1="487" x2="695" y2="487" class="line"/>
+  <text x="505" y="517" class="text">ether5–8, 10–16, 18–23: disabled</text>
+  <text x="505" y="545" class="text">SFP+1/2: disabled</text>
+  <text x="505" y="585" class="small">Single switch · no redundant fabric</text>
+
+  <rect x="790" y="112" width="350" height="154" rx="18" class="card upstream"/>
+  <text x="814" y="148" class="pending-text">DISCONNECTED UPSTREAM</text>
+  <text x="814" y="180" class="heading">FRITZ!Box</text>
+  <text x="814" y="211" class="code">ether24 · VLAN 10 untagged</text>
+  <text x="814" y="239" class="text">Internet upstream · 192.168.1.1</text>
+
+  <path d="M725 222 H790" class="line-upstream"/>
+  <text x="733" y="207" class="code">ether24</text>
+
+  <rect x="790" y="300" width="350" height="132" rx="18" class="card host"/>
+  <text x="814" y="334" class="status">VALIDATED HOST LINK</text>
+  <text x="814" y="366" class="heading">mgmt-01</text>
+  <text x="814" y="397" class="code">ether2 · VLAN 10</text>
+  <text x="814" y="420" class="small">Management · 192.168.1.210</text>
+  <path d="M725 350 H790" class="line-host"/>
+  <text x="742" y="336" class="code">ether2</text>
+
+  <rect x="790" y="454" width="350" height="142" rx="18" class="card host"/>
+  <text x="814" y="488" class="status">VALIDATED HOST LINK</text>
+  <text x="814" y="520" class="heading">cmp-01</text>
+  <text x="814" y="551" class="code">ether9 · VLAN 10, 20, 30, 50</text>
+  <text x="814" y="577" class="small">Tagged compute trunk · .211</text>
+  <path d="M725 505 H790" class="line-host"/>
+  <text x="742" y="491" class="code">ether9</text>
+
+  <rect x="790" y="618" width="350" height="142" rx="18" class="card host"/>
+  <text x="814" y="652" class="status">VALIDATED HOST LINK</text>
+  <text x="814" y="684" class="heading">ceph-01</text>
+  <text x="814" y="715" class="code">ether17 · VLAN 10, 30, 40</text>
+  <text x="814" y="741" class="small">Tagged storage trunk · .212</text>
+  <path d="M725 665 H790" class="line-host"/>
+  <text x="742" y="651" class="code">ether17</text>
+
+  <rect x="60" y="360" width="350" height="260" rx="18" class="card"/>
+  <text x="84" y="397" class="heading">Management paths</text>
+  <text x="84" y="434" class="code">OOB: 192.168.88.1</text>
+  <text x="84" y="461" class="text">Direct, independent of VLAN filtering</text>
+  <text x="84" y="505" class="code">LAN: 192.168.1.209</text>
+  <text x="84" y="532" class="text">Untagged VLAN 10 on ether24</text>
+  <text x="84" y="570" class="small">SSH and validated API-SSL use both addresses</text>
+  <text x="84" y="596" class="small">The FRITZ!Box is not required for OOB recovery</text>
+
+  <text x="60" y="784" class="small">Solid green: validated OOB · Solid blue: validated host links · Dashed amber: disconnected upstream</text>
+</svg>

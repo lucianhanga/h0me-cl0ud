@@ -1,3 +1,7 @@
 /autoinstall/hosts/
 /.superpowers/
+/ansible/.collections/
+/ansible/.venv/
 **/.env
+
+**/__pycache__/
