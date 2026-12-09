@@ -1,0 +1,12 @@
+---
+- name: Reload networkd configuration
+  listen: Apply wired management Netplan configuration
+  ansible.builtin.command:
+    cmd: networkctl reload
+  changed_when: true
+
+- name: Reconfigure only the wired management interfaces
+  listen: Apply wired management Netplan configuration
+  ansible.builtin.command:
+    cmd: "networkctl reconfigure {{ wired_management_interface }} {{ wired_management_interface }}.{{ wired_management_vlan_id }}"
+  changed_when: true
