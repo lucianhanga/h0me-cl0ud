@@ -38,6 +38,17 @@ The inventory distinguishes current and planned hosts with `deployment_status`. 
 
 No private key, Wi-Fi passphrase, sudo password, or other secret is stored in this directory.
 
+## Storage networking on ceph-01
+
+The `storage_network` role configures tagged VLANs 10, 30, and 40 on `enp2s0` with addresses `192.168.1.212`, `192.168.30.212`, and `192.168.40.212`. `ceph-01` connects to switch `ether17`; Wi-Fi remains the default route and recovery path. The role uses `networkctl reload` and interface-specific reconfiguration rather than a full Netplan apply.
+
+```bash
+ansible-playbook playbooks/storage-network.yml --check --diff --limit ceph-01 --private-key ~/.ssh/h0me_cloud_admin
+ansible-playbook playbooks/storage-network.yml --limit ceph-01 --private-key ~/.ssh/h0me_cloud_admin
+```
+
+The role validates all three addresses and the preserved Wi-Fi default route, then verifies switch management at `192.168.1.209` through `enp2s0.10`.
+
 ## Host-management shortcut
 
 The `h0me-host` wrapper removes the repeated playbook, limit, and private-key parameters:

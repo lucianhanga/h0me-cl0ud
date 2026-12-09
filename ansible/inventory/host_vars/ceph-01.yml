@@ -1,0 +1,7 @@
+---
+storage_interface: enp2s0
+storage_switch_address: 192.168.1.209
+storage_vlans:
+  10: 192.168.1.212/24
+  30: 192.168.30.212/24
+  40: 192.168.40.212/24

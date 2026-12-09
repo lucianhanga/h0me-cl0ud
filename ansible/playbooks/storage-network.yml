@@ -1,0 +1,7 @@
+---
+- name: Apply storage networking
+  hosts: ceph:&current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - storage_network

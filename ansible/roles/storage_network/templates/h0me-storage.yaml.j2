@@ -1,0 +1,20 @@
+---
+network:
+  version: 2
+  ethernets:
+    {{ storage_interface }}:
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+  vlans:
+{% for vlan_id, address in storage_vlans | dictsort %}
+    {{ storage_interface }}.{{ vlan_id }}:
+      id: {{ vlan_id }}
+      link: {{ storage_interface }}
+      addresses:
+        - {{ address }}
+{% if vlan_id == 10 %}
+      routes:
+        - to: "{{ storage_switch_address }}/32"
+{% endif %}
+{% endfor %}

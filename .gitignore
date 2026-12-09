@@ -1,3 +1,5 @@
 /autoinstall/hosts/
 /.superpowers/
 **/.env
+
+**/__pycache__/
