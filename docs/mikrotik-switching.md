@@ -245,3 +245,7 @@ All host default routes remain on Wi-Fi. The wired role subnets have no default 
 ## Repeatable offline validation
 
 Use [Offline wired-network validation](network-validation.md) for the read-only #41 audit command, current results, and isolation-test limitations. It verifies the host and switch state without requiring a FRITZ!Box or internet connection on the CRS326.
+
+## Backup and recovery validation
+
+Use [Switch backup and recovery](switch-backup-recovery.md) for repeatable private exports, encrypted binary backups, import dry-runs, retention, and the explicitly authorized restore procedure. The #42 validation made no restore, reset, or reboot.

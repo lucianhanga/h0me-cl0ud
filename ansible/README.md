@@ -124,6 +124,17 @@ ansible-playbook playbooks/network-audit.yml --private-key ~/.ssh/h0me_cloud_adm
 
 The audit targets only current hosts and `sw-01`. It checks exact host addresses and Wi-Fi default routes, management and storage-client connectivity, unauthorized-interface absence, RouterOS VLAN/port state, OOB, and the absence of a switch internet default route. It makes no changes. See [Offline wired-network validation](../docs/network-validation.md) for results, offline constraints, and the reason interface-bound cross-subnet pings are not valid proof of VLAN isolation.
 
+## Switch backup and recovery
+
+Create a private text export, encrypted binary backup, and non-destructive import dry-run:
+
+```bash
+export H0ME_SWITCH_BACKUP_PASSWORD
+ansible-playbook playbooks/switch-backup.yml
+```
+
+Backups are downloaded to the Git-ignored `.superpowers/switch-backups/` directory with restrictive permissions. No restore or reboot is performed. See [Switch backup and recovery](../docs/switch-backup-recovery.md) for retention, security handling, and the separately authorized restore procedure.
+
 ## Host-management shortcut
 
 The `h0me-host` wrapper removes the repeated playbook, limit, and private-key parameters:
