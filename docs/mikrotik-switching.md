@@ -212,7 +212,7 @@ Validation completed:
 - API-SSL at `192.168.10.2:8729` passes CA and IP SAN verification from `cmp-01`.
 - `cmp-01` and `ceph-01` reach each other through storage-client VLAN 30.
 - `mgmt-01` reaches `cmp-01` and `ceph-01` through management VLAN 10.
-- `cmp-01` cannot reach the Ceph cluster VLAN 40.
+- `cmp-01` has no `enp1s0.40` interface, and RouterOS restricts VLAN 40 to `ether17`–`ether23`.
 - All hosts retain their Wi-Fi addresses and default routes.
 
 Issue #87 moved VLAN 10 from the home-LAN subnet to dedicated `192.168.10.0/24` after the overlapping Wi-Fi and wired connected routes caused ARP and OOB failures. Do not repeat that overlap: each host's Wi-Fi/OOB and wired management paths must use different subnets. The new assignments do not change the Wi-Fi address ledger or require FRITZ!Box address reservations. Internet and FRITZ!Box routing remain separate future gateway work.
@@ -241,3 +241,7 @@ Issue #87 moved VLAN 10 from the home-LAN subnet to dedicated `192.168.10.0/24` 
 | `ceph-01` | `ether17` | `192.168.1.204/24` | VLAN 10: `192.168.10.13/24`; VLAN 30: `192.168.30.212/24`; VLAN 40: `192.168.40.212/24` |
 
 All host default routes remain on Wi-Fi. The wired role subnets have no default gateway in this increment. The switch's FRITZ!Box upstream is disconnected, and no wired VLAN receives internet access implicitly.
+
+## Repeatable offline validation
+
+Use [Offline wired-network validation](network-validation.md) for the read-only #41 audit command, current results, and isolation-test limitations. It verifies the host and switch state without requiring a FRITZ!Box or internet connection on the CRS326.
