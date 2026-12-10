@@ -1,0 +1,149 @@
+---
+- name: Read default routes
+  ansible.builtin.command:
+    cmd: ip -j route show default
+  register: host_network_audit_default_routes
+  changed_when: false
+
+- name: Require one Wi-Fi default route
+  vars:
+    routes: "{{ host_network_audit_default_routes.stdout | from_json }}"
+  ansible.builtin.assert:
+    that:
+      - routes | length == 1
+      - routes[0].dev == "wlp2s0" if inventory_hostname == "cmp-01" else routes[0].dev == "wlp3s0"
+      - routes[0].gateway == "192.168.1.1"
+
+- name: Read the management host wired address
+  when: inventory_hostname == "mgmt-01"
+  ansible.builtin.command:
+    cmd: "ip -j address show dev {{ wired_management_interface }}.{{ wired_management_vlan_id }}"
+  register: host_network_audit_management_address
+  changed_when: false
+
+- name: Require the exact management host address
+  when: inventory_hostname == "mgmt-01"
+  vars:
+    addresses: >-
+      {{ (host_network_audit_management_address.stdout | from_json)[0].addr_info |
+      selectattr('family', 'equalto', 'inet') |
+      json_query('[].{local: local, prefixlen: prefixlen}') }}
+  ansible.builtin.assert:
+    that:
+      - addresses | length == 1
+      - addresses[0].local == wired_management_address.split('/')[0]
+      - addresses[0].prefixlen == (wired_management_address.split('/')[1] | int)
+
+- name: Read compute VLAN addresses
+  when: inventory_hostname == "cmp-01"
+  ansible.builtin.command:
+    cmd: "ip -j address show dev {{ compute_interface }}.{{ item.0 }}"
+  register: host_network_audit_compute_addresses
+  changed_when: false
+  loop: "{{ compute_vlans | dictsort }}"
+  loop_control:
+    label: "{{ compute_interface }}.{{ item.0 }}"
+
+- name: Require exact compute VLAN addresses
+  when: inventory_hostname == "cmp-01"
+  vars:
+    addresses: >-
+      {{ (host_network_audit_compute_addresses.results[index].stdout | from_json)[0].addr_info |
+      selectattr('family', 'equalto', 'inet') |
+      json_query('[].{local: local, prefixlen: prefixlen}') }}
+  ansible.builtin.assert:
+    that:
+      - addresses | length == 1
+      - addresses[0].local == item.1.split('/')[0]
+      - addresses[0].prefixlen == (item.1.split('/')[1] | int)
+  loop: "{{ compute_vlans | dictsort }}"
+  loop_control:
+    label: "{{ compute_interface }}.{{ item.0 }}"
+    index_var: index
+
+- name: Read storage VLAN addresses
+  when: inventory_hostname == "ceph-01"
+  ansible.builtin.command:
+    cmd: "ip -j address show dev {{ storage_interface }}.{{ item.0 }}"
+  register: host_network_audit_storage_addresses
+  changed_when: false
+  loop: "{{ storage_vlans | dictsort }}"
+  loop_control:
+    label: "{{ storage_interface }}.{{ item.0 }}"
+
+- name: Require exact storage VLAN addresses
+  when: inventory_hostname == "ceph-01"
+  vars:
+    addresses: >-
+      {{ (host_network_audit_storage_addresses.results[index].stdout | from_json)[0].addr_info |
+      selectattr('family', 'equalto', 'inet') |
+      json_query('[].{local: local, prefixlen: prefixlen}') }}
+  ansible.builtin.assert:
+    that:
+      - addresses | length == 1
+      - addresses[0].local == item.1.split('/')[0]
+      - addresses[0].prefixlen == (item.1.split('/')[1] | int)
+  loop: "{{ storage_vlans | dictsort }}"
+  loop_control:
+    label: "{{ storage_interface }}.{{ item.0 }}"
+    index_var: index
+
+- name: Verify switch management from every host
+  ansible.builtin.command:
+    cmd: "ping -c 3 192.168.10.2"
+  register: host_network_audit_switch_ping
+  changed_when: false
+
+- name: Verify management connectivity from mgmt-01
+  when: inventory_hostname == "mgmt-01"
+  ansible.builtin.command:
+    cmd: "ping -c 3 {{ item }}"
+  register: host_network_audit_management_peers
+  changed_when: false
+  loop:
+    - 192.168.10.12
+    - 192.168.10.13
+
+- name: Verify storage-client connectivity from cmp-01
+  when: inventory_hostname == "cmp-01"
+  ansible.builtin.command:
+    cmd: ping -c 3 192.168.30.212
+  register: host_network_audit_compute_storage
+  changed_when: false
+
+- name: Verify storage-client connectivity from ceph-01
+  when: inventory_hostname == "ceph-01"
+  ansible.builtin.command:
+    cmd: ping -c 3 192.168.30.211
+  register: host_network_audit_storage_compute
+  changed_when: false
+
+- name: Check for an unauthorized management-host storage interface
+  when: inventory_hostname == "mgmt-01"
+  ansible.builtin.stat:
+    path: /sys/class/net/enp2s0.30
+  register: host_network_audit_management_isolation
+
+- name: Require management-host isolation from storage VLAN 30
+  when: inventory_hostname == "mgmt-01"
+  ansible.builtin.assert:
+    that:
+      - not host_network_audit_management_isolation.stat.exists
+    fail_msg: "mgmt-01 must not have an enp2s0.30 interface."
+
+- name: Check for an unauthorized compute storage-cluster interface
+  when: inventory_hostname == "cmp-01"
+  ansible.builtin.stat:
+    path: /sys/class/net/enp1s0.40
+  register: host_network_audit_compute_isolation
+
+- name: Require compute isolation from storage cluster VLAN 40
+  when: inventory_hostname == "cmp-01"
+  ansible.builtin.assert:
+    that:
+      - not host_network_audit_compute_isolation.stat.exists
+    fail_msg: "cmp-01 must not have an enp1s0.40 interface."
+
+- name: Report successful host network validation
+  ansible.builtin.debug:
+    msg: "PASS: offline wired management and role networking on {{ inventory_hostname }}"

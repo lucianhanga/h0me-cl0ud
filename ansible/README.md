@@ -113,6 +113,17 @@ ansible-playbook playbooks/storage-network.yml --limit ceph-01 --private-key ~/.
 
 The role validates all three addresses and the preserved Wi-Fi default route, then verifies switch management at `192.168.10.2` through `enp2s0.10`.
 
+## Offline wired-network audit
+
+Run the read-only #41 validation while the CRS326 has no FRITZ!Box upstream:
+
+```bash
+export H0ME_ANSIBLE_PASSWORD
+ansible-playbook playbooks/network-audit.yml --private-key ~/.ssh/h0me_cloud_admin
+```
+
+The audit targets only current hosts and `sw-01`. It checks exact host addresses and Wi-Fi default routes, management and storage-client connectivity, unauthorized-interface absence, RouterOS VLAN/port state, OOB, and the absence of a switch internet default route. It makes no changes. See [Offline wired-network validation](../docs/network-validation.md) for results, offline constraints, and the reason interface-bound cross-subnet pings are not valid proof of VLAN isolation.
+
 ## Host-management shortcut
 
 The `h0me-host` wrapper removes the repeated playbook, limit, and private-key parameters:

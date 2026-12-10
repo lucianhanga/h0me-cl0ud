@@ -1,0 +1,128 @@
+---
+- name: Require API credentials and CA trust for the audit
+  vars:
+    routeros_switch_audit_api: &routeros_switch_audit_api
+      hostname: "{{ ansible_host }}"
+      username: "{{ routeros_api_username }}"
+      password: "{{ routeros_api_password }}"
+      tls: true
+      validate_certs: true
+      validate_cert_hostname: true
+      ca_path: "{{ routeros_api_ca_path }}"
+  ansible.builtin.assert:
+    that:
+      - routeros_api_password | length > 0
+      - routeros_api_ca_path is file
+    fail_msg: "Set H0ME_ANSIBLE_PASSWORD and provide the validated CA certificate."
+
+- name: Read bridge state for the audit
+  community.routeros.api_info:
+    <<: *routeros_switch_audit_api
+    path: interface bridge
+  register: routeros_switch_audit_bridge
+
+- name: Read bridge port state for the audit
+  community.routeros.api_info:
+    <<: *routeros_switch_audit_api
+    path: interface bridge port
+  register: routeros_switch_audit_ports
+
+- name: Read VLAN membership for the audit
+  community.routeros.api_info:
+    <<: *routeros_switch_audit_api
+    path: interface bridge vlan
+    include_dynamic: true
+  register: routeros_switch_audit_vlans
+
+- name: Read addresses for the audit
+  community.routeros.api_info:
+    <<: *routeros_switch_audit_api
+    path: ip address
+  register: routeros_switch_audit_addresses
+
+- name: Read routes for the audit
+  community.routeros.api_info:
+    <<: *routeros_switch_audit_api
+    path: ip route
+    include_dynamic: true
+  register: routeros_switch_audit_routes
+
+- name: Read Ethernet state for the audit
+  community.routeros.api_info:
+    <<: *routeros_switch_audit_api
+    path: interface ethernet
+  register: routeros_switch_audit_ethernet
+
+- name: Verify filtering, addressing, and offline routing
+  ansible.builtin.assert:
+    that:
+      - >-
+        routeros_switch_audit_bridge.result | selectattr('name', 'equalto', routeros_switch_bridge_name) |
+        map(attribute='vlan-filtering', default=false) | first
+      - >-
+        routeros_switch_audit_addresses.result | selectattr('address', 'equalto', routeros_management_address) |
+        selectattr('interface', 'equalto', routeros_switch_management_vlan_name) | list | length == 1
+      - >-
+        routeros_switch_audit_addresses.result | selectattr('address', 'equalto', routeros_switch_oob_address) |
+        selectattr('interface', 'equalto', routeros_switch_oob_interface) | list | length == 1
+      - >-
+        routeros_switch_audit_ports.result | selectattr('interface', 'equalto', routeros_switch_oob_interface) |
+        list | length == 0
+      - >-
+        routeros_switch_audit_addresses.result | selectattr('address', 'in', routeros_switch_retired_management_addresses) |
+        list | length == 0
+      - >-
+        not routeros_switch_require_offline or
+        routeros_switch_audit_routes.result | selectattr('dst-address', 'equalto', '0.0.0.0/0') | list | length == 0
+
+- name: Verify active bridge port policy for the audit
+  ansible.builtin.assert:
+    that:
+      - >-
+        routeros_switch_audit_ports.result | selectattr('interface', 'equalto', item.interface) |
+        map(attribute='pvid', default=1) | first == item.pvid
+      - >-
+        routeros_switch_audit_ports.result | selectattr('interface', 'equalto', item.interface) |
+        map(attribute='frame-types', default='admit-all') | first == item['frame-types']
+      - >-
+        routeros_switch_audit_ports.result | selectattr('interface', 'equalto', item.interface) |
+        map(attribute='ingress-filtering', default=true) | first
+      - >-
+        routeros_switch_audit_ports.result | selectattr('interface', 'equalto', item.interface) |
+        map(attribute='hw', default=true) | first
+  loop: "{{ routeros_bridge_ports }}"
+  loop_control:
+    label: "{{ item.interface }}"
+
+- name: Require the exact static VLAN table
+  vars:
+    static_vlans: "{{ routeros_switch_audit_vlans.result | selectattr('dynamic', 'equalto', false) | list }}"
+  ansible.builtin.assert:
+    that:
+      - static_vlans | length == routeros_vlans | length
+    fail_msg: "Unexpected, duplicate, or missing static RouterOS VLAN entries."
+
+- name: Verify declared VLAN membership for the audit
+  ansible.builtin.assert:
+    that:
+      - >-
+        routeros_switch_audit_vlans.result | selectattr('vlan-ids', 'equalto', item.id) |
+        map(attribute='tagged', default='') | first == item.tagged
+      - >-
+        routeros_switch_audit_vlans.result | selectattr('vlan-ids', 'equalto', item.id) |
+        map(attribute='untagged', default='') | first == item.untagged
+  loop: "{{ routeros_vlans }}"
+  loop_control:
+    label: "{{ item.comment }}"
+
+- name: Verify unassigned interfaces remain disabled for the audit
+  ansible.builtin.assert:
+    that:
+      - >-
+        routeros_switch_audit_ethernet.result | selectattr('default-name', 'equalto', item) |
+        map(attribute='disabled', default=false) | first
+  loop: "{{ routeros_disabled_interfaces }}"
+
+- name: Report successful offline switch validation
+  ansible.builtin.debug:
+    msg: "PASS: offline VLAN, OOB, port, and routing validation on {{ inventory_hostname }}"
