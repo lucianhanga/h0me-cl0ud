@@ -1,0 +1,17 @@
+---
+routeros_backup_directory: "{{ playbook_dir }}/../../.superpowers/switch-backups"
+routeros_backup_ssh_user: h0me-admin
+routeros_backup_ssh_private_key: ~/.ssh/h0me_cloud_admin
+routeros_backup_known_hosts: "{{ playbook_dir }}/../../.superpowers/shared/known_hosts"
+routeros_backup_password: "{{ lookup('ansible.builtin.env', 'H0ME_SWITCH_BACKUP_PASSWORD') }}"
+routeros_backup_ssh_options:
+  - -i
+  - "{{ routeros_backup_ssh_private_key }}"
+  - -o
+  - IdentitiesOnly=yes
+  - -o
+  - BatchMode=yes
+  - -o
+  - StrictHostKeyChecking=yes
+  - -o
+  - "UserKnownHostsFile={{ routeros_backup_known_hosts }}"

@@ -1,0 +1,10 @@
+---
+- name: Back up and validate current RouterOS switches
+  hosts: switches
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Run the private switch backup
+      when: deployment_status == "current"
+      ansible.builtin.include_role:
+        name: routeros_backup
