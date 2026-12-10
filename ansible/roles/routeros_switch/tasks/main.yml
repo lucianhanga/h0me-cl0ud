@@ -127,6 +127,16 @@
         interface: "{{ routeros_switch_management_vlan_name }}"
         comment: h0me-cl0ud management
 
+- name: Remove retired management addresses
+  community.routeros.api_modify:
+    <<: *routeros_api_modify
+    path: ip address
+    data: []
+    handle_absent_entries: remove
+    restrict:
+      - field: address
+        values: "{{ routeros_switch_retired_management_addresses }}"
+
 - name: Disable the factory DHCP client
   community.routeros.api_modify:
     <<: *routeros_api_modify
@@ -207,6 +217,9 @@
       - >-
         routeros_switch_address_state.result | selectattr('address', 'equalto', routeros_management_address) |
         list | length == 1
+      - >-
+        routeros_switch_address_state.result | selectattr('address', 'in', routeros_switch_retired_management_addresses) |
+        list | length == 0
       - >-
         routeros_switch_address_state.result | selectattr('address', 'equalto', routeros_switch_oob_address) |
         selectattr('interface', 'equalto', routeros_switch_oob_interface) | list | length == 1

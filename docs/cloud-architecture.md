@@ -104,6 +104,8 @@ They need not be seven separate physical networks. VLANs, VRFs, and other isolat
 
 A VLAN separates Ethernet broadcast domains at layer 2. A VRF separates routing tables and forwarding contexts at layer 3.
 
+Do not configure the same IP subnet on a host's Wi-Fi/OOB interface and a wired management VLAN. VLAN separation alone does not prevent ambiguous connected routes, ARP flux, wrong source-interface selection, or OOB reachability failures. Use distinct layer 3 subnets for independent management paths, and document any routing between them.
+
 ## Control, data, and management planes
 
 Separating three kinds of activity clarifies how a cloud works:

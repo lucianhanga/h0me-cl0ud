@@ -60,6 +60,7 @@ Use existing host validators for provisioning changes and test on one current ho
 - Private autoinstall files under `autoinstall/hosts/` are local-only and Git-ignored.
 - `.env` files are Git-ignored. Store only non-secret settings or a private-key path; never store private-key contents, passwords, or tokens.
 - Do not commit installer logs, credentials, Wi-Fi passphrases, password hashes, host fingerprints, MAC addresses, or other sensitive hardware identifiers.
+- Never assign the same IP subnet to a host's Wi-Fi/OOB interface and a wired management VLAN; use distinct subnets to avoid route ambiguity, ARP failures, and OOB loss.
 - Do not disable SSH host-key checking or automatically replace host keys. After an intentional reinstall, use `h0me-host verify HOSTNAME --reset-host-key` only after physical confirmation.
 - Do not erase disks, reboot hosts, change firewall rules, or apply configuration outside the explicitly authorized host scope.
 - Leave unrelated files and existing user changes untouched.

@@ -12,5 +12,3 @@ network:
       link: {{ wired_management_interface }}
       addresses:
         - {{ wired_management_address }}
-      routes:
-        - to: "{{ wired_management_switch_address }}/32"

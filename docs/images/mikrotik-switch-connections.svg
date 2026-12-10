@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" role="img" aria-labelledby="title description">
   <title id="title">MikroTik CRS326 connections and VLAN assignments</title>
-  <desc id="description">The CRS326 has an independent ether1 OOB management port at 192.168.88.1, ether24 for FRITZ!Box upstream and VLAN 10 management at 192.168.1.209, ether2 for mgmt-01, ether9 for cmp-01, and ether17 for ceph-01. Host links are connected and validated. The FRITZ!Box is disconnected during initial switch validation. Unused ports are disabled.</desc>
+  <desc id="description">The CRS326 has an independent ether1 OOB management port at 192.168.88.1, ether24 for FRITZ!Box upstream and VLAN 10 management at 192.168.10.2, ether2 for mgmt-01, ether9 for cmp-01, and ether17 for ceph-01. Host links are connected and validated. The FRITZ!Box is disconnected during initial switch validation. Unused ports are disabled.</desc>
   <defs>
     <style>
       :root { color-scheme: light dark; }
@@ -64,7 +64,7 @@
   <line x1="505" y1="252" x2="695" y2="252" class="line"/>
   <text x="505" y="282" class="label">Bridge VLAN filtering: ON</text>
   <text x="505" y="316" class="code">VLAN 10 · management</text>
-  <text x="505" y="343" class="code">192.168.1.209/24</text>
+  <text x="505" y="343" class="code">192.168.10.2/24</text>
   <text x="505" y="380" class="code">VLAN 20 · tenant</text>
   <text x="505" y="407" class="code">VLAN 30 · storage client</text>
   <text x="505" y="434" class="code">VLAN 40 · storage cluster</text>
@@ -87,7 +87,7 @@
   <text x="814" y="334" class="status">VALIDATED HOST LINK</text>
   <text x="814" y="366" class="heading">mgmt-01</text>
   <text x="814" y="397" class="code">ether2 · VLAN 10</text>
-  <text x="814" y="420" class="small">Management · 192.168.1.210</text>
+  <text x="814" y="420" class="small">Management · 192.168.10.11</text>
   <path d="M725 350 H790" class="line-host"/>
   <text x="742" y="336" class="code">ether2</text>
 
@@ -95,7 +95,7 @@
   <text x="814" y="488" class="status">VALIDATED HOST LINK</text>
   <text x="814" y="520" class="heading">cmp-01</text>
   <text x="814" y="551" class="code">ether9 · VLAN 10, 20, 30, 50</text>
-  <text x="814" y="577" class="small">Tagged compute trunk · .211</text>
+  <text x="814" y="577" class="small">10.12 · 20.211 · 30.211 · 50.211</text>
   <path d="M725 505 H790" class="line-host"/>
   <text x="742" y="491" class="code">ether9</text>
 
@@ -103,7 +103,7 @@
   <text x="814" y="652" class="status">VALIDATED HOST LINK</text>
   <text x="814" y="684" class="heading">ceph-01</text>
   <text x="814" y="715" class="code">ether17 · VLAN 10, 30, 40</text>
-  <text x="814" y="741" class="small">Tagged storage trunk · .212</text>
+  <text x="814" y="741" class="small">10.13 · 30.212 · 40.212</text>
   <path d="M725 665 H790" class="line-host"/>
   <text x="742" y="651" class="code">ether17</text>
 
@@ -111,7 +111,7 @@
   <text x="84" y="397" class="heading">Management paths</text>
   <text x="84" y="434" class="code">OOB: 192.168.88.1</text>
   <text x="84" y="461" class="text">Direct, independent of VLAN filtering</text>
-  <text x="84" y="505" class="code">LAN: 192.168.1.209</text>
+  <text x="84" y="505" class="code">LAN: 192.168.10.2</text>
   <text x="84" y="532" class="text">Untagged VLAN 10 on ether24</text>
   <text x="84" y="570" class="small">SSH and validated API-SSL use both addresses</text>
   <text x="84" y="596" class="small">The FRITZ!Box is not required for OOB recovery</text>

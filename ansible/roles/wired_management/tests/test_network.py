@@ -16,7 +16,7 @@ class WiredManagementConfigTest(unittest.TestCase):
         variables = load_yaml("ansible/inventory/host_vars/mgmt-01.yml")
         self.assertEqual(variables["wired_management_interface"], "enp2s0")
         self.assertEqual(variables["wired_management_vlan_id"], 10)
-        self.assertEqual(variables["wired_management_address"], "192.168.1.210/24")
+        self.assertEqual(variables["wired_management_address"], "192.168.10.11/24")
 
     def test_netplan_preserves_wifi_routing(self):
         variables = load_yaml("ansible/inventory/host_vars/mgmt-01.yml")
@@ -24,7 +24,7 @@ class WiredManagementConfigTest(unittest.TestCase):
         self.assertIn("accept-ra: false", template)
         self.assertIn("id: {{ wired_management_vlan_id }}", template)
         self.assertIn("link: {{ wired_management_interface }}", template)
-        self.assertIn("to: \"{{ wired_management_switch_address }}/32\"", template)
+        self.assertNotIn("routes:", template)
         self.assertNotIn("0.0.0.0/0", template)
         self.assertNotIn("nameservers:", template)
         self.assertNotIn("wlp3s0", template)

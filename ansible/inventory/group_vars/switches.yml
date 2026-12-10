@@ -5,7 +5,7 @@ ansible_python_interpreter: "{{ playbook_dir }}/../.venv/bin/python"
 routeros_api_username: h0me-ansible
 routeros_api_password: "{{ lookup('ansible.builtin.env', 'H0ME_ANSIBLE_PASSWORD') }}"
 routeros_api_ca_path: "{{ playbook_dir }}/../../.superpowers/shared/ca-v2.crt"
-routeros_management_address: 192.168.1.209/24
+routeros_management_address: 192.168.10.2/24
 routeros_vlans:
   - id: 10
     tagged: ether2,ether3,ether4,ether5,ether6,ether7,ether8,ether9,ether10,ether11,ether12,ether13,ether14,ether15,ether16,ether17,ether18,ether19,ether20,ether21,ether22,ether23

@@ -11,9 +11,9 @@ class ComputeNetworkConfigTest(unittest.TestCase):
     def test_compute_vlan_assignments(self):
         variables = yaml.safe_load((ROOT / "ansible/inventory/host_vars/cmp-01.yml").read_text())
         self.assertEqual(variables["compute_interface"], "enp1s0")
-        self.assertEqual(variables["compute_switch_address"], "192.168.1.209")
+        self.assertEqual(variables["compute_switch_address"], "192.168.10.2")
         expected = {
-            10: "192.168.1.211/24",
+            10: "192.168.10.12/24",
             20: "192.168.20.211/24",
             30: "192.168.30.211/24",
             50: "192.168.50.211/24",
@@ -23,7 +23,7 @@ class ComputeNetworkConfigTest(unittest.TestCase):
     def test_netplan_preserves_wifi_default_route(self):
         template = (ROOT / "ansible/roles/compute_network/templates/h0me-compute.yaml.j2").read_text()
         self.assertIn("accept-ra: false", template)
-        self.assertIn("to: \"{{ compute_switch_address }}/32\"", template)
+        self.assertNotIn("routes:", template)
         self.assertNotIn("0.0.0.0/0", template)
         self.assertNotIn("nameservers:", template)
         self.assertNotIn("wlp2s0", template)

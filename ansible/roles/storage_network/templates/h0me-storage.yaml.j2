@@ -13,8 +13,4 @@ network:
       link: {{ storage_interface }}
       addresses:
         - {{ address }}
-{% if vlan_id == 10 %}
-      routes:
-        - to: "{{ storage_switch_address }}/32"
-{% endif %}
 {% endfor %}

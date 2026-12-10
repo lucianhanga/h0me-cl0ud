@@ -13,8 +13,4 @@ network:
       link: {{ compute_interface }}
       addresses:
         - {{ address }}
-{% if vlan_id == 10 %}
-      routes:
-        - to: "{{ compute_switch_address }}/32"
-{% endif %}
 {% endfor %}
