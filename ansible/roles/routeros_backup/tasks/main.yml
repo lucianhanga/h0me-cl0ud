@@ -2,7 +2,8 @@
 - name: Require backup credentials and SSH trust
   ansible.builtin.assert:
     that:
-      - routeros_backup_password | length > 0
+      - routeros_backup_password | length >= 32
+      - routeros_backup_password is match('^[0-9a-f]+$')
       - routeros_backup_ssh_private_key | expanduser is file
       - routeros_backup_known_hosts is file
     fail_msg: "Provide H0ME_SWITCH_BACKUP_PASSWORD, the SSH key, and the private known-hosts file."
@@ -30,9 +31,8 @@
 
     - name: Create an AES-encrypted binary backup
       ansible.builtin.command:
-        argv: >-
-          {{ ['ssh'] + routeros_backup_ssh_options + [routeros_backup_ssh_user ~ '@' ~ ansible_host,
-          '/system/backup/save name=' ~ routeros_backup_name ~ ' encryption=aes-sha256 password=' ~ routeros_backup_password] }}
+        argv: "{{ ['ssh', '-T'] + routeros_backup_ssh_options + [routeros_backup_ssh_user ~ '@' ~ ansible_host] }}"
+        stdin: "/system/backup/save name={{ routeros_backup_name }} encryption=aes-sha256 password={{ routeros_backup_password }}"
       changed_when: true
       no_log: true
 
@@ -73,22 +73,41 @@
       ansible.builtin.command:
         argv: >-
           {{ ['ssh'] + routeros_backup_ssh_options + [routeros_backup_ssh_user ~ '@' ~ ansible_host,
-          '/import verbose=yes dry-run=yes file-name=' ~ routeros_backup_name ~ '.rsc'] }}
+          '/import file-name=' ~ routeros_backup_name ~ '.rsc verbose=yes dry-run'] }}
       register: routeros_backup_dry_run
       changed_when: false
+      failed_when: >-
+        routeros_backup_dry_run.rc != 0 or
+        routeros_backup_dry_run.stderr | trim != '' or
+        routeros_backup_dry_run.stdout | trim | split('\n') | last != 'No syntax errors found in the import file'
       no_log: true
-
-    - name: Report the private backup result
-      ansible.builtin.debug:
-        msg: "PASS: private export, encrypted backup, and import dry-run for {{ inventory_hostname }} in {{ routeros_backup_directory }}"
   always:
     - name: Remove switch-side temporary backup files
       when: routeros_backup_name is defined
       ansible.builtin.command:
         argv: "{{ ['ssh'] + routeros_backup_ssh_options + [routeros_backup_ssh_user ~ '@' ~ ansible_host, '/file/remove ' ~ item] }}"
       changed_when: true
-      failed_when: false
       no_log: true
       loop:
         - "{{ routeros_backup_name }}.rsc"
         - "{{ routeros_backup_name }}.backup"
+
+    - name: Verify switch-side temporary files are absent
+      when: routeros_backup_name is defined
+      ansible.builtin.command:
+        argv: "{{ ['ssh'] + routeros_backup_ssh_options + [routeros_backup_ssh_user ~ '@' ~ ansible_host, '/file/print where name=' ~ item] }}"
+      register: routeros_backup_cleanup
+      changed_when: false
+      failed_when: >-
+        routeros_backup_cleanup.rc != 0 or
+        routeros_backup_cleanup.stdout | trim != '' or
+        routeros_backup_cleanup.stderr | trim != ''
+      no_log: true
+      loop:
+        - "{{ routeros_backup_name }}.rsc"
+        - "{{ routeros_backup_name }}.backup"
+
+- name: Report the private backup result
+  when: not ansible_check_mode
+  ansible.builtin.debug:
+    msg: "PASS: private export, encrypted backup, import dry-run, and verified cleanup for {{ inventory_hostname }} in {{ routeros_backup_directory }}"
