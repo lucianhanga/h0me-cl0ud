@@ -4,6 +4,8 @@ routeros_switch_management_vlan_id: 10
 routeros_switch_management_vlan_name: vlan10
 routeros_switch_oob_interface: ether1
 routeros_switch_oob_address: 192.168.88.1/24
+routeros_switch_retired_management_addresses:
+  - 192.168.1.209/24
 routeros_switch_legacy_dhcp_server_name: defconf
 routeros_switch_legacy_dhcp_client_interface: ether1
 routeros_switch_enable_vlan_filtering: false

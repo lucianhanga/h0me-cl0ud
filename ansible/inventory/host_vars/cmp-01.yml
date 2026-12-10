@@ -1,8 +1,8 @@
 ---
 compute_interface: enp1s0
-compute_switch_address: 192.168.1.209
+compute_switch_address: 192.168.10.2
 compute_vlans:
-  10: 192.168.1.211/24
+  10: 192.168.10.12/24
   20: 192.168.20.211/24
   30: 192.168.30.211/24
   50: 192.168.50.211/24

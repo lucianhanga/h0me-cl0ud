@@ -34,6 +34,7 @@ Do not commit serial numbers, MAC addresses, host-key fingerprints, software IDs
 - Keep the FRITZ!Box and mini-PCs disconnected during initial discovery. Do not connect the temporary direct management link to another network.
 - Do not reset the switch, use Netinstall, change the boot OS, or upgrade firmware as part of discovery.
 - Preserve stable RouterOS interface `default-name` values. Use comments for functional roles rather than renaming physical interfaces, which can complicate configuration import.
+- Never assign the same IP subnet to Wi-Fi/OOB and a wired management VLAN on one host. VLAN tagging does not prevent route ambiguity and ARP failures; each management path needs a distinct layer 3 subnet. VLAN 10 therefore uses `192.168.10.0/24`, separate from the Wi-Fi `192.168.1.0/24` network.
 - No USB-to-serial adapter was available during #44, so serial recovery remains unvalidated and is tracked in #81. Direct Ethernet, key-based SSH, WinBox, Safe Mode, and private backups are available but are not equivalent to serial recovery.
 - Use RouterOS Safe Mode for manual configuration stages where practical, in small batches below its 100-action history limit. See [Configuration Management](https://help.mikrotik.com/docs/spaces/ROS/pages/328155/Configuration+Management).
 - Do not enable bridge VLAN filtering until management access and the complete VLAN table have been verified and #81 is complete or the user has explicitly accepted the remaining recovery risk.
@@ -142,7 +143,7 @@ The current `/ip/ssh/print` output reports `always-allow-password-login=no`. Wit
 
 The dedicated `h0me-ansible` account belongs to the custom `h0me-switch` group, which grants only `read`, `write`, and `api` policies. It does not grant SSH, WinBox, WebFig, reboot, firewall-policy, sensitive-data, or other administrative privileges.
 
-API-SSL listens on TCP 8729 with certificate `sw-01-api-v2`. The certificate contains SANs for `192.168.88.1`, `192.168.1.209`, and `sw-01`; the local CA and server certificate include subject and authority key identifiers required by strict TLS clients. The CA private key and server private key remain in the Git-ignored private workspace. The CA certificate used for validation is stored there as `ca-v2.crt`.
+API-SSL listens on TCP 8729 with certificate `sw-01-api-v4`. The certificate contains SANs for `192.168.88.1`, `192.168.10.2`, `sw-01`, and the retired transition address `192.168.1.209`; the local CA and server certificate include subject and authority key identifiers required by strict TLS clients. The CA private key and server private key remain in the Git-ignored private workspace. The CA certificate used for validation is stored there as `ca-v2.crt`.
 
 Both direct `librouteros` authentication and a read-only Ansible `community.routeros.api_info` query passed with TLS certificate and hostname validation. The API password is stored in the macOS Keychain under service `h0me-cl0ud-sw01-api` and read only into the process environment. It is not stored in Git or `.env`.
 
@@ -152,7 +153,7 @@ The development machine has `community.routeros` 3.23.0 and `librouteros` 3.2.1 
 
 After validating replacement access, FTP, Telnet, WebFig HTTP, and plaintext API were disabled. WebFig SSL remains disabled. SSH, WinBox, and validated API-SSL remain enabled. No firewall rules were changed.
 
-The old API certificate was removed after `sw-01-api-v2` passed authenticated validation. The temporary uploaded public keys, certificates, and private-key files were removed from RouterOS after import.
+The old API certificate was removed after `sw-01-api-v4` passed authenticated validation. The temporary uploaded public keys, certificates, and private-key files were removed from RouterOS after import.
 
 ## Assigned port map
 
@@ -188,11 +189,11 @@ Issue #37 introduces declarative switch management through `ansible/playbooks/sw
 | 40 | Storage cluster | `ether17`–`ether23` | None |
 | 50 | Compute migration | `ether9`–`ether16` | None |
 
-The management address is `192.168.1.209/24` on `vlan10`. The independent OOB address `192.168.88.1/24` remains on physical `ether1`, which is removed from the VLAN bridge. `ether24` is the untagged VLAN 10 management and FRITZ!Box upstream port. The factory DHCP client and server are disabled. `ether5`–`ether8`, `ether10`–`ether16`, and `ether18`–`ether23` are disabled pending future assignments. Both SFP+ interfaces are also disabled.
+The management address is `192.168.10.2/24` on `vlan10`. The independent OOB address `192.168.88.1/24` remains on physical `ether1`, which is removed from the VLAN bridge. `ether24` is the untagged VLAN 10 management and FRITZ!Box upstream port. The factory DHCP client and server are disabled. `ether5`–`ether8`, `ether10`–`ether16`, and `ether18`–`ether23` are disabled pending future assignments. Both SFP+ interfaces are also disabled.
 
 The role defaults to `routeros_switch_enable_vlan_filtering: false`. Filtering is enabled only with an explicit variable after recovery approval. Preparatory and enabled runs must both be idempotent, and read-back assertions run only after real applies so check mode never mistakes current state for simulated future state.
 
-The current validated configuration has bridge VLAN filtering enabled. `ether1` OOB management and API-SSL remain available independently of filtering. The `192.168.1.209` management path requires an untagged VLAN 10 connection on `ether24` or a tagged VLAN 10 host connection; it is not expected to work through `ether1`.
+The current validated configuration has bridge VLAN filtering enabled. `ether1` OOB management and API-SSL remain available independently of filtering. The `192.168.10.2` management path requires an untagged VLAN 10 connection on `ether24` or a tagged VLAN 10 host connection; it is not expected to work through `ether1`.
 
 ## Validated host integration
 
@@ -200,18 +201,43 @@ The current hosts were configured through separate role branches and retain thei
 
 | Host | Switch port | Wired assignments |
 | --- | --- | --- |
-| `mgmt-01` | `ether2` | VLAN 10: `192.168.1.210/24` |
-| `cmp-01` | `ether9` | VLAN 10: `192.168.1.211/24`; VLAN 20: `192.168.20.211/24`; VLAN 30: `192.168.30.211/24`; VLAN 50: `192.168.50.211/24` |
-| `ceph-01` | `ether17` | VLAN 10: `192.168.1.212/24`; VLAN 30: `192.168.30.212/24`; VLAN 40: `192.168.40.212/24` |
+| `mgmt-01` | `ether2` | VLAN 10: `192.168.10.11/24` |
+| `cmp-01` | `ether9` | VLAN 10: `192.168.10.12/24`; VLAN 20: `192.168.20.211/24`; VLAN 30: `192.168.30.211/24`; VLAN 50: `192.168.50.211/24` |
+| `ceph-01` | `ether17` | VLAN 10: `192.168.10.13/24`; VLAN 30: `192.168.30.212/24`; VLAN 40: `192.168.40.212/24` |
 
 Validation completed:
 
 - Switch and host playbooks report zero changes on repeated runs.
-- `mgmt-01`, `cmp-01`, and `ceph-01` reach `192.168.1.209` through VLAN 10.
-- API-SSL at `192.168.1.209:8729` passes CA and IP SAN verification from `cmp-01`.
+- `mgmt-01`, `cmp-01`, and `ceph-01` reach `192.168.10.2` through VLAN 10.
+- API-SSL at `192.168.10.2:8729` passes CA and IP SAN verification from `cmp-01`.
 - `cmp-01` and `ceph-01` reach each other through storage-client VLAN 30.
 - `mgmt-01` reaches `cmp-01` and `ceph-01` through management VLAN 10.
 - `cmp-01` cannot reach the Ceph cluster VLAN 40.
 - All hosts retain their Wi-Fi addresses and default routes.
 
-Before connecting `ether24` to the FRITZ!Box, reserve `192.168.1.209`–`192.168.1.213` in the router's address management so the switch and initial wired host addresses cannot be assigned elsewhere. VLAN 10 intentionally shares the existing home-LAN subnet; it is not an isolated management security boundary.
+Issue #87 moved VLAN 10 from the home-LAN subnet to dedicated `192.168.10.0/24` after the overlapping Wi-Fi and wired connected routes caused ARP and OOB failures. Do not repeat that overlap: each host's Wi-Fi/OOB and wired management paths must use different subnets. The new assignments do not change the Wi-Fi address ledger or require FRITZ!Box address reservations. Internet and FRITZ!Box routing remain separate future gateway work.
+
+## Complete IP, network, and VLAN summary
+
+### Networks
+
+| Network | VLAN | Subnet | Purpose |
+| --- | --- | --- | --- |
+| Wi-Fi/home LAN | Untagged Wi-Fi | `192.168.1.0/24` | Host internet access and Wi-Fi/OOB recovery |
+| Switch OOB | Outside the bridge | `192.168.88.0/24` | Independent direct management on `ether1` |
+| Management | 10 | `192.168.10.0/24` | Switch and wired host management, future management services |
+| Tenant overlay | 20 | `192.168.20.0/24` | Compute tenant traffic |
+| Storage client | 30 | `192.168.30.0/24` | Compute-to-Ceph traffic |
+| Storage cluster | 40 | `192.168.40.0/24` | Ceph replication, recovery, and backfill |
+| Compute migration | 50 | `192.168.50.0/24` | VM memory and state transfer |
+
+### Devices and hosts
+
+| Device | Switch port | Wi-Fi/OOB IPv4 | Wired VLAN and IPv4 assignments |
+| --- | --- | --- | --- |
+| `sw-01` | `ether1` OOB and `ether24` management | `192.168.88.1/24` on `ether1` | VLAN 10: `192.168.10.2/24` on `vlan10` |
+| `mgmt-01` | `ether2` | `192.168.1.208/24` | VLAN 10: `192.168.10.11/24` |
+| `cmp-01` | `ether9` | `192.168.1.202/24` | VLAN 10: `192.168.10.12/24`; VLAN 20: `192.168.20.211/24`; VLAN 30: `192.168.30.211/24`; VLAN 50: `192.168.50.211/24` |
+| `ceph-01` | `ether17` | `192.168.1.204/24` | VLAN 10: `192.168.10.13/24`; VLAN 30: `192.168.30.212/24`; VLAN 40: `192.168.40.212/24` |
+
+All host default routes remain on Wi-Fi. The wired role subnets have no default gateway in this increment. The switch's FRITZ!Box upstream is disconnected, and no wired VLAN receives internet access implicitly.

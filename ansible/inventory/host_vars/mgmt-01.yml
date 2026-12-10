@@ -1,5 +1,5 @@
 ---
 wired_management_interface: enp2s0
 wired_management_vlan_id: 10
-wired_management_address: 192.168.1.210/24
-wired_management_switch_address: 192.168.1.209
+wired_management_address: 192.168.10.11/24
+wired_management_switch_address: 192.168.10.2

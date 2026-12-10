@@ -30,7 +30,7 @@ class RouterOSSwitchConfigTest(unittest.TestCase):
         self.assertEqual([vlan["id"] for vlan in vlans], [10, 20, 30, 40, 50])
         self.assertEqual(len({vlan["id"] for vlan in vlans}), len(vlans))
         management = load_yaml("ansible/inventory/group_vars/switches.yml")["routeros_management_address"]
-        self.assertEqual(management, "192.168.1.209/24")
+        self.assertEqual(management, "192.168.10.2/24")
         for vlan in vlans[1:]:
             self.assertNotIn("address", vlan)
 
