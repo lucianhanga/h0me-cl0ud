@@ -1,0 +1,8 @@
+---
+- name: Initialize approved Ceph OSD disks
+  hosts: ceph:&current
+  remote_user: cloudadmin
+  become: true
+  gather_facts: false
+  roles:
+    - ceph_osd

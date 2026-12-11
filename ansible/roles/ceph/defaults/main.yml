@@ -1,0 +1,53 @@
+---
+ceph_bootstrap: false
+ceph_control_plane_counts:
+  mon: 1
+  mgr: 1
+ceph_version: 20.2.5
+ceph_release_name: tentacle
+ceph_cephadm_url: "https://download.ceph.com/rpm-{{ ceph_release_name }}/el9/noarch/cephadm"
+ceph_cephadm_checksum: sha256:4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55
+ceph_cephadm_path: /usr/local/sbin/cephadm
+ceph_image: quay.io/ceph/ceph:v20.2.5@sha256:4337ac8ac81d40df136e5eac92ca53bb52360a5e039f3d1f7935e729eb5ef42c
+ceph_config_directory: /etc/ceph
+ceph_ssh_user: cloudadmin
+ceph_ssh_private_key: /etc/ceph/cephadm.id_ed25519
+ceph_ssh_public_key: /etc/ceph/cephadm.id_ed25519.pub
+ceph_skip_dashboard: true
+ceph_skip_monitoring_stack: true
+ceph_osd_memory_target: 2147483648
+ceph_osd_memory_autotune: false
+ceph_desired_settings:
+  - who: global
+    get_who: mon
+    name: public_network
+    value: "{{ ceph_public_network }}"
+  - who: global
+    get_who: mon
+    name: cluster_network
+    value: "{{ ceph_cluster_network }}"
+  - who: global
+    get_who: mon
+    name: osd_pool_default_size
+    value: "2"
+  - who: global
+    get_who: mon
+    name: osd_pool_default_min_size
+    value: "1"
+  - who: global
+    get_who: mon
+    name: osd_crush_chooseleaf_type
+    value: "0"
+  - who: osd
+    name: osd_memory_target_autotune
+    value: "{{ ceph_osd_memory_autotune }}"
+  - who: osd
+    name: osd_memory_target
+    value: "{{ ceph_osd_memory_target }}"
+ceph_required_packages:
+  - podman
+  - chrony
+  - lvm2
+  - smartmontools
+  - curl
+  - ca-certificates

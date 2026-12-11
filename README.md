@@ -6,7 +6,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 
 ## Component versions
 
-[![Cloud release 2026.12.10](https://img.shields.io/badge/cloud-2026.12.10-blue.svg)](docs/versioning.md)
+[![Cloud release 2026.12.11](https://img.shields.io/badge/cloud-2026.12.11-blue.svg)](docs/versioning.md)
 [![Common role 0.3.0](https://img.shields.io/badge/common_role-0.3.0-blue.svg)](docs/versioning.md)
 [![Host metrics 0.1.0](https://img.shields.io/badge/host_metrics-0.1.0-blue.svg)](docs/versioning.md)
 [![Host availability 0.1.0](https://img.shields.io/badge/host_availability-0.1.0-blue.svg)](docs/versioning.md)
@@ -22,7 +22,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 [![age 1.4.0](https://img.shields.io/badge/age-1.4.0-blue.svg)](docs/versioning.md)
 [![sysstat 12.6.1-2](https://img.shields.io/badge/sysstat-12.6.1--2-blue.svg)](docs/versioning.md)
 [![smartmontools 7.4-2build1](https://img.shields.io/badge/smartmontools-7.4--2build1-blue.svg)](docs/versioning.md)
-[![Ceph planned](https://img.shields.io/badge/ceph-planned-lightgrey.svg)](docs/versioning.md)
+[![Ceph 20.2.5](https://img.shields.io/badge/ceph-20.2.5-blue.svg)](docs/versioning.md)
 [![OpenStack planned](https://img.shields.io/badge/openstack-planned-lightgrey.svg)](docs/versioning.md)
 [![Kubernetes planned](https://img.shields.io/badge/kubernetes-planned-lightgrey.svg)](docs/versioning.md)
 
@@ -40,7 +40,8 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [MikroTik switching](docs/mikrotik-switching.md) — CRS326 discovery, secure management bootstrap, recovery, and the direction for VLAN automation.
 - [Offline wired-network validation](docs/network-validation.md) — read-only host and RouterOS management, storage, isolation, and offline-route checks.
 - [Switch backup and recovery](docs/switch-backup-recovery.md) — private exports, encrypted backups, import dry-runs, retention, and restore limitations.
-- [Ceph storage discovery](docs/ceph-storage-discovery.md) — read-only ceph-01 hardware, attached-disk, network, prerequisite, and safety assessment.
+- [Ceph cluster architecture and operations](docs/ceph-cluster.md) — current single-host cephadm cluster, guarded OSD initialization, health operations, and safe host expansion.
+- [Ceph storage discovery](docs/ceph-storage-discovery.md) — historical read-only assessment of the earlier, rejected two-disk set.
 - [Versioning and component lifecycle](docs/versioning.md) — component versions, immutable cloud releases, upgrade strategies, and retirement rules.
 - [Documentation and diagram conventions](docs/documentation-conventions.md) — evidence states, operational safety, links, accessibility, and SVG requirements.
 - [Parallel development](docs/parallel-development.md) — isolated worktrees, shared agent context, and ticket-linked sessions.

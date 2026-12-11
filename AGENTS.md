@@ -53,9 +53,11 @@ ansible-playbook playbooks/switches.yml --syntax-check
 ansible-playbook playbooks/wired-management.yml --syntax-check
 ansible-playbook playbooks/compute-network.yml --syntax-check
 ansible-playbook playbooks/storage-network.yml --syntax-check
+ansible-playbook playbooks/ceph.yml --syntax-check
+ansible-playbook playbooks/ceph-osds.yml --syntax-check
 ansible-playbook playbooks/network-audit.yml --syntax-check
 ansible-playbook playbooks/switch-backup.yml --syntax-check
-ansible-lint playbooks/common.yml playbooks/site.yml playbooks/audit.yml playbooks/switches.yml playbooks/wired-management.yml playbooks/compute-network.yml playbooks/storage-network.yml playbooks/network-audit.yml playbooks/switch-backup.yml
+ansible-lint playbooks/common.yml playbooks/site.yml playbooks/audit.yml playbooks/switches.yml playbooks/wired-management.yml playbooks/compute-network.yml playbooks/storage-network.yml playbooks/ceph.yml playbooks/ceph-osds.yml playbooks/network-audit.yml playbooks/switch-backup.yml
 ```
 
 Use existing host validators for provisioning changes and test on one current host before expanding. Never contact planned hosts.

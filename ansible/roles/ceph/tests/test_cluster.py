@@ -1,0 +1,130 @@
+from pathlib import Path
+import unittest
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[4]
+ANSIBLE = ROOT / "ansible"
+
+
+class CephClusterConfigTest(unittest.TestCase):
+    def test_release_and_image_are_pinned(self):
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        self.assertEqual(defaults["ceph_version"], "20.2.5")
+        self.assertEqual(defaults["ceph_cephadm_checksum"], "sha256:4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55")
+        self.assertEqual(
+            defaults["ceph_image"],
+            "quay.io/ceph/ceph:v20.2.5@sha256:4337ac8ac81d40df136e5eac92ca53bb52360a5e039f3d1f7935e729eb5ef42c",
+        )
+        self.assertNotIn("latest", defaults["ceph_image"])
+
+    def test_playbook_targets_only_current_ceph_hosts(self):
+        playbook = (ANSIBLE / "playbooks/ceph.yml").read_text()
+        self.assertIn("hosts: ceph:&current", playbook)
+        self.assertNotIn("planned", playbook)
+
+    def test_prerequisites_and_secret_safe_ssh_bootstrap(self):
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        tasks = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
+        for package in ["podman", "chrony", "lvm2", "smartmontools"]:
+            self.assertIn(package, defaults["ceph_required_packages"])
+        self.assertIn("checksum: \"{{ ceph_cephadm_checksum }}\"", tasks)
+        self.assertIn("ssh-keygen -t ed25519", tasks)
+        self.assertEqual(defaults["ceph_ssh_private_key"], "/etc/ceph/cephadm.id_ed25519")
+        self.assertIn("ansible.builtin.slurp", tasks)
+        self.assertIn("no_log: true", tasks)
+        self.assertNotIn("/latest/", tasks)
+
+    def test_constrained_lab_and_disabled_exposure_defaults(self):
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        self.assertTrue(defaults["ceph_skip_dashboard"])
+        self.assertTrue(defaults["ceph_skip_monitoring_stack"])
+        self.assertEqual(defaults["ceph_osd_memory_target"], 2147483648)
+        self.assertFalse(defaults["ceph_osd_memory_autotune"])
+        self.assertEqual(defaults["ceph_control_plane_counts"], {"mon": 1, "mgr": 1})
+        networks = yaml.safe_load((ANSIBLE / "inventory/group_vars/ceph.yml").read_text())
+        self.assertEqual(networks["ceph_expected_default_route"], "default via 192.168.1.1 dev wlp3s0")
+
+    def test_exact_external_device_allowlist(self):
+        variables = yaml.safe_load((ANSIBLE / "inventory/host_vars/ceph-01.yml").read_text())
+        devices = variables["ceph_osd_devices"]
+        self.assertEqual(len(devices), 3)
+        expected = [
+            ("pci-0000:00:15.0-usb-0:1.1:1.0-scsi-0:0:0:0", "WDC WD10JFCX-68N6GN0", 1000204886016, "hdd"),
+            ("pci-0000:00:15.0-usb-0:1.2:1.0-scsi-0:0:0:0", "TOSHIBA MK5061GSY", 500107862016, "hdd"),
+            ("pci-0000:00:15.0-usb-0:1.4:1.0-scsi-0:0:0:0", "Samsung SSD 860 QVO 1TB", 1000204886016, "ssd"),
+        ]
+        for device, (path, model, size, device_class) in zip(devices, expected):
+            self.assertEqual(device["path"], f"/dev/disk/by-path/{path}")
+            self.assertEqual(device["expected_model"], model)
+            self.assertEqual(device["expected_size"], size)
+            self.assertEqual(device["expected_class"], device_class)
+        self.assertNotIn("/dev/sda", str(devices))
+
+    def test_role_preserves_wifi_and_storage_routing(self):
+        tasks = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
+        self.assertNotIn("netplan", tasks)
+        self.assertIn("ip route show default", tasks)
+        self.assertIn("ceph_expected_default_route", tasks)
+        self.assertIn("storage_interface", tasks)
+        self.assertIn("storage_vlans", tasks)
+        self.assertNotIn("192.168.30.212/24", tasks)
+        self.assertNotIn("192.168.40.212/24", tasks)
+        self.assertNotIn("enp2s0.30", tasks)
+        self.assertNotIn("enp2s0.40", tasks)
+        for forbidden in ["ip route add", "ip route delete", "ip route replace"]:
+            self.assertNotIn(forbidden, tasks)
+
+    def test_bootstrap_is_opt_in_for_the_initial_host_only(self):
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        self.assertFalse(defaults["ceph_bootstrap"])
+        host = yaml.safe_load((ANSIBLE / "inventory/host_vars/ceph-01.yml").read_text())
+        self.assertTrue(host["ceph_bootstrap"])
+        main = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
+        self.assertIn("ceph_bootstrap | bool", main)
+
+    def test_bootstrap_is_guarded_and_secret_safe(self):
+        main = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
+        self.assertIn("include_tasks: bootstrap.yml", main)
+        bootstrap = (ANSIBLE / "roles/ceph/tasks/bootstrap.yml").read_text()
+        self.assertIn("path: /etc/ceph/ceph.conf", bootstrap)
+        self.assertIn("not ceph_existing_config.stat.exists", bootstrap)
+        self.assertIn("bootstrap", bootstrap)
+        self.assertIn("--single-host-defaults", bootstrap)
+        self.assertIn("--skip-dashboard", bootstrap)
+        self.assertIn("--skip-monitoring-stack", bootstrap)
+        self.assertIn("--ssh-user", bootstrap)
+        self.assertIn("no_log: true", bootstrap)
+
+    def test_bootstrap_network_memory_and_health_contract(self):
+        bootstrap = (ANSIBLE / "roles/ceph/tasks/bootstrap.yml").read_text()
+        networks = yaml.safe_load((ANSIBLE / "inventory/group_vars/ceph.yml").read_text())
+        self.assertEqual(networks["ceph_public_network"], "192.168.30.0/24")
+        self.assertEqual(networks["ceph_cluster_network"], "192.168.40.0/24")
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        desired = str(defaults["ceph_desired_settings"])
+        self.assertIn("{{ ceph_public_network }}", desired)
+        self.assertTrue(all(setting.get("get_who") == "mon" for setting in defaults["ceph_desired_settings"][:5]))
+        self.assertIn("{{ ceph_cluster_network }}", desired)
+        self.assertIn("{{ ceph_mon_ip }}", bootstrap)
+        self.assertIn("osd_memory_target", desired)
+        self.assertIn("osd_memory_target_autotune", desired)
+        self.assertIn("ceph_osd_memory_target", desired)
+        self.assertIn("ceph_osd_memory_autotune", desired)
+        self.assertIn("ceph status --format json", bootstrap)
+        self.assertIn("ceph mon dump --format json", bootstrap)
+        self.assertIn("ceph orch apply {{ item.item }} {{ ceph_control_plane_counts[item.item] }}", bootstrap)
+        self.assertIn("- mon\n    - mgr", bootstrap)
+        self.assertIn("ceph version", bootstrap)
+        self.assertIn("ceph_version", bootstrap)
+        self.assertIn("ceph_control_plane_counts.mon", bootstrap)
+        self.assertIn("ceph_control_plane_counts[item.item]", bootstrap)
+        self.assertIn("ceph_control_placements", bootstrap)
+        self.assertIn("placement.count", bootstrap)
+        self.assertIn("json_query('[0].status_desc') == 'running'", bootstrap)
+        self.assertIn("item.value | string | lower", bootstrap)
+
+
+if __name__ == "__main__":
+    unittest.main()

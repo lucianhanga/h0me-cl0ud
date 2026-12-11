@@ -1,0 +1,8 @@
+---
+- name: Prepare and bootstrap current Ceph hosts
+  hosts: ceph:&current
+  remote_user: cloudadmin
+  become: true
+  gather_facts: false
+  roles:
+    - ceph
