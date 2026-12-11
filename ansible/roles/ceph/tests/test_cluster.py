@@ -68,6 +68,43 @@ class CephClusterConfigTest(unittest.TestCase):
         for forbidden in ["ip route add", "ip route delete", "ip route replace"]:
             self.assertNotIn(forbidden, tasks)
 
+    def test_bootstrap_is_guarded_and_secret_safe(self):
+        main = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
+        self.assertIn("include_tasks: bootstrap.yml", main)
+        bootstrap = (ANSIBLE / "roles/ceph/tasks/bootstrap.yml").read_text()
+        self.assertIn("path: /etc/ceph/ceph.conf", bootstrap)
+        self.assertIn("not ceph_existing_config.stat.exists", bootstrap)
+        self.assertIn("bootstrap", bootstrap)
+        self.assertIn("--single-host-defaults", bootstrap)
+        self.assertIn("--skip-dashboard", bootstrap)
+        self.assertIn("--skip-monitoring-stack", bootstrap)
+        self.assertIn("--ssh-user", bootstrap)
+        self.assertIn("no_log: true", bootstrap)
+
+    def test_bootstrap_network_memory_and_health_contract(self):
+        bootstrap = (ANSIBLE / "roles/ceph/tasks/bootstrap.yml").read_text()
+        networks = yaml.safe_load((ANSIBLE / "inventory/group_vars/ceph.yml").read_text())
+        self.assertEqual(networks["ceph_public_network"], "192.168.30.0/24")
+        self.assertEqual(networks["ceph_cluster_network"], "192.168.40.0/24")
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        desired = str(defaults["ceph_desired_settings"])
+        self.assertIn("{{ ceph_public_network }}", desired)
+        self.assertTrue(all(setting.get("get_who") == "mon" for setting in defaults["ceph_desired_settings"][:5]))
+        self.assertIn("{{ ceph_cluster_network }}", desired)
+        self.assertIn("{{ ceph_mon_ip }}", bootstrap)
+        self.assertIn("osd_memory_target", desired)
+        self.assertIn("osd_memory_target_autotune", desired)
+        self.assertIn("ceph_osd_memory_target", desired)
+        self.assertIn("ceph_osd_memory_autotune", desired)
+        self.assertIn("ceph status --format json", bootstrap)
+        self.assertIn("ceph mon dump --format json", bootstrap)
+        self.assertIn("ceph orch apply {{ item }} 1", bootstrap)
+        self.assertIn("- mon\n    - mgr", bootstrap)
+        self.assertIn("ceph version", bootstrap)
+        self.assertIn("ceph_version", bootstrap)
+        self.assertIn("json_query('[0].status_desc') == 'running'", bootstrap)
+        self.assertIn("item.value | string | lower", bootstrap)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,33 @@ ceph_skip_dashboard: true
 ceph_skip_monitoring_stack: true
 ceph_osd_memory_target: 2147483648
 ceph_osd_memory_autotune: false
+ceph_desired_settings:
+  - who: global
+    get_who: mon
+    name: public_network
+    value: "{{ ceph_public_network }}"
+  - who: global
+    get_who: mon
+    name: cluster_network
+    value: "{{ ceph_cluster_network }}"
+  - who: global
+    get_who: mon
+    name: osd_pool_default_size
+    value: "2"
+  - who: global
+    get_who: mon
+    name: osd_pool_default_min_size
+    value: "1"
+  - who: global
+    get_who: mon
+    name: osd_crush_chooseleaf_type
+    value: "0"
+  - who: osd
+    name: osd_memory_target_autotune
+    value: "{{ ceph_osd_memory_autotune }}"
+  - who: osd
+    name: osd_memory_target
+    value: "{{ ceph_osd_memory_target }}"
 ceph_required_packages:
   - podman
   - chrony

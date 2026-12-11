@@ -104,3 +104,7 @@
     group: "{{ ceph_ssh_user }}"
     mode: "0600"
   no_log: true
+
+- name: Bootstrap and verify the Ceph control plane
+  when: not ansible_check_mode
+  ansible.builtin.include_tasks: bootstrap.yml

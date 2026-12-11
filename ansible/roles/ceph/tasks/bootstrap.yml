@@ -1,0 +1,99 @@
+---
+- name: Check for an existing Ceph configuration
+  ansible.builtin.stat:
+    path: /etc/ceph/ceph.conf
+  register: ceph_existing_config
+
+- name: Bootstrap the initial Ceph control plane
+  when: not ceph_existing_config.stat.exists
+  ansible.builtin.command:
+    argv:
+      - "{{ ceph_cephadm_path }}"
+      - --image
+      - "{{ ceph_image }}"
+      - bootstrap
+      - --mon-ip
+      - "{{ ceph_mon_ip }}"
+      - --cluster-network
+      - "{{ ceph_cluster_network }}"
+      - --single-host-defaults
+      - --skip-dashboard
+      - --skip-monitoring-stack
+      - --ssh-user
+      - "{{ ceph_ssh_user }}"
+      - --ssh-private-key
+      - "{{ ceph_ssh_private_key }}"
+      - --ssh-public-key
+      - "{{ ceph_ssh_public_key }}"
+  async: 1800
+  poll: 30
+  changed_when: true
+  no_log: true
+
+- name: Read current Ceph settings
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config get {{ item.get_who | default(item.who) }} {{ item.name }}"
+  register: ceph_current_settings
+  changed_when: false
+  failed_when: false
+  loop: "{{ ceph_desired_settings }}"
+  loop_control:
+    index_var: setting_index
+    label: "{{ item.who }} {{ item.name }}"
+
+- name: Apply desired Ceph settings
+  when: item.value | string | lower != ceph_current_settings.results[setting_index].stdout | trim | lower
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config set {{ item.who }} {{ item.name }} {{ item.value }}"
+  changed_when: true
+  loop: "{{ ceph_desired_settings }}"
+  loop_control:
+    index_var: setting_index
+    label: "{{ item.who }} {{ item.name }}"
+
+- name: Constrain the control plane to the single host
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch apply {{ item }} 1"
+  changed_when: true
+  loop:
+    - mon
+    - mgr
+
+- name: Read the Ceph version
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph version"
+  register: ceph_running_version
+  changed_when: false
+
+- name: Require the selected Ceph version
+  ansible.builtin.assert:
+    that:
+      - "ceph_version in ceph_running_version.stdout"
+
+- name: Read Ceph cluster status
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph status --format json"
+  register: ceph_status
+  changed_when: false
+
+- name: Read the MON address map
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mon dump --format json"
+  register: ceph_mon_dump
+  changed_when: false
+
+- name: Require a single MON and the storage-client address
+  ansible.builtin.assert:
+    that:
+      - "ceph_status.stdout | from_json | json_query('monmap.num_mons') == 1"
+      - "ceph_mon_ip in ceph_mon_dump.stdout"
+      - "ceph_status.stdout | from_json | json_query('health.status') in ['HEALTH_OK', 'HEALTH_WARN']"
+
+- name: Read MON and MGR daemons
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch ps --daemon-type {{ item }} --format json"
+  register: ceph_control_daemons
+  changed_when: false
+  loop:
+    - mon
+    - mgr
+
+- name: Require exactly one MON and one MGR
+  ansible.builtin.assert:
+    that:
+      - "item.stdout | from_json | length == 1"
+      - "item.stdout | from_json | json_query('[0].status_desc') == 'running'"
+  loop: "{{ ceph_control_daemons.results }}"
