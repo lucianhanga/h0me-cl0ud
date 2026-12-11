@@ -1,0 +1,73 @@
+from pathlib import Path
+import unittest
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[4]
+ANSIBLE = ROOT / "ansible"
+
+
+class CephClusterConfigTest(unittest.TestCase):
+    def test_release_and_image_are_pinned(self):
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        self.assertEqual(defaults["ceph_version"], "20.2.5")
+        self.assertEqual(defaults["ceph_cephadm_checksum"], "sha256:4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55")
+        self.assertEqual(
+            defaults["ceph_image"],
+            "quay.io/ceph/ceph:v20.2.5@sha256:4337ac8ac81d40df136e5eac92ca53bb52360a5e039f3d1f7935e729eb5ef42c",
+        )
+        self.assertNotIn("latest", defaults["ceph_image"])
+
+    def test_playbook_targets_only_current_ceph_hosts(self):
+        playbook = (ANSIBLE / "playbooks/ceph.yml").read_text()
+        self.assertIn("hosts: ceph:&current", playbook)
+        self.assertNotIn("planned", playbook)
+
+    def test_prerequisites_and_secret_safe_ssh_bootstrap(self):
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        tasks = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
+        for package in ["podman", "chrony", "lvm2", "smartmontools"]:
+            self.assertIn(package, defaults["ceph_required_packages"])
+        self.assertIn("checksum: \"{{ ceph_cephadm_checksum }}\"", tasks)
+        self.assertIn("ssh-keygen -t ed25519", tasks)
+        self.assertEqual(defaults["ceph_ssh_private_key"], "/etc/ceph/cephadm.id_ed25519")
+        self.assertIn("ansible.builtin.slurp", tasks)
+        self.assertIn("no_log: true", tasks)
+        self.assertNotIn("/latest/", tasks)
+
+    def test_constrained_lab_and_disabled_exposure_defaults(self):
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        self.assertTrue(defaults["ceph_skip_dashboard"])
+        self.assertTrue(defaults["ceph_skip_monitoring_stack"])
+        self.assertEqual(defaults["ceph_osd_memory_target"], 2147483648)
+        self.assertFalse(defaults["ceph_osd_memory_autotune"])
+
+    def test_exact_external_device_allowlist(self):
+        variables = yaml.safe_load((ANSIBLE / "inventory/host_vars/ceph-01.yml").read_text())
+        devices = variables["ceph_osd_devices"]
+        self.assertEqual(len(devices), 3)
+        expected = [
+            ("pci-0000:00:15.0-usb-0:1.1:1.0-scsi-0:0:0:0", "WDC WD10JFCX-68N6GN0", 1000204886016),
+            ("pci-0000:00:15.0-usb-0:1.2:1.0-scsi-0:0:0:0", "TOSHIBA MK5061GSY", 500107862016),
+            ("pci-0000:00:15.0-usb-0:1.4:1.0-scsi-0:0:0:0", "Samsung SSD 860 QVO 1TB", 1000204886016),
+        ]
+        for device, (path, model, size) in zip(devices, expected):
+            self.assertEqual(device["path"], f"/dev/disk/by-path/{path}")
+            self.assertEqual(device["expected_model"], model)
+            self.assertEqual(device["expected_size"], size)
+        self.assertNotIn("/dev/sda", str(devices))
+
+    def test_role_preserves_wifi_and_storage_routing(self):
+        tasks = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
+        self.assertNotIn("netplan", tasks)
+        self.assertIn("ip route show default", tasks)
+        self.assertIn("default via 192.168.1.1 dev wlp3s0", tasks)
+        self.assertIn("192.168.30.212/24", tasks)
+        self.assertIn("192.168.40.212/24", tasks)
+        for forbidden in ["ip route add", "ip route delete", "ip route replace"]:
+            self.assertNotIn(forbidden, tasks)
+
+
+if __name__ == "__main__":
+    unittest.main()

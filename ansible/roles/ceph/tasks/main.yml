@@ -1,0 +1,106 @@
+---
+- name: Read the default route
+  ansible.builtin.command: ip route show default
+  register: ceph_default_route
+  changed_when: false
+
+- name: Read storage VLAN addresses
+  ansible.builtin.command: "ip -br addr show dev {{ item }}"
+  register: ceph_storage_addresses
+  changed_when: false
+  loop:
+    - enp2s0.30
+    - enp2s0.40
+
+- name: Require existing Wi-Fi recovery and storage networking
+  ansible.builtin.assert:
+    that:
+      - "'default via 192.168.1.1 dev wlp3s0' in ceph_default_route.stdout"
+      - "'192.168.30.212/24' in ceph_storage_addresses.results[0].stdout"
+      - "'192.168.40.212/24' in ceph_storage_addresses.results[1].stdout"
+    fail_msg: "The existing Wi-Fi default route and storage VLANs 30/40 must be configured before Ceph prerequisites."
+
+- name: Install cephadm prerequisites
+  ansible.builtin.apt:
+    name: "{{ ceph_required_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Enable time synchronization and SSH
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - chrony
+    - ssh
+
+- name: Create the Ceph configuration directory
+  ansible.builtin.file:
+    path: "{{ ceph_config_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the pinned cephadm executable
+  ansible.builtin.get_url:
+    url: "{{ ceph_cephadm_url }}"
+    dest: "{{ ceph_cephadm_path }}"
+    checksum: "{{ ceph_cephadm_checksum }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Read the installed cephadm version
+  when: not ansible_check_mode
+  ansible.builtin.command: "{{ ceph_cephadm_path }} version"
+  register: ceph_cephadm_version
+  changed_when: false
+
+- name: Require the selected cephadm version
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "ceph_version in ceph_cephadm_version.stdout"
+    fail_msg: "The installed cephadm does not match Ceph {{ ceph_version }}."
+
+- name: Generate the dedicated cephadm SSH identity
+  ansible.builtin.command: "ssh-keygen -t ed25519 -N '' -f {{ ceph_ssh_private_key }}"
+  args:
+    creates: "{{ ceph_ssh_private_key }}"
+  no_log: true
+
+- name: Restrict the cephadm private key
+  ansible.builtin.file:
+    path: "{{ ceph_ssh_private_key }}"
+    state: file
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Create the orchestrator SSH directory
+  ansible.builtin.file:
+    path: "/home/{{ ceph_ssh_user }}/.ssh"
+    state: directory
+    owner: "{{ ceph_ssh_user }}"
+    group: "{{ ceph_ssh_user }}"
+    mode: "0700"
+
+- name: Read the cephadm public key on the remote host
+  ansible.builtin.slurp:
+    src: "{{ ceph_ssh_public_key }}"
+  register: ceph_public_key
+  no_log: true
+
+- name: Allow cephadm to connect to the local orchestrator account
+  ansible.builtin.lineinfile:
+    path: "/home/{{ ceph_ssh_user }}/.ssh/authorized_keys"
+    line: "{{ ceph_public_key.content | b64decode | trim }}"
+    create: true
+    owner: "{{ ceph_ssh_user }}"
+    group: "{{ ceph_ssh_user }}"
+    mode: "0600"
+  no_log: true
