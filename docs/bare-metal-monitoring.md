@@ -8,17 +8,7 @@ The verified deployment uses node exporter `1.7.0-1ubuntu0.3`, Prometheus `2.45.
 
 ## Architecture and data flow
 
-```text
-mgmt-01  -- node exporter :9100 --+
-cmp-01   -- node exporter :9100 --+--> Prometheus  127.0.0.1:9090
-ceph-01  -- node exporter :9100 --+       |              |
-                                          v              +--> Alertmanager  127.0.0.1:9093
-                                     Grafana  127.0.0.1:3000         |
-                                                ^                  |
-                                                +------------------+
-
-Operator laptop -- SSH local forwarding --> Grafana, Prometheus, and Alertmanager on mgmt-01
-```
+![Bare-metal monitoring data flow: node exporter on mgmt-01, cmp-01, and ceph-01 feeds Prometheus on mgmt-01; Prometheus serves Grafana and sends alerts to Alertmanager, while the operator reaches the loopback-only interfaces through SSH local forwarding.](images/monitoring-data-flow.svg)
 
 - The `node_exporter` Ansible role installs Ubuntu's `prometheus-node-exporter` package on every host in the inventory's `current` group. The exporter listens on TCP port `9100` and exposes host metrics over HTTP.
 - The `prometheus` Ansible role installs Prometheus on hosts in `management:&current`. Currently that is only `mgmt-01`. Prometheus scrapes every current host under the `node` job every 15 seconds and adds `hostname`, `role`, `region`, and `availability_zone` labels from inventory.
@@ -64,7 +54,7 @@ The wrapper targets only current inventory hosts. See the [Ansible operations gu
 ./h0me-host audit all
 ```
 
-Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, assigned cloud release, health-metrics timer, generated metric file, and textfile export. On `mgmt-01` it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, host-health freshness, local Grafana health and authentication, loopback listeners, all four provisioned dashboards, and Grafana-to-Prometheus queries. It does not change host configuration.
+Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, assigned cloud release, health-metrics timer, generated metric file, and textfile export. On `mgmt-01` it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, host-health freshness, local Grafana health and authentication, loopback listeners, all five provisioned dashboards, and Grafana-to-Prometheus queries. It does not change host configuration.
 
 After a reviewed change to the inventory's `cloud_release`, first run `./h0me-host apply all` to update the host release records. The audit intentionally reports a stale record until the hosts have converged.
 
@@ -154,9 +144,7 @@ The dashboards and data source are owned by Ansible file provisioning. UI edits 
 
 Use the linked hierarchy for progressively deeper diagnosis:
 
-```text
-Cloud health -> Bare-metal hosts -> Bare-metal resources -> Node Exporter Full
-```
+![Grafana dashboard hierarchy from Cloud health through Bare-metal hosts and Bare-metal resources to Node Exporter Full, moving from executive health tiles to deep single-host diagnostics.](images/dashboard-hierarchy.svg)
 
 ### Cloud health
 
@@ -377,7 +365,7 @@ Level 3 is a manual operator-approved test. It is not run by the normal audit or
 - Prometheus, Alertmanager, and Grafana run only on `mgmt-01`. Losing that host interrupts central collection, dashboards, alert evaluation, and alert inspection; this is not a highly available deployment.
 - Prometheus, Grafana, and Alertmanager listen only on loopback and require SSH forwarding for browser access. Grafana rejects anonymous access and self-registration, and its generated admin password and encryption key remain in its protected host configuration. No credential is stored in Git.
 - Node exporters listen without authentication or TLS on the trusted laboratory network. Their endpoints reveal detailed host information. Do not expose them to the internet; restrict them to the management host when the firewall design is implemented.
-- Retention, capacity, remote storage, Grafana database backup, and long-term metric backup policies remain separate design work. The current recovery targets, proposed encrypted storage locations, and implementation boundaries are documented in the [Monitoring backup and recovery policy](monitoring-backup-recovery.md); no scheduled backup or restore capability is operational yet.
+- Backup retention, encrypted Azure storage, recovery verification, and backup-health monitoring are operational through epic #56. Full hardware-replacement RTO remains unmeasured, and long-term historical metrics are intentionally excluded from disaster backups. See [Monitoring backup and recovery](monitoring-backup-recovery.md) for implemented targets, security boundaries, and recovery procedures.
 - Metrics and dashboards do not replace logs, backups, security monitoring, or recovery testing.
 - The `null` receiver provides no external notification. Adding one requires an explicit channel choice and secret handling. A stopped monitoring host cannot notify about its own failure; external black-box monitoring remains future work.
 - Future logs and traces should use separate backends such as Loki and Tempo with matching host, role, region, and zone labels; Grafana alone does not store those signals.

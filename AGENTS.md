@@ -10,6 +10,7 @@ h0me-cl0ud is a documentation-first home laboratory for learning how cloud infra
 - `docs/host-onboarding.md`: host identity, topology naming, access, and onboarding rules.
 - `docs/mikrotik-switching.md`: MikroTik discovery, management access, recovery, and switching rules.
 - `docs/versioning.md`: component versions, release strategy, and lifecycle policy.
+- `docs/documentation-conventions.md`: documentation evidence, safety, links, and SVG requirements.
 - `releases/manifest.yml`: declared cloud release and component versions.
 - `ansible/inventory/hosts.yml`: host addresses, roles, regions, zones, and current/planned status.
 - `autoinstall/address-ledger.yml`: provisioning identities and assigned addresses.
@@ -33,6 +34,8 @@ Run the checks relevant to the change:
 
 ```bash
 ruby script/validate-release.rb
+ruby test/validate_docs_test.rb
+ruby script/validate-docs.rb
 ruby -c autoinstall/validate.rb
 ruby -c autoinstall/verify-host.rb
 ruby -c ansible/h0me-host

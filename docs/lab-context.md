@@ -61,17 +61,15 @@ The initial documentation deliberately does not claim:
 
 Small networks and converged roles can be useful for learning, but they introduce shared failure points and resource contention. Those constraints should be recorded when the implementation is designed.
 
-## Open implementation decisions
+## Continuing implementation decisions
 
-The following decisions remain open across the epics:
+The current host, operating-system, provisioning, monitoring, wired-network, backup, and recovery choices are recorded in the linked implementation guides rather than left as an undecided list. Remaining decisions are refined through the relevant epics, including:
 
-- the final hardware inventory and role assignment;
-- physical and logical network topology;
-- operating-system and software versions;
-- deployment, configuration-management, and observability tools;
-- storage layout, redundancy policy, and backup approach;
-- identity, security, and secret-management practices;
-- implementation phases and validation criteria; and
-- whether and how to evaluate any applicable SCS standards.
+- final hardware inventory and future role expansion;
+- additional network capacity, gateways, and remote-management options;
+- future Ceph/OpenStack/Kubernetes deployment and storage-redundancy policies;
+- certificate authorities, identity lifecycle, and secret-management improvements;
+- later availability, power-protection, and recovery validation; and
+- whether and how to evaluate applicable SCS standards.
 
-Iteration 1 implementation is underway, beginning with host autoinstallation and Prometheus metrics collection.
+Iteration 1 has an implemented baseline on the current Munich hosts. Future iterations extend that baseline without treating planned capabilities as deployed.

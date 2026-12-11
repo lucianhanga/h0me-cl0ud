@@ -49,9 +49,7 @@ Ceph major downgrades are unsupported. Returning to an earlier major release req
 
 ## Lifecycle states
 
-```text
-planned -> supported -> deprecated -> end-of-life -> retired
-```
+![Component lifecycle from planned through supported, deprecated, and end of life to retired, with a security or safety emergency exception that may skip deprecation when the reason and recovery plan are recorded.](images/component-lifecycle.svg)
 
 - **Planned:** selected for future work, but not deployed.
 - **Supported:** deployed and receives fixes and security updates.

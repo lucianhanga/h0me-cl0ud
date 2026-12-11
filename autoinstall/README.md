@@ -13,17 +13,7 @@ The installation creates the `cloudadmin` account, enables SSH public-key authen
 
 ## Provisioning at a glance
 
-```mermaid
-flowchart LR
-    ISO["Ubuntu Server ISO"] --> BOOT["Unattended installer USB<br/>GRUB: autoinstall"]
-    VALUES["Host-specific values"] --> VALIDATE["validate.rb"]
-    LEDGER["address-ledger.yml"] --> VALIDATE
-    VALIDATE --> SEED["CIDATA USB<br/>user-data + meta-data"]
-    BOOT --> HOST["Mini-PC<br/>headless installation"]
-    SEED --> HOST
-    WLAN["FRITZ!Box Wi-Fi<br/>installer + installed host"] --> HOST
-    HOST --> WIFI["Static Wi-Fi address<br/>SSH as cloudadmin"]
-```
+![Headless Ubuntu provisioning flow: the ISO becomes an unattended installer USB, host values and the address ledger are validated into a CIDATA seed, and both USB drives plus FRITZ!Box Wi-Fi produce an installed mini-PC with static Wi-Fi and cloudadmin SSH access.](../docs/images/autoinstall-flow.svg)
 
 The installer applies the static Wi-Fi configuration before downloading packages. The installed host retains that same Wi-Fi-only configuration.
 

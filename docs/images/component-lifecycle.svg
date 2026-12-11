@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="620" viewBox="0 0 1400 620" role="img" aria-labelledby="lifecycle-title lifecycle-description">
+  <title id="lifecycle-title">Component lifecycle states</title>
+  <desc id="lifecycle-description">A component normally moves from planned to supported, deprecated, end of life, and retired. Planned means selected but not deployed. Supported means deployed with fixes and security updates. Deprecated remains supported while consumers migrate. End of life receives no fixes and should be exceptional and time-limited. Retirement follows migration, backup, restore validation, and approval. A security or safety emergency may skip deprecation only when the reason and recovery plan are recorded.</desc>
+  <defs>
+    <style>
+      :root { color-scheme: light dark; }
+      .bg { fill: #f5f8fc; }
+      .card { fill: #ffffff; stroke: #b9c8d9; stroke-width: 1.5; }
+      .planned { fill: #edf5ff; stroke: #3974ad; }
+      .supported { fill: #e7f6ed; stroke: #25854c; }
+      .deprecated { fill: #fff5df; stroke: #ad7314; }
+      .eol { fill: #fff0e8; stroke: #c65f28; }
+      .retired { fill: #f1edfb; stroke: #7956b3; }
+      .line { fill: none; stroke: #54708e; stroke-width: 2.5; }
+      .emergency-line { fill: none; stroke: #b64444; stroke-width: 2; stroke-dasharray: 8 6; }
+      .title { fill: #12233a; font: 700 34px Inter, system-ui, sans-serif; }
+      .subtitle { fill: #536a82; font: 400 17px Inter, system-ui, sans-serif; }
+      .heading { fill: #12233a; font: 700 20px Inter, system-ui, sans-serif; }
+      .text { fill: #425c76; font: 400 14px Inter, system-ui, sans-serif; }
+      .small { fill: #536a82; font: 400 13px Inter, system-ui, sans-serif; }
+      .emergency { fill: #9f3434; font: 600 14px Inter, system-ui, sans-serif; }
+      @media (prefers-color-scheme: dark) {
+        .bg { fill: #111923; }
+        .card { fill: #1b2735; stroke: #49637e; }
+        .planned { fill: #20364c; stroke: #71a9db; }
+        .supported { fill: #17392a; stroke: #63c48a; }
+        .deprecated { fill: #3c301b; stroke: #d5a44c; }
+        .eol { fill: #3d271f; stroke: #e28b5c; }
+        .retired { fill: #302943; stroke: #b39add; }
+        .line { stroke: #8ca4ba; }
+        .emergency-line { stroke: #ef8c8c; }
+        .title, .heading { fill: #e7eef6; }
+        .subtitle, .text, .small { fill: #b3c3d4; }
+        .emergency { fill: #ef8c8c; }
+      }
+    </style>
+    <marker id="lifecycle-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#54708e"/>
+    </marker>
+    <marker id="lifecycle-emergency-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#b64444"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1400" height="620"/>
+  <text x="60" y="62" class="title">Component lifecycle</text>
+  <text x="60" y="96" class="subtitle">Versions identify software; lifecycle states communicate support, migration, and removal</text>
+
+  <rect x="60" y="180" width="220" height="190" rx="18" class="card planned"/>
+  <text x="86" y="224" class="heading">Planned</text>
+  <text x="86" y="262" class="text">Selected for future work</text>
+  <text x="86" y="290" class="text">Not deployed</text>
+  <text x="86" y="334" class="small">No deployment hosts</text>
+
+  <rect x="325" y="180" width="220" height="190" rx="18" class="card supported"/>
+  <text x="351" y="224" class="heading">Supported</text>
+  <text x="351" y="262" class="text">Deployed and maintained</text>
+  <text x="351" y="290" class="text">Fixes + security updates</text>
+  <text x="351" y="334" class="small">Exact version is recorded</text>
+
+  <rect x="590" y="180" width="220" height="190" rx="18" class="card deprecated"/>
+  <text x="616" y="224" class="heading">Deprecated</text>
+  <text x="616" y="262" class="text">Still supported</text>
+  <text x="616" y="290" class="text">Consumers must migrate</text>
+  <text x="616" y="334" class="small">Replacement is named</text>
+
+  <rect x="855" y="180" width="220" height="190" rx="18" class="card eol"/>
+  <text x="881" y="224" class="heading">End of life</text>
+  <text x="881" y="262" class="text">No fixes or updates</text>
+  <text x="881" y="290" class="text">Exceptional operation</text>
+  <text x="881" y="334" class="small">Strictly time-limited</text>
+
+  <rect x="1120" y="180" width="220" height="190" rx="18" class="card retired"/>
+  <text x="1146" y="224" class="heading">Retired</text>
+  <text x="1146" y="262" class="text">Removed from service</text>
+  <text x="1146" y="290" class="text">After safe migration</text>
+  <text x="1146" y="334" class="small">Restore checked + approved</text>
+
+  <path d="M280 275 H325" class="line" marker-end="url(#lifecycle-arrow)"/>
+  <path d="M545 275 H590" class="line" marker-end="url(#lifecycle-arrow)"/>
+  <path d="M810 275 H855" class="line" marker-end="url(#lifecycle-arrow)"/>
+  <path d="M1075 275 H1120" class="line" marker-end="url(#lifecycle-arrow)"/>
+
+  <path d="M435 370 V445 H965 V370" class="emergency-line" marker-end="url(#lifecycle-emergency-arrow)"/>
+  <rect x="385" y="475" width="630" height="90" rx="16" class="card eol"/>
+  <text x="700" y="510" text-anchor="middle" class="emergency">Emergency exception: security or safety removal may skip deprecation</text>
+  <text x="700" y="540" text-anchor="middle" class="text">Record the incident, reason, and recovery plan; never treat this as the normal path.</text>
+</svg>
