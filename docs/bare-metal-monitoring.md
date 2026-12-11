@@ -8,17 +8,7 @@ The verified deployment uses node exporter `1.7.0-1ubuntu0.3`, Prometheus `2.45.
 
 ## Architecture and data flow
 
-```text
-mgmt-01  -- node exporter :9100 --+
-cmp-01   -- node exporter :9100 --+--> Prometheus  127.0.0.1:9090
-ceph-01  -- node exporter :9100 --+       |              |
-                                          v              +--> Alertmanager  127.0.0.1:9093
-                                     Grafana  127.0.0.1:3000         |
-                                                ^                  |
-                                                +------------------+
-
-Operator laptop -- SSH local forwarding --> Grafana, Prometheus, and Alertmanager on mgmt-01
-```
+![Bare-metal monitoring data flow: node exporter on mgmt-01, cmp-01, and ceph-01 feeds Prometheus on mgmt-01; Prometheus serves Grafana and sends alerts to Alertmanager, while the operator reaches the loopback-only interfaces through SSH local forwarding.](images/monitoring-data-flow.svg)
 
 - The `node_exporter` Ansible role installs Ubuntu's `prometheus-node-exporter` package on every host in the inventory's `current` group. The exporter listens on TCP port `9100` and exposes host metrics over HTTP.
 - The `prometheus` Ansible role installs Prometheus on hosts in `management:&current`. Currently that is only `mgmt-01`. Prometheus scrapes every current host under the `node` job every 15 seconds and adds `hostname`, `role`, `region`, and `availability_zone` labels from inventory.
@@ -154,9 +144,7 @@ The dashboards and data source are owned by Ansible file provisioning. UI edits 
 
 Use the linked hierarchy for progressively deeper diagnosis:
 
-```text
-Cloud health -> Bare-metal hosts -> Bare-metal resources -> Node Exporter Full
-```
+![Grafana dashboard hierarchy from Cloud health through Bare-metal hosts and Bare-metal resources to Node Exporter Full, moving from executive health tiles to deep single-host diagnostics.](images/dashboard-hierarchy.svg)
 
 ### Cloud health
 

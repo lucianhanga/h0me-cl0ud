@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="980" viewBox="0 0 1600 980" role="img" aria-labelledby="backup-title backup-description">
+  <title id="backup-title">Monitoring backup, offsite verification, and recovery flow</title>
+  <desc id="backup-description">Grafana uses a SQLite online backup with integrity checks, Alertmanager uses stable per-file snapshots, and private configuration enters a verified root-only local archive. The complete archive is encrypted before transfer with age 1.4.0 and its post-quantum recipient type. Azure Blob Storage receives a no-overwrite ciphertext object and checksum, followed by download and SHA-256 readback verification. Retention keeps seven daily, four weekly, and the latest recovery points; failures preserve known-good state. Recovery decrypts ciphertext with the offline identity on the operator laptop, proves isolated restoration, and permits controlled Grafana and Alertmanager recovery. Prometheus is rebuilt from Git and Ansible with fresh history; no TSDB bytes are backed up.</desc>
+  <defs>
+    <style>
+      :root { color-scheme: light dark; }
+      .bg { fill: #f5f8fc; }
+      .card { fill: #ffffff; stroke: #b9c8d9; stroke-width: 1.5; }
+      .capture { fill: #edf5ff; stroke: #3974ad; }
+      .local { fill: #fff5df; stroke: #ad7314; }
+      .encrypt { fill: #f1edfb; stroke: #7956b3; }
+      .azure { fill: #e9f3ff; stroke: #2563b8; }
+      .retain { fill: #fff0e8; stroke: #c65f28; }
+      .recover { fill: #e7f6ed; stroke: #25854c; }
+      .exclude { fill: #eef1f5; stroke: #6d7f91; stroke-dasharray: 7 5; }
+      .line { fill: none; stroke: #54708e; stroke-width: 2.5; }
+      .title { fill: #12233a; font: 700 34px Inter, system-ui, sans-serif; }
+      .subtitle { fill: #536a82; font: 400 17px Inter, system-ui, sans-serif; }
+      .heading { fill: #12233a; font: 700 20px Inter, system-ui, sans-serif; }
+      .text { fill: #425c76; font: 400 15px Inter, system-ui, sans-serif; }
+      .code { fill: #29435f; font: 500 14px ui-monospace, SFMono-Regular, Consolas, monospace; }
+      .small { fill: #536a82; font: 400 13px Inter, system-ui, sans-serif; }
+      .step { fill: #25854c; font: 700 12px Inter, system-ui, sans-serif; letter-spacing: 1.2px; }
+      @media (prefers-color-scheme: dark) {
+        .bg { fill: #111923; }
+        .card { fill: #1b2735; stroke: #49637e; }
+        .capture, .azure { fill: #20364c; stroke: #71a9db; }
+        .local { fill: #3c301b; stroke: #d5a44c; }
+        .encrypt { fill: #302943; stroke: #b39add; }
+        .retain { fill: #3d271f; stroke: #e28b5c; }
+        .recover { fill: #17392a; stroke: #63c48a; }
+        .exclude { fill: #202a35; stroke: #8ca4ba; }
+        .line { stroke: #8ca4ba; }
+        .title, .heading, .code { fill: #e7eef6; }
+        .subtitle, .text, .small { fill: #b3c3d4; }
+        .step { fill: #63c48a; }
+      }
+    </style>
+    <marker id="backup-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#54708e"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1600" height="980"/>
+  <text x="60" y="62" class="title">Monitoring backup and recovery</text>
+  <text x="60" y="96" class="subtitle">Private state is captured consistently, encrypted before leaving the host, verified offsite, and restore-tested</text>
+
+  <rect x="60" y="170" width="450" height="230" rx="18" class="card capture"/>
+  <text x="88" y="207" class="step">01 · CONSISTENT CAPTURE</text>
+  <text x="88" y="246" class="heading">Collect private monitoring state</text>
+  <text x="88" y="280" class="text">Grafana: SQLite online backup</text>
+  <text x="88" y="307" class="text">Source + copy pass integrity checks</text>
+  <text x="88" y="334" class="text">Alertmanager: stable file snapshots</text>
+  <text x="88" y="361" class="text">Private Grafana configuration included</text>
+  <text x="88" y="386" class="small">No service stop during normal backup</text>
+
+  <rect x="575" y="170" width="450" height="230" rx="18" class="card local"/>
+  <text x="603" y="207" class="step">02 · VERIFIED LOCAL ARCHIVE</text>
+  <text x="603" y="246" class="heading">Publish root-only recovery point</text>
+  <text x="603" y="280" class="text">Manifest records sizes + SHA-256</text>
+  <text x="603" y="307" class="text">Safe members and archive verified</text>
+  <text x="603" y="334" class="code">Archive 0600 · staging directory 0700</text>
+  <text x="603" y="361" class="text">Atomically update latest pointer</text>
+  <text x="603" y="386" class="small">Failure preserves previous valid archives</text>
+
+  <rect x="1090" y="170" width="450" height="230" rx="18" class="card encrypt"/>
+  <text x="1118" y="207" class="step">03 · ENCRYPT BEFORE TRANSFER</text>
+  <text x="1118" y="246" class="heading">Protect the complete archive</text>
+  <text x="1118" y="280" class="code">age v1.4.0 · post-quantum recipient</text>
+  <text x="1118" y="307" class="code">AGE_PQC_REQUIRED=YES</text>
+  <text x="1118" y="334" class="text">Public recipient on management host</text>
+  <text x="1118" y="361" class="text">Private identity stays offline on laptop</text>
+  <text x="1118" y="386" class="small">HTTPS and Azure at-rest encryption are additional</text>
+
+  <rect x="1090" y="490" width="450" height="230" rx="18" class="card azure"/>
+  <text x="1118" y="527" class="step">04 · OFFSITE VERIFICATION</text>
+  <text x="1118" y="566" class="heading">Azure Blob Storage</text>
+  <text x="1118" y="600" class="text">Private container · per-host prefix</text>
+  <text x="1118" y="627" class="text">No-overwrite ciphertext + checksum</text>
+  <text x="1118" y="654" class="text">Download and verify SHA-256 readback</text>
+  <text x="1118" y="681" class="text">Only then record offsite success</text>
+  <text x="1118" y="706" class="small">No plaintext, SAS, identity, or TSDB uploaded</text>
+
+  <rect x="575" y="490" width="450" height="230" rx="18" class="card retain"/>
+  <text x="603" y="527" class="step">05 · RETENTION + OBSERVATION</text>
+  <text x="603" y="566" class="heading">Prune only managed objects</text>
+  <text x="603" y="600" class="text">Keep 7 daily + 4 weekly + latest</text>
+  <text x="603" y="627" class="text">Require a complete paginated listing</text>
+  <text x="603" y="654" class="text">Abort pruning on collection/transfer errors</text>
+  <text x="603" y="681" class="text">Export age, result, size, and duration</text>
+  <text x="603" y="706" class="small">Metrics contain no paths, checksums, or secrets</text>
+
+  <rect x="60" y="490" width="450" height="230" rx="18" class="card recover"/>
+  <text x="88" y="527" class="step">06 · DECRYPT + RECOVER</text>
+  <text x="88" y="566" class="heading">Prove that state is usable</text>
+  <text x="88" y="600" class="text">Offline identity decrypts on laptop</text>
+  <text x="88" y="627" class="text">Isolated test leaves live services unchanged</text>
+  <text x="88" y="654" class="text">Controlled Grafana/Alertmanager recovery</text>
+  <text x="88" y="681" class="text">Fresh safety backup + rollback on failure</text>
+  <text x="88" y="706" class="small">Hardware-replacement RTO remains unmeasured</text>
+
+  <path d="M510 285 H575" class="line" marker-end="url(#backup-arrow)"/>
+  <path d="M1025 285 H1090" class="line" marker-end="url(#backup-arrow)"/>
+  <path d="M1315 400 V490" class="line" marker-end="url(#backup-arrow)"/>
+  <path d="M1090 605 H1025" class="line" marker-end="url(#backup-arrow)"/>
+  <path d="M575 605 H510" class="line" marker-end="url(#backup-arrow)"/>
+
+  <rect x="60" y="800" width="1480" height="120" rx="18" class="card exclude"/>
+  <text x="88" y="839" class="heading">Prometheus history is intentionally excluded</text>
+  <text x="88" y="872" class="text">Git + Ansible recreate packages, scrape configuration, labels, rules, and Alertmanager integration; Prometheus starts a fresh TSDB.</text>
+  <text x="88" y="900" class="text">No TSDB snapshot, backup, upload, restore, or new administrative listener is created. Historical availability begins again after recovery.</text>
+</svg>

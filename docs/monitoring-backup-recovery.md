@@ -18,6 +18,12 @@ The initial policy uses:
 
 Replacement hardware procurement and physical access are outside the RTO. These are laboratory targets, not production-grade disaster-recovery claims.
 
+## Backup and recovery flow
+
+![Monitoring backup flow from consistent Grafana and Alertmanager capture through a root-only archive, post-quantum age encryption, verified Azure readback, and retention to offline decryption and recovery; Prometheus starts fresh history and excludes TSDB backups.](images/monitoring-backup-flow.svg)
+
+The diagram separates the implemented private-state recovery path from Prometheus's intentional fresh-history policy. A successful backup is not recovery evidence: isolated restoration and explicitly approved controlled recovery provide that evidence.
+
 ## Current and target topology
 
 ### Current state

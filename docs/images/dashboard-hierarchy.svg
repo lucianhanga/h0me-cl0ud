@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="560" viewBox="0 0 1400 560" role="img" aria-labelledby="dashboard-title dashboard-description">
+  <title id="dashboard-title">Grafana dashboard hierarchy</title>
+  <desc id="dashboard-description">Progressively deeper diagnosis moves from Cloud health to Bare-metal hosts, Bare-metal resources, and Node Exporter Full. Cloud health provides executive global and per-host tiles. Bare-metal hosts adds availability, utilization, uptime, and observed nines. Bare-metal resources applies the USE method to resources, services, and hardware. Node Exporter Full, community dashboard 1860 revision 42, provides deep single-host diagnostics. Links preserve time and translate host selections.</desc>
+  <defs>
+    <style>
+      :root { color-scheme: light dark; }
+      .bg { fill: #f5f8fc; }
+      .card { fill: #ffffff; stroke: #b9c8d9; stroke-width: 1.5; }
+      .executive { fill: #e7f6ed; stroke: #25854c; }
+      .overview { fill: #edf5ff; stroke: #3974ad; }
+      .resources { fill: #fff5df; stroke: #ad7314; }
+      .details { fill: #f1edfb; stroke: #7956b3; }
+      .line { fill: none; stroke: #54708e; stroke-width: 2.5; }
+      .title { fill: #12233a; font: 700 34px Inter, system-ui, sans-serif; }
+      .subtitle { fill: #536a82; font: 400 17px Inter, system-ui, sans-serif; }
+      .heading { fill: #12233a; font: 700 20px Inter, system-ui, sans-serif; }
+      .text { fill: #425c76; font: 400 15px Inter, system-ui, sans-serif; }
+      .small { fill: #536a82; font: 400 13px Inter, system-ui, sans-serif; }
+      .step { fill: #25854c; font: 700 12px Inter, system-ui, sans-serif; letter-spacing: 1.2px; }
+      @media (prefers-color-scheme: dark) {
+        .bg { fill: #111923; }
+        .card { fill: #1b2735; stroke: #49637e; }
+        .executive { fill: #17392a; stroke: #63c48a; }
+        .overview { fill: #20364c; stroke: #71a9db; }
+        .resources { fill: #3c301b; stroke: #d5a44c; }
+        .details { fill: #302943; stroke: #b39add; }
+        .line { stroke: #8ca4ba; }
+        .title, .heading { fill: #e7eef6; }
+        .subtitle, .text, .small { fill: #b3c3d4; }
+        .step { fill: #63c48a; }
+      }
+    </style>
+    <marker id="dashboard-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#54708e"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1400" height="560"/>
+  <text x="60" y="62" class="title">Progressive monitoring diagnosis</text>
+  <text x="60" y="96" class="subtitle">Linked Grafana dashboards move from essential cloud health to detailed host evidence</text>
+
+  <rect x="60" y="180" width="275" height="230" rx="18" class="card executive"/>
+  <text x="86" y="216" class="step">01 · EXECUTIVE</text>
+  <text x="86" y="256" class="heading">Cloud health</text>
+  <text x="86" y="292" class="text">Global health tiles</text>
+  <text x="86" y="320" class="text">Reusable per-host tiles</text>
+  <text x="86" y="348" class="text">Alerts and service state</text>
+  <text x="86" y="384" class="small">No arbitrary composite score</text>
+
+  <rect x="395" y="180" width="275" height="230" rx="18" class="card overview"/>
+  <text x="421" y="216" class="step">02 · OVERVIEW</text>
+  <text x="421" y="256" class="heading">Bare-metal hosts</text>
+  <text x="421" y="292" class="text">Availability and history</text>
+  <text x="421" y="320" class="text">CPU, memory, filesystems</text>
+  <text x="421" y="348" class="text">Uptime and observed nines</text>
+  <text x="421" y="384" class="small">Host, region, and zone filters</text>
+
+  <rect x="730" y="180" width="275" height="230" rx="18" class="card resources"/>
+  <text x="756" y="216" class="step">03 · RESOURCES</text>
+  <text x="756" y="256" class="heading">Bare-metal resources</text>
+  <text x="756" y="292" class="text">USE-method diagnosis</text>
+  <text x="756" y="320" class="text">Disk, network, and pressure</text>
+  <text x="756" y="348" class="text">Services and hardware</text>
+  <text x="756" y="384" class="small">Missing hardware data stays empty</text>
+
+  <rect x="1065" y="180" width="275" height="230" rx="18" class="card details"/>
+  <text x="1091" y="216" class="step">04 · DEEP DETAIL</text>
+  <text x="1091" y="256" class="heading">Node Exporter Full</text>
+  <text x="1091" y="292" class="text">Single-host diagnostics</text>
+  <text x="1091" y="320" class="text">Full collector coverage</text>
+  <text x="1091" y="348" class="text">Community dashboard 1860</text>
+  <text x="1091" y="384" class="small">Pinned revision 42</text>
+
+  <path d="M335 295 H395" class="line" marker-end="url(#dashboard-arrow)"/>
+  <path d="M670 295 H730" class="line" marker-end="url(#dashboard-arrow)"/>
+  <path d="M1005 295 H1065" class="line" marker-end="url(#dashboard-arrow)"/>
+
+  <rect x="60" y="455" width="1280" height="58" rx="14" class="card"/>
+  <text x="86" y="491" class="text">Reciprocal links preserve the time range and translate host selections; Ansible provisions every dashboard and disables UI edits.</text>
+</svg>
