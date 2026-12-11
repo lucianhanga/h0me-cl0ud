@@ -1,5 +1,7 @@
 # Ceph storage discovery
 
+> **Historical #91 assessment:** this document records an earlier, rejected two-disk set. The current three-disk cluster uses different media and is documented in [Ceph cluster architecture and operations](ceph-cluster.md).
+
 Issue #91 performed the read-only hardware and safety discovery required before Ceph design or installation. Discovery completed on 2026-12-11 with a **negative hardware-admission result**: the current disks and USB path must not be used for Ceph. No packages, cluster configuration, partitions, filesystems, LVM objects, or disk contents were changed. Linux automatically exposed the existing RAID members as inactive arrays when the enclosure was attached; no array was started, stopped, mounted, repaired, or written by the discovery commands.
 
 ## Verified host inventory

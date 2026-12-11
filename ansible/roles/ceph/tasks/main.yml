@@ -106,5 +106,7 @@
   no_log: true
 
 - name: Bootstrap and verify the Ceph control plane
-  when: not ansible_check_mode
+  when:
+    - ceph_bootstrap | bool
+    - not ansible_check_mode
   ansible.builtin.include_tasks: bootstrap.yml

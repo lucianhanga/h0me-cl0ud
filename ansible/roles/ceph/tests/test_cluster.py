@@ -69,6 +69,14 @@ class CephClusterConfigTest(unittest.TestCase):
         for forbidden in ["ip route add", "ip route delete", "ip route replace"]:
             self.assertNotIn(forbidden, tasks)
 
+    def test_bootstrap_is_opt_in_for_the_initial_host_only(self):
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        self.assertFalse(defaults["ceph_bootstrap"])
+        host = yaml.safe_load((ANSIBLE / "inventory/host_vars/ceph-01.yml").read_text())
+        self.assertTrue(host["ceph_bootstrap"])
+        main = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
+        self.assertIn("ceph_bootstrap | bool", main)
+
     def test_bootstrap_is_guarded_and_secret_safe(self):
         main = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
         self.assertIn("include_tasks: bootstrap.yml", main)
@@ -99,10 +107,12 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("ceph_osd_memory_autotune", desired)
         self.assertIn("ceph status --format json", bootstrap)
         self.assertIn("ceph mon dump --format json", bootstrap)
-        self.assertIn("ceph orch apply {{ item }} 1", bootstrap)
+        self.assertIn("ceph orch apply {{ item.item }} 1", bootstrap)
         self.assertIn("- mon\n    - mgr", bootstrap)
         self.assertIn("ceph version", bootstrap)
         self.assertIn("ceph_version", bootstrap)
+        self.assertIn("ceph_control_placements", bootstrap)
+        self.assertIn("placement.count", bootstrap)
         self.assertIn("json_query('[0].status_desc') == 'running'", bootstrap)
         self.assertIn("item.value | string | lower", bootstrap)
 

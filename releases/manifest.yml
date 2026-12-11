@@ -1,11 +1,11 @@
 ---
 schema_version: 1
 release:
-  id: cloud-2026.12.10
-  version: 2026.12.10
+  id: cloud-2026.12.11
+  version: 2026.12.11
   scheme: calver
   status: supported
-  released_at: "2026-12-05"
+  released_at: "2026-12-11"
 components:
   - name: common-host-baseline
     label: common role
@@ -116,10 +116,12 @@ components:
     deployed_on: [mgmt-01, cmp-01, ceph-01]
   - name: ceph
     label: Ceph
-    version: planned
+    version: 20.2.5
     scheme: upstream
-    status: planned
-    deployed_on: []
+    status: supported
+    released_at: "2026-11-02"
+    support_ends_at: "2027-06-01"
+    deployed_on: [ceph-01]
   - name: openstack
     label: OpenStack
     version: planned
