@@ -64,15 +64,21 @@ class DocumentationValidator
   def heading_anchors(content)
     anchors = []
     in_fence = false
+    previous = nil
     content.each_line do |line|
       if line.match?(/^\s{0,3}(?:```|~~~)/)
         in_fence = !in_fence
+        previous = nil
         next
       end
       next if in_fence
       match = line.match(/^\s{0,3}\#{1,6}\s+(.+?)\s*#*\s*$/)
-      next unless match
-      anchors << slug(match[1], anchors)
+      if match
+        anchors << slug(match[1], anchors)
+      elsif previous && line.match?(/^\s{0,3}(?:=+|-+)\s*$/) && !previous.strip.empty? && !previous.match?(/^\s{0,3}\#{1,6}\s+/)
+        anchors << slug(previous.strip, anchors)
+      end
+      previous = line
     end
     anchors
   end
@@ -83,8 +89,13 @@ class DocumentationValidator
                   .gsub(/<[^>]+>/, "")
     text = CGI.unescapeHTML(text).downcase
     base = text.gsub(/[^\p{Alnum}\p{M}\s_-]/u, "").strip.gsub(/\s/, "-")
-    suffix = existing.count(base)
-    suffix.zero? ? base : "#{base}-#{suffix}"
+    candidate = base
+    suffix = 0
+    while existing.include?(candidate)
+      suffix += 1
+      candidate = "#{base}-#{suffix}"
+    end
+    candidate
   end
 
   def validate_markdown_links(path, content)
@@ -151,6 +162,9 @@ class DocumentationValidator
     if titles.length != 1 || descriptions.length != 1 || titles[0]&.attributes["id"].to_s.empty? || descriptions[0]&.attributes["id"].to_s.empty?
       error(path, 1, "missing accessible title or description")
     else
+      if titles[0].text.to_s.strip.empty? || descriptions[0].text.to_s.strip.empty?
+        error(path, 1, "accessible title and description must not be blank")
+      end
       references = root.attributes["aria-labelledby"].to_s.split
       expected = [titles[0].attributes["id"], descriptions[0].attributes["id"]]
       unless (expected - references).empty?

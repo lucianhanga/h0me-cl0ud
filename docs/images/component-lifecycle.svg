@@ -80,7 +80,7 @@
   <path d="M810 275 H855" class="line" marker-end="url(#lifecycle-arrow)"/>
   <path d="M1075 275 H1120" class="line" marker-end="url(#lifecycle-arrow)"/>
 
-  <path d="M435 370 V445 H1230 V370" class="emergency-line" marker-end="url(#lifecycle-emergency-arrow)"/>
+  <path d="M435 370 V445 H965 V370" class="emergency-line" marker-end="url(#lifecycle-emergency-arrow)"/>
   <rect x="385" y="475" width="630" height="90" rx="16" class="card eol"/>
   <text x="700" y="510" text-anchor="middle" class="emergency">Emergency exception: security or safety removal may skip deprecation</text>
   <text x="700" y="540" text-anchor="middle" class="text">Record the incident, reason, and recovery plan; never treat this as the normal path.</text>

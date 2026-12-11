@@ -84,17 +84,33 @@ class ValidateDocsTest < Minitest::Test
     write("README.md", <<~MARKDOWN)
       # Repeated topic
       # Repeated topic
+      # Repeated topic
       [Second occurrence](#repeated-topic-1)
-      [Missing occurrence](#repeated-topic-2)
+      [Third occurrence](#repeated-topic-2)
+      [Missing occurrence](#repeated-topic-3)
       [External](https://example.invalid/not-a-local-file)
     MARKDOWN
 
     _stdout, stderr, status = validate
 
     refute status.success?
-    assert_match(/README\.md:4: missing heading anchor/, stderr)
-    refute_match(/README\.md:3:/, stderr)
+    assert_match(/README\.md:6: missing heading anchor/, stderr)
+    refute_match(/README\.md:4:/, stderr)
+    refute_match(/README\.md:5:/, stderr)
     refute_match(/example\.invalid/, stderr)
+  end
+
+  def test_setext_headings_produce_github_anchors
+    write("README.md", <<~MARKDOWN)
+      Guide
+      =====
+
+      [Current document](#guide)
+    MARKDOWN
+
+    _stdout, stderr, status = validate
+
+    assert status.success?, stderr
   end
 
   def test_non_svg_markdown_image_is_rejected
@@ -141,6 +157,7 @@ class ValidateDocsTest < Minitest::Test
       "role must be img" => valid_svg.sub('role="img"', 'role="presentation"'),
       "aria-labelledby must reference title and description" => valid_svg.sub('aria-labelledby="title description"', 'aria-labelledby="title"'),
       "missing accessible title or description" => valid_svg.sub(/\n\s*<desc[^\n]+/, ""),
+      "accessible title and description must not be blank" => valid_svg.sub("A leads to B.", ""),
       "missing dark-mode handling" => valid_svg.sub(/<style>.*<\/style>/, ""),
       "script or active content is not allowed" => valid_svg.sub("</svg>", "<script>alert(1)</script></svg>"),
       "event handlers are not allowed" => valid_svg.sub("<rect", '<rect onclick="run()"'),
