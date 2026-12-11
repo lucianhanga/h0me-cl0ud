@@ -47,6 +47,7 @@ Use these rules when changing architecture, onboarding, operations, recovery, or
 Run from the repository root:
 
 ```bash
+ruby test/validate_docs_test.rb
 ruby script/validate-docs.rb
 ruby script/validate-release.rb
 git diff --check

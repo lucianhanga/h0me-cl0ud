@@ -49,7 +49,7 @@ Adaptations:
 
 Use the hierarchy:
 
-![Dashboard navigation from Cloud health through Bare-metal hosts and Bare-metal resources to Node Exporter Full for progressively deeper diagnosis.](../images/dashboard-hierarchy.svg)
+![Dashboard navigation from Cloud health through Bare-metal hosts and Bare-metal resources to Node Exporter Full for progressively deeper diagnosis.](../../images/dashboard-hierarchy.svg)
 
 Add reciprocal links. Where possible, links preserve time and translate the current hostname into the destination's variable. Node Exporter Full's `node` variable receives `$hostname`; the executive dashboard's `hostname` receives `$node` on the way back.
 

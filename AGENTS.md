@@ -34,6 +34,7 @@ Run the checks relevant to the change:
 
 ```bash
 ruby script/validate-release.rb
+ruby test/validate_docs_test.rb
 ruby script/validate-docs.rb
 ruby -c autoinstall/validate.rb
 ruby -c autoinstall/verify-host.rb
