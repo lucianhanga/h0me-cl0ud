@@ -1,6 +1,6 @@
 # Host onboarding
 
-This document records the scope of [epic #2 — Add new hosts to the data center](https://github.com/lucianhanga/h0me-cl0ud/issues/2). It defines the initial baseline for adding management, Ceph, and compute hosts; it does not yet select software versions, VLAN IDs, subnets, or hardware models.
+This document records the scope of [epic #2 — Add new hosts to the data center](https://github.com/lucianhanga/h0me-cl0ud/issues/2). It defines the baseline for adding management, Ceph, and compute hosts. The initial open design has since been refined through linked implementation work; current software and network assignments are recorded below rather than presented as undecided.
 
 ## Objective
 

@@ -32,6 +32,10 @@ The current Munich deployment and planned Timișoara deployment provide geograph
 
 The role-focused epics are complemented by completed **epic #56 — Monitoring backup and recovery**. Its linked tickets #57–#62 established recovery objectives, consistent Grafana/Alertmanager backups, fresh-history Prometheus recovery, encrypted Azure storage and retention, isolated and controlled restoration, and [operational metrics, alerts, dashboards, and runbooks](monitoring-backup-recovery.md). Full hardware-replacement RTO remains explicitly unmeasured; completion does not imply production-grade disaster recovery.
 
+## Planned cross-cutting operations
+
+**Epic #72 — UPS power protection and graceful shutdown** is planned for the Eaton 5E Gen2 5E700UD. Its tickets #73–#80 cover measured load/runtime, secured NUT primary/secondary deployment, ordered shutdown, telemetry, alerts, supervised power testing, and operational documentation. It has no deployed implementation yet and remains subject to the measured-capacity and physical-access guardrails.
+
 ## Working with epics
 
 - Keep each epic focused on its data-center role and its relationship with the other roles.

@@ -26,7 +26,7 @@ Prometheus retention is explicitly set to 15 days through `prometheus_tsdb_reten
 
 Prometheus, Grafana, and Alertmanager listen only on loopback and are accessed through SSH forwarding. See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the architecture, dashboard access, end-to-end verification, and operational limitations.
 
-The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, and `ceph-01`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. External notification channels, wired VLAN configuration, Ceph, and OpenStack are outside this increment.
+The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, and `ceph-01`. Planned Munich hosts are `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Current wired VLANs and the CRS326 are configured and validated. External notification channels, Ceph, and OpenStack remain later work.
 
 ## Prerequisites
 

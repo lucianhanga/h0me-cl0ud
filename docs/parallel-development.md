@@ -66,7 +66,7 @@ The helper refuses to open a branch already checked out elsewhere. Do not use Gi
 - Keep one issue and one focused topic per branch.
 - Commit and push your branch regularly.
 - Review and update the project board when work starts, waits, or completes.
-- Fetch `origin/main` and rebase within your own worktree when integration is needed.
+- Fetch `origin/main` regularly and merge it within your own worktree when integration is needed. Rebase only unpublished work or after explicit approval; never force-push a shared branch to make integration easier.
 - Run validation in every worktree before opening or updating a PR.
 - Coordinate shared files through issues and early PRs; do not edit another session's checkout.
 - Keep `.env`, credentials, private seeds, and logs local. Each worktree may have its own Git-ignored `.env`; no credentials are copied automatically.
