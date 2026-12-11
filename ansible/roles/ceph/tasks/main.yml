@@ -5,20 +5,24 @@
   changed_when: false
 
 - name: Read storage VLAN addresses
-  ansible.builtin.command: "ip -br addr show dev {{ item }}"
+  ansible.builtin.command: "ip -br addr show dev {{ storage_interface }}.{{ item.0 }}"
   register: ceph_storage_addresses
   changed_when: false
-  loop:
-    - enp2s0.30
-    - enp2s0.40
+  loop: "{{ storage_vlans | dictsort }}"
+  loop_control:
+    index_var: storage_index
+    label: "{{ storage_interface }}.{{ item.0 }}"
 
 - name: Require existing Wi-Fi recovery and storage networking
   ansible.builtin.assert:
     that:
-      - "'default via 192.168.1.1 dev wlp3s0' in ceph_default_route.stdout"
-      - "'192.168.30.212/24' in ceph_storage_addresses.results[0].stdout"
-      - "'192.168.40.212/24' in ceph_storage_addresses.results[1].stdout"
-    fail_msg: "The existing Wi-Fi default route and storage VLANs 30/40 must be configured before Ceph prerequisites."
+      - "ceph_expected_default_route in ceph_default_route.stdout"
+      - "item.1 in ceph_storage_addresses.results[storage_index].stdout"
+    fail_msg: "The existing Wi-Fi default route and storage VLANs must be configured before Ceph prerequisites."
+  loop: "{{ storage_vlans | dictsort }}"
+  loop_control:
+    index_var: storage_index
+    label: "{{ storage_interface }}.{{ item.0 }}"
 
 - name: Install cephadm prerequisites
   ansible.builtin.apt:

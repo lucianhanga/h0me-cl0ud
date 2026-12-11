@@ -1,5 +1,8 @@
 ---
 ceph_bootstrap: false
+ceph_control_plane_counts:
+  mon: 1
+  mgr: 1
 ceph_version: 20.2.5
 ceph_release_name: tentacle
 ceph_cephadm_url: "https://download.ceph.com/rpm-{{ ceph_release_name }}/el9/noarch/cephadm"

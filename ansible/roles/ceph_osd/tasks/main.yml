@@ -27,13 +27,14 @@
   ansible.builtin.assert:
     that:
       - "item.1.path.startswith('/dev/disk/by-path/')"
+      - "'-usb-' in item.1.path"
       - "item.0.stdout | trim != '/dev/sda'"
       - "item.0.stdout | trim != item.1.path"
     fail_msg: "Only resolved, non-OS physical-port devices are allowed."
   loop: "{{ ceph_osd_real_devices.results | zip(ceph_osd_devices) | list }}"
 
 - name: Read candidate disk identities
-  ansible.builtin.command: "timeout 20 smartctl -i {{ item.stdout | trim }}"
+  ansible.builtin.command: "timeout 20 smartctl --json=c -i {{ item.stdout | trim }}"
   register: ceph_osd_disk_identities
   changed_when: false
   no_log: true
@@ -56,7 +57,7 @@
 - name: Require the exact approved disk models, capacities, and unmounted state
   ansible.builtin.assert:
     that:
-      - "ceph_osd_devices[index].expected_model in ceph_osd_disk_identities.results[index].stdout"
+      - "ceph_osd_disk_identities.results[index].stdout | from_json | json_query('model_name') == ceph_osd_devices[index].expected_model"
       - "ceph_osd_disk_sizes.results[index].stdout | trim | int == ceph_osd_devices[index].expected_size"
       - "ceph_osd_disk_mounts.results[index].stdout | trim == ''"
     fail_msg: "Disk identity, exact byte capacity, or unmounted-state validation failed; refusing all destructive operations."

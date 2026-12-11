@@ -93,7 +93,7 @@ The next expansion is a two-stage learning exercise, not automatic high availabi
 
 1. Physically connect the host, confirm independent recovery, and complete the normal autoinstall/common baseline.
 2. Change its inventory status to `current` only after it is actually available. Never contact it while planned.
-3. Assign VLAN 10 management and VLANs 30/40 storage addresses through the reviewed host variables and switch configuration. Preserve Wi-Fi default routing.
+3. Assign VLAN 10 management and VLANs 30/40 storage addresses through the reviewed host variables and switch configuration. The Ceph role reads each host's `storage_interface`, `storage_vlans`, and `ceph_expected_default_route`; it does not assume ceph-01's addresses. Preserve Wi-Fi default routing.
 4. Run `playbooks/storage-network.yml` for that host and verify connectivity before Ceph installation.
 5. Repeat read-only disk/SMART/partition/LVM discovery. Record a new physical-port allowlist with exact model, byte capacity, and media class. Existing data requires separate destructive approval.
 
@@ -124,7 +124,7 @@ With two hosts, one MON remains a single point of failure; a two-MON cluster has
 
 After a third current storage host is healthy:
 
-- place three MONs on independent hosts;
+- place three MONs on independent hosts and set `ceph_control_plane_counts.mon` to `3` before rerunning the control-plane role; keep `mgr` at the separately reviewed count;
 - use host failure domains and pool size 3/min-size 2;
 - migrate pool settings with health gates and reviewed capacity/recovery time; and
 - perform separately authorized maintenance/failure tests before claiming availability.

@@ -58,8 +58,8 @@
     - mgr
 
 - name: Constrain the control plane to the single host
-  when: (item.stdout | from_json | json_query('[0].placement.count') | default(0) | int) != 1
-  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch apply {{ item.item }} 1"
+  when: (item.stdout | from_json | json_query('[0].placement.count') | default(0) | int) != ceph_control_plane_counts[item.item]
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch apply {{ item.item }} {{ ceph_control_plane_counts[item.item] }}"
   changed_when: true
   loop: "{{ ceph_control_placements.results }}"
 
@@ -86,7 +86,7 @@
 - name: Require a single MON and the storage-client address
   ansible.builtin.assert:
     that:
-      - "ceph_status.stdout | from_json | json_query('monmap.num_mons') == 1"
+      - "ceph_status.stdout | from_json | json_query('monmap.num_mons') == ceph_control_plane_counts.mon"
       - "ceph_mon_ip in ceph_mon_dump.stdout"
       - "ceph_status.stdout | from_json | json_query('health.status') in ['HEALTH_OK', 'HEALTH_WARN']"
 
@@ -101,6 +101,6 @@
 - name: Require exactly one MON and one MGR
   ansible.builtin.assert:
     that:
-      - "item.stdout | from_json | length == 1"
+      - "item.stdout | from_json | length == ceph_control_plane_counts[item.item]"
       - "item.stdout | from_json | json_query('[0].status_desc') == 'running'"
   loop: "{{ ceph_control_daemons.results }}"

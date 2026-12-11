@@ -21,10 +21,15 @@ class CephOsdSafetyTest(unittest.TestCase):
         self.assertLess(self.tasks_text.index("initialize-ceph-01-approved"), self.tasks_text.index("readlink"))
 
     def test_every_device_is_reconfirmed_before_destruction(self):
-        for required in ["expected_model", "expected_size", "smartctl", "lsblk", "MOUNTPOINT", "/dev/sda", "readlink"]:
+        for required in ["expected_model", "expected_size", "smartctl --json=c", "model_name", "lsblk", "MOUNTPOINT", "/dev/sda", "readlink", "-usb-"]:
             self.assertIn(required, self.tasks_text)
         self.assertIn("/dev/disk/by-path/", self.tasks_text)
         self.assertLess(self.tasks_text.index("expected_model"), self.tasks_text.index("ceph orch device zap"))
+        self.assertIn("ceph_osd_current_real_device", self.tasks_text)
+        self.assertIn("ceph_osd_current_identity", self.tasks_text)
+        self.assertIn("ceph_osd_current_capacity", self.tasks_text)
+        self.assertIn("ceph_osd_current_mounts", self.tasks_text)
+        self.assertLess(self.tasks_text.index("ceph_osd_current_real_device"), self.tasks_text.index("ceph orch device zap"))
 
     def test_osd_creation_is_sequential_and_health_gated(self):
         self.assertIn("ceph orch device zap", self.tasks_text)
@@ -39,6 +44,11 @@ class CephOsdSafetyTest(unittest.TestCase):
         self.assertIn("Created osd(s)", self.tasks_text)
         self.assertIn("ceph osd metadata --format json", self.tasks_text)
         self.assertIn("ceph_osd_current_device.path not in ceph_osd_existing_metadata.stdout", self.tasks_text)
+        self.assertLess(self.tasks_text.index("Created osd(s)"), self.tasks_text.rindex("ceph orch set-unmanaged osd.default"))
+        self.assertLess(self.tasks_text.rindex("ceph orch set-unmanaged osd.default"), self.tasks_text.index("ceph osd stat --format json"))
+        self.assertIn("json_query('[0].unmanaged') == true", self.tasks_text)
+        self.assertIn("ceph osd tree --format json", self.tasks_text)
+        self.assertIn("current_crush_class", self.tasks_text)
         self.assertIn("ceph osd crush rm-device-class", self.tasks_text)
         self.assertIn("ceph osd crush set-device-class", self.tasks_text)
         self.assertLess(self.tasks_text.index("ceph osd crush rm-device-class"), self.tasks_text.index("ceph osd crush set-device-class"))
