@@ -90,6 +90,7 @@
   ansible.builtin.command: "{{ ceph_osd_cephadm_path }} shell -- ceph status --format json"
   register: ceph_osd_final_status
   changed_when: false
+  no_log: true
 
 - name: Require a healthy three-OSD cluster
   ansible.builtin.assert:

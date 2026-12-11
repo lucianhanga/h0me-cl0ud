@@ -125,6 +125,12 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("json_query('[0].status_desc') == 'running'", bootstrap)
         self.assertIn("item.value | string | lower", bootstrap)
 
+    def test_routine_status_output_is_private(self):
+        bootstrap = yaml.safe_load((ANSIBLE / "roles/ceph/tasks/bootstrap.yml").read_text())
+        for name in ["Read Ceph cluster status", "Read the MON address map"]:
+            task = next(task for task in bootstrap if task["name"] == name)
+            self.assertTrue(task.get("no_log"), name)
+
 
 if __name__ == "__main__":
     unittest.main()

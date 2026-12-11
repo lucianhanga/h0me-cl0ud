@@ -66,6 +66,11 @@ class CephOsdSafetyTest(unittest.TestCase):
         self.assertIn("hosts: ceph:&current", playbook)
         self.assertNotIn("planned", playbook)
 
+    def test_final_status_output_is_private(self):
+        tasks = yaml.safe_load((ANSIBLE / "roles/ceph_osd/tasks/main.yml").read_text())
+        task = next(task for task in tasks if task["name"] == "Read final Ceph health")
+        self.assertTrue(task.get("no_log"))
+
 
 if __name__ == "__main__":
     unittest.main()
