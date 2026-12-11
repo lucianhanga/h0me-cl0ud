@@ -1,0 +1,99 @@
+---
+- name: Require explicit initialization approval and a control plane
+  ansible.builtin.assert:
+    that:
+      - ceph_osd_approval == "initialize-ceph-01-approved"
+      - ceph_osd_devices | length == 3
+    fail_msg: "Destructive OSD initialization requires the exact approval phrase and three reviewed devices."
+
+- name: Require the existing Ceph control plane
+  ansible.builtin.stat:
+    path: /etc/ceph/ceph.conf
+  register: ceph_osd_control_plane
+
+- name: Refuse to initialize without a control plane
+  ansible.builtin.assert:
+    that:
+      - ceph_osd_control_plane.stat.exists
+
+- name: Resolve the approved physical-port devices
+  ansible.builtin.command: "readlink -f {{ item.path }}"
+  register: ceph_osd_real_devices
+  changed_when: false
+  no_log: true
+  loop: "{{ ceph_osd_devices }}"
+
+- name: Reject the OS disk and non-physical paths
+  ansible.builtin.assert:
+    that:
+      - "item.1.path.startswith('/dev/disk/by-path/')"
+      - "item.0.stdout | trim != '/dev/sda'"
+      - "item.0.stdout | trim != item.1.path"
+    fail_msg: "Only resolved, non-OS physical-port devices are allowed."
+  loop: "{{ ceph_osd_real_devices.results | zip(ceph_osd_devices) | list }}"
+
+- name: Read candidate disk identities
+  ansible.builtin.command: "timeout 20 smartctl -i {{ item.stdout | trim }}"
+  register: ceph_osd_disk_identities
+  changed_when: false
+  no_log: true
+  loop: "{{ ceph_osd_real_devices.results }}"
+
+- name: Read candidate disk byte capacities
+  ansible.builtin.command: "lsblk -b -dn -o SIZE {{ item.stdout | trim }}"
+  register: ceph_osd_disk_sizes
+  changed_when: false
+  no_log: true
+  loop: "{{ ceph_osd_real_devices.results }}"
+
+- name: Check candidate disk mount points
+  ansible.builtin.command: "lsblk -n -l -o MOUNTPOINT {{ item.stdout | trim }}"
+  register: ceph_osd_disk_mounts
+  changed_when: false
+  no_log: true
+  loop: "{{ ceph_osd_real_devices.results }}"
+
+- name: Require the exact approved disk models, capacities, and unmounted state
+  ansible.builtin.assert:
+    that:
+      - "ceph_osd_devices[index].expected_model in ceph_osd_disk_identities.results[index].stdout"
+      - "ceph_osd_disk_sizes.results[index].stdout | trim | int == ceph_osd_devices[index].expected_size"
+      - "ceph_osd_disk_mounts.results[index].stdout | trim == ''"
+    fail_msg: "Disk identity, exact byte capacity, or unmounted-state validation failed; refusing all destructive operations."
+  loop: "{{ ceph_osd_devices }}"
+  loop_control:
+    index_var: index
+    label: "{{ item.expected_model }}"
+
+- name: Read existing OSD physical paths
+  ansible.builtin.command: "{{ ceph_osd_cephadm_path }} shell -- ceph osd metadata --format json"
+  register: ceph_osd_existing_metadata
+  changed_when: false
+  no_log: true
+
+- name: Initialize each approved disk and wait for its OSD
+  ansible.builtin.include_tasks: initialize.yml
+  vars:
+    ceph_osd_current_device: "{{ item }}"
+    ceph_osd_current_index: "{{ index }}"
+  loop: "{{ ceph_osd_devices }}"
+  loop_control:
+    index_var: index
+    label: "{{ item.expected_model }}"
+
+- name: Prevent automatic OSD creation on later disk attachment
+  ansible.builtin.command: "{{ ceph_osd_cephadm_path }} shell -- ceph orch set-unmanaged osd.default"
+  changed_when: true
+
+- name: Read final Ceph health
+  ansible.builtin.command: "{{ ceph_osd_cephadm_path }} shell -- ceph status --format json"
+  register: ceph_osd_final_status
+  changed_when: false
+
+- name: Require a healthy three-OSD cluster
+  ansible.builtin.assert:
+    that:
+      - "ceph_osd_final_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK'"
+      - "ceph_osd_final_status.stdout | from_json | json_query('osdmap.num_osds') == 3"
+      - "ceph_osd_final_status.stdout | from_json | json_query('osdmap.num_up_osds') == 3"
+      - "ceph_osd_final_status.stdout | from_json | json_query('osdmap.num_in_osds') == 3"

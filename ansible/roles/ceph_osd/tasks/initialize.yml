@@ -1,0 +1,71 @@
+---
+- name: Erase only the approved disk
+  when: ceph_osd_current_device.path not in ceph_osd_existing_metadata.stdout
+  ansible.builtin.command:
+    cmd: >-
+      {{ ceph_osd_cephadm_path }} shell -- ceph orch device zap {{ inventory_hostname }}
+      {{ ceph_osd_real_devices.results[ceph_osd_current_index].stdout | trim }} --force
+  changed_when: true
+  no_log: true
+
+- name: Wait for Ceph to mark the zapped disk available
+  when: ceph_osd_current_device.path not in ceph_osd_existing_metadata.stdout
+  ansible.builtin.command:
+    cmd: >-
+      {{ ceph_osd_cephadm_path }} shell -- ceph orch device ls
+      --hostname {{ inventory_hostname }} --refresh --format json
+  register: ceph_osd_available_devices
+  changed_when: false
+  no_log: true
+  until: >-
+    ceph_osd_available_devices.stdout | from_json | json_query('[].devices[]') |
+    selectattr('path', 'equalto', ceph_osd_real_devices.results[ceph_osd_current_index].stdout | trim) |
+    selectattr('available', 'equalto', true) | list | length == 1
+  retries: 30
+  delay: 10
+
+- name: Create an OSD on the approved disk
+  when: ceph_osd_current_device.path not in ceph_osd_existing_metadata.stdout
+  ansible.builtin.command:
+    cmd: >-
+      {{ ceph_osd_cephadm_path }} shell -- ceph orch daemon add osd
+      {{ inventory_hostname }}:{{ ceph_osd_real_devices.results[ceph_osd_current_index].stdout | trim }}
+  register: ceph_osd_add
+  changed_when: true
+  failed_when: "'Created osd(s)' not in ceph_osd_add.stdout"
+
+- name: Wait for the new OSD to be up and in
+  ansible.builtin.command: "{{ ceph_osd_cephadm_path }} shell -- ceph osd stat --format json"
+  register: ceph_osd_stat
+  changed_when: false
+  until:
+    - "ceph_osd_stat.stdout | from_json | json_query('num_up_osds') >= (ceph_osd_current_index | int + 1)"
+    - "ceph_osd_stat.stdout | from_json | json_query('num_in_osds') >= (ceph_osd_current_index | int + 1)"
+  retries: 30
+  delay: 20
+
+- name: Read the current OSD metadata after creation
+  ansible.builtin.command: "{{ ceph_osd_cephadm_path }} shell -- ceph osd metadata --format json"
+  register: ceph_osd_created_metadata
+  changed_when: false
+  no_log: true
+
+- name: Select the OSD for the current physical device
+  ansible.builtin.set_fact:
+    ceph_osd_current_metadata: >-
+      {{ ceph_osd_created_metadata.stdout | from_json |
+      selectattr('device_paths', 'search', ceph_osd_current_device.path) | first }}
+  no_log: true
+
+- name: Remove the incorrect inherited media class
+  when: ceph_osd_current_metadata.default_device_class != ceph_osd_current_device.expected_class
+  ansible.builtin.command: "{{ ceph_osd_cephadm_path }} shell -- ceph osd crush rm-device-class {{ ceph_osd_current_metadata.id }}"
+  changed_when: true
+
+- name: Apply the reviewed media class
+  when: ceph_osd_current_metadata.default_device_class != ceph_osd_current_device.expected_class
+  ansible.builtin.command:
+    cmd: >-
+      {{ ceph_osd_cephadm_path }} shell -- ceph osd crush set-device-class
+      {{ ceph_osd_current_device.expected_class }} {{ ceph_osd_current_metadata.id }}
+  changed_when: true

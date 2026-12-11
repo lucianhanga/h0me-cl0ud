@@ -11,9 +11,12 @@ ceph_osd_devices:
   - path: /dev/disk/by-path/pci-0000:00:15.0-usb-0:1.1:1.0-scsi-0:0:0:0
     expected_model: WDC WD10JFCX-68N6GN0
     expected_size: 1000204886016
+    expected_class: hdd
   - path: /dev/disk/by-path/pci-0000:00:15.0-usb-0:1.2:1.0-scsi-0:0:0:0
     expected_model: TOSHIBA MK5061GSY
     expected_size: 500107862016
+    expected_class: hdd
   - path: /dev/disk/by-path/pci-0000:00:15.0-usb-0:1.4:1.0-scsi-0:0:0:0
     expected_model: Samsung SSD 860 QVO 1TB
     expected_size: 1000204886016
+    expected_class: ssd
