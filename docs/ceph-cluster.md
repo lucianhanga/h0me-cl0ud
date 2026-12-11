@@ -2,7 +2,7 @@
 
 ## Current verified state
 
-Verified on 2026-12-11: `ceph-01` runs Ceph Tentacle `20.2.5` through cephadm and Podman with **HEALTH_OK**, one MON, one active MGR, and three up/in OSDs. The cluster has approximately 2.3 TiB available and one internal manager pool. No tenant RBD pool, compute client, CephFS, object gateway, Ceph dashboard, or duplicate monitoring stack has been deployed.
+Verified on 2026-12-11: `ceph-01` runs Ceph Tentacle `20.2.5` through cephadm and Podman with **HEALTH_OK**, one MON, one active MGR, and three up/in OSDs. The cluster has approximately 2.3 TiB of aggregate raw OSD capacity; size-two replication leaves less usable capacity. One internal manager pool exists. No tenant RBD pool, compute client, CephFS, object gateway, Ceph dashboard, or duplicate monitoring stack has been deployed.
 
 | Component | Current implementation |
 | --- | --- |

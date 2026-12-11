@@ -77,11 +77,13 @@
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph status --format json"
   register: ceph_status
   changed_when: false
+  no_log: true
 
 - name: Read the MON address map
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mon dump --format json"
   register: ceph_mon_dump
   changed_when: false
+  no_log: true
 
 - name: Require a single MON and the storage-client address
   ansible.builtin.assert:
