@@ -202,6 +202,18 @@ class BootstrapLocalTest < Minitest::Test
     assert_raises(RuntimeError) { bootstrap.run(migrate: true, legacy_roots: [missing]) }
   end
 
+  def test_backup_and_shared_recovery_contents_are_preserved
+    legacy = File.join(@directory, "legacy")
+    FileUtils.mkdir_p(File.join(legacy, ".superpowers/backups"))
+    FileUtils.mkdir_p(File.join(legacy, ".superpowers/shared"))
+    File.write(File.join(legacy, ".superpowers/backups/export.rsc"), "dummy-export\n")
+    File.write(File.join(legacy, ".superpowers/shared/recovery.log"), "dummy-log\n")
+    bootstrap.run(migrate: true, legacy_roots: [legacy])
+    recovery = File.join(@private_root, "recovery/legacy")
+    assert_equal "dummy-export\n", File.read(File.join(recovery, "export.rsc"))
+    assert_equal "dummy-log\n", File.read(File.join(recovery, "shared/recovery.log"))
+  end
+
   private
 
   def write_legacy(root, host_key, backup)
