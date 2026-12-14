@@ -148,6 +148,7 @@ class BootstrapLocal
       raise "Refusing to overwrite private material: #{target}" if File.symlink?(target) || !File.file?(target)
       raise "Refusing to overwrite private material: #{target}" unless FileUtils.compare_file(source, target)
 
+      FileUtils.rm(source)
       return
     end
     FileUtils.mkdir_p(File.dirname(target), mode: 0o700)

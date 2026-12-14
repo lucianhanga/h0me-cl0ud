@@ -106,6 +106,11 @@ class BootstrapLocalTest < Minitest::Test
     assert File.symlink?(link)
     assert_equal File.join(@private_root, "autoinstall/hosts"), File.readlink(link)
     bootstrap.run(migrate: true, legacy_roots: [legacy])
+    duplicate = File.join(legacy, ".superpowers/switch-backups/test.rsc")
+    FileUtils.mkdir_p(File.dirname(duplicate))
+    File.write(duplicate, "private-backup\n")
+    bootstrap.run(migrate: true, legacy_roots: [legacy])
+    refute File.exist?(duplicate)
   end
 
   def test_migration_conflict_never_overwrites_existing_private_material
