@@ -1,6 +1,9 @@
 ansible_user: cloudadmin
 ansible_become: true
 
+h0me_cloud_private_root: "{{ lookup('ansible.builtin.env', 'H0ME_CLOUD_PRIVATE_ROOT') | default('~/private/h0me-cl0ud', true) | expanduser }}"
+h0me_cloud_ssh_private_key: "{{ lookup('ansible.builtin.env', 'H0ME_CLOUD_SSH_PRIVATE_KEY') | default('~/.ssh/h0me_cloud_admin', true) | expanduser }}"
+
 node_exporter_listen_address: 0.0.0.0
 node_exporter_port: 9100
 

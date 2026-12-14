@@ -2,6 +2,7 @@
 
 require "yaml"
 require "open3"
+require_relative "../script/local_environment"
 
 if ARGV.delete("--help")
   puts "Usage: #{$PROGRAM_NAME} [HOSTNAME] [--reset-host-key]"
@@ -27,6 +28,8 @@ abort "address ledger has no network prefix" if network_prefix.empty?
 abort "address ledger has no default gateway" if gateway.empty?
 abort "address ledger has no DNS servers" if dns_servers.empty?
 
+local = LocalEnvironment.from_env_file(File.join(__dir__, "../ansible/.env"))
+local.apply!
 key_path = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me_cloud_admin"))
 abort "SSH private key not found: #{key_path}" unless File.file?(key_path)
 

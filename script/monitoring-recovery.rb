@@ -5,6 +5,7 @@ require "securerandom"
 require "tempfile"
 require "yaml"
 require_relative "monitoring-offsite-setup"
+require_relative "local_environment"
 
 
 def run_checked(*arguments, **options)
@@ -22,7 +23,8 @@ address = inventory.dig("all", "children", "management", "hosts", hostname, "ans
 abort("Unknown management host") unless address
 
 toolchain = install_age
-identity = File.expand_path(ENV.fetch("H0ME_CLOUD_BACKUP_AGE_IDENTITY", "~/.config/h0me-cl0ud/backup-identity"))
+local = LocalEnvironment.from_env_file(File.join(ROOT, "ansible/.env"))
+identity = File.expand_path(ENV.fetch("H0ME_CLOUD_BACKUP_AGE_IDENTITY", local.monitoring_identity))
 abort("No offline age identity; run h0me-host offsite-setup first") unless File.file?(identity)
 ssh = ["ssh", "-i", key_path, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "cloudadmin@#{address}"]
 

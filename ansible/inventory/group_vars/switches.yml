@@ -4,7 +4,7 @@ ansible_become: false
 ansible_python_interpreter: "{{ playbook_dir }}/../.venv/bin/python"
 routeros_api_username: h0me-ansible
 routeros_api_password: "{{ lookup('ansible.builtin.env', 'H0ME_ANSIBLE_PASSWORD') }}"
-routeros_api_ca_path: "{{ playbook_dir }}/../../.superpowers/shared/ca-v2.crt"
+routeros_api_ca_path: "{{ h0me_cloud_private_root }}/certificates/ca-v2.crt"
 routeros_management_address: 192.168.10.2/24
 routeros_vlans:
   - id: 10

@@ -3,6 +3,7 @@ require "open3"
 require "tmpdir"
 require "fileutils"
 require "rbconfig"
+require "pathname"
 require_relative "../script/local_environment"
 require_relative "../script/with-local-env"
 
@@ -43,5 +44,20 @@ class LocalEnvironmentTest < Minitest::Test
       assert status.success?, output
       assert_equal "#{directory}\none argument|two$arguments", output
     end
+  end
+
+  def test_monitoring_and_host_verification_use_shared_private_environment
+    root = Pathname.new(__dir__).parent
+    ["script/monitoring-offsite-setup.rb", "script/monitoring-recovery.rb"].each do |path|
+      source = File.read(root / path)
+      assert_includes source, 'require_relative "local_environment"'
+      assert_includes source, "local.monitoring_identity"
+      refute_includes source, "~/.config/h0me-cl0ud"
+    end
+    setup_source = File.read(root / "script/monitoring-offsite-setup.rb")
+    assert_includes setup_source, "local.monitoring_recipient"
+    verifier = File.read(root / "autoinstall/verify-host.rb")
+    assert_includes verifier, 'require_relative "../script/local_environment"'
+    assert_includes verifier, "LocalEnvironment.from_env_file"
   end
 end
