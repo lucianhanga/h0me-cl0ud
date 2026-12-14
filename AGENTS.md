@@ -9,6 +9,7 @@ h0me-cl0ud is a documentation-first home laboratory for learning how cloud infra
 - `docs/cloud-architecture.md`: architecture concepts and constraints.
 - `docs/host-onboarding.md`: host identity, topology naming, access, and onboarding rules.
 - `docs/mikrotik-switching.md`: MikroTik discovery, management access, recovery, and switching rules.
+- `docs/local-development-environment.md`: persistent private data, local setup, dongles, and archive backup/recovery.
 - `docs/versioning.md`: component versions, release strategy, and lifecycle policy.
 - `docs/documentation-conventions.md`: documentation evidence, safety, links, and SVG requirements.
 - `releases/manifest.yml`: declared cloud release and component versions.
@@ -35,6 +36,8 @@ Run the checks relevant to the change:
 ```bash
 ruby script/validate-release.rb
 ruby test/validate_docs_test.rb
+ruby test/local_environment_test.rb
+ruby test/bootstrap_local_test.rb
 ruby script/validate-docs.rb
 ruby -c autoinstall/validate.rb
 ruby -c autoinstall/verify-host.rb
@@ -64,7 +67,8 @@ Use existing host validators for provisioning changes and test on one current ho
 
 ## Safety and secrets
 
-- Private autoinstall files under `autoinstall/hosts/` are local-only and Git-ignored.
+- Persistent private material belongs under `~/private/h0me-cl0ud/` by default, outside every Git checkout and worktree. Use `ruby script/bootstrap-local.rb` for idempotent setup and explicit migration; never force cleanup of private artifacts.
+- Private autoinstall files under `autoinstall/hosts/` are local-only and Git-ignored; the path may be a symlink to the persistent archive.
 - `.env` files are Git-ignored. Store only non-secret settings or a private-key path; never store private-key contents, passwords, or tokens.
 - Do not commit installer logs, credentials, Wi-Fi passphrases, password hashes, host fingerprints, MAC addresses, or other sensitive hardware identifiers.
 - Never assign the same IP subnet to a host's Wi-Fi/OOB interface and a wired management VLAN; use distinct subnets to avoid route ambiguity, ARP failures, and OOB loss.

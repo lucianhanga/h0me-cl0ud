@@ -60,7 +60,7 @@ A self-assigned `169.254.x.x` address indicates a link without DHCP; it does not
 
 ## Private configuration export
 
-The initial text export was created without `show-sensitive` and downloaded with mode `0600` into the Git-ignored plan workspace. Exports remain local and are never committed.
+The initial text export was created without `show-sensitive` and downloaded with mode `0600` into a Git-ignored plan workspace. Exports are now stored in the persistent `~/private/h0me-cl0ud/recovery/` directory and are never committed.
 
 The equivalent RouterOS command is:
 
@@ -68,13 +68,13 @@ The equivalent RouterOS command is:
 /export file=h0me-before-YYYYMMDD-HHMMSS
 ```
 
-Download it through the authenticated SSH connection from the repository worktree, with restrictive local permissions:
+Download it through the authenticated SSH connection into the persistent recovery directory, with restrictive local permissions:
 
 ```bash
 umask 077
-mkdir -p "$PWD/.superpowers/private"
-scp -o ControlPath=/tmp/h0me-sw01-ssh h0me-admin@192.168.88.1:h0me-before-YYYYMMDD-HHMMSS.rsc "$PWD/.superpowers/private/"
-chmod 600 "$PWD/.superpowers/private/h0me-before-YYYYMMDD-HHMMSS.rsc"
+mkdir -p "$HOME/private/h0me-cl0ud/recovery"
+scp -o ControlPath=/tmp/h0me-sw01-ssh h0me-admin@192.168.88.1:h0me-before-YYYYMMDD-HHMMSS.rsc "$HOME/private/h0me-cl0ud/recovery/"
+chmod 600 "$HOME/private/h0me-cl0ud/recovery/h0me-before-YYYYMMDD-HHMMSS.rsc"
 ```
 
 Do not print the export into tickets or conversation logs.

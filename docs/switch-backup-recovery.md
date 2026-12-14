@@ -4,12 +4,10 @@ Issue #42 provides repeatable private configuration exports, AES-encrypted binar
 
 ## Create and validate backups
 
-Prepare the documented virtual environment and private known-hosts file, then run from `ansible/`:
+Prepare the documented private environment and RouterOS known-hosts file, then run from the repository root:
 
 ```bash
-H0ME_SWITCH_BACKUP_PASSWORD=$(security find-generic-password -a sw-01 -s h0me-cl0ud-sw01-backup -w)
-export H0ME_SWITCH_BACKUP_PASSWORD
-ansible-playbook playbooks/switch-backup.yml
+H0ME_SWITCH_BACKUP_PASSWORD=$(security find-generic-password -a sw-01 -s h0me-cl0ud-sw01-backup -w) ruby script/with-local-env.rb ansible-playbook ansible/playbooks/switch-backup.yml
 ```
 
 The password is read only from the process environment and sent to RouterOS over SSH standard input, not in command arguments. On the development machine it can be loaded from the macOS Keychain service `h0me-cl0ud-sw01-backup`; do not store it in `.env`, inventory, or shell history. The generated lowercase hexadecimal password form is required to avoid RouterOS command-quoting ambiguity.
@@ -18,7 +16,7 @@ The playbook targets only switches with `deployment_status: current`. It uses ke
 
 ## Local backup handling
 
-Files are written to the Git-ignored `.superpowers/switch-backups/` directory:
+Files are written to the persistent `~/private/h0me-cl0ud/switch-backups/` directory, outside every Git checkout and worktree:
 
 - `<name>.rsc`: text configuration export without `show-sensitive`;
 - `<name>.backup`: AES-encrypted binary backup.

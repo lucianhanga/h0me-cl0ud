@@ -42,15 +42,15 @@ No private key, Wi-Fi passphrase, sudo password, or other secret is stored in th
 
 The `switches` inventory group is separate from the bare-metal `current` group, so host playbooks never target `sw-01`. The `routeros_switch` role uses the pinned `community.routeros` 3.23.0 collection and `librouteros` 3.2.1 over validated API-SSL. See [MikroTik switching](../docs/mikrotik-switching.md) for the OOB, management, VLAN, and recovery design.
 
-Install dependencies from this directory:
+Run the idempotent setup from the repository root:
 
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-ansible-galaxy collection install -r requirements.yml -p .collections --force
+ruby script/bootstrap-local.rb
 ```
 
-The virtual environment and collections directory are Git-ignored. Place the validated public CA certificate at `../.superpowers/shared/ca-v2.crt`; private CA/server keys remain outside this worktree. Store the API password in macOS Keychain under service `h0me-cl0ud-sw01-api`, then export it only for the current process:
+It creates the Git-ignored virtual environment, installs the pinned Python dependency, and installs the pinned collection when missing. See [Local development environment](../docs/local-development-environment.md) for private paths, fresh startup, archive backup, and migration.
+
+Place the validated public CA certificate at `~/private/h0me-cl0ud/certificates/ca-v2.crt`; private CA/server keys remain outside every Git worktree. Store the API password in macOS Keychain under service `h0me-cl0ud-sw01-api`, then export it only for the current process:
 
 ```bash
 read -s "H0ME_ANSIBLE_PASSWORD?Enter h0me-ansible API password: "; echo; export H0ME_ANSIBLE_PASSWORD
@@ -141,11 +141,10 @@ The audit targets only current hosts and `sw-01`. It checks exact host addresses
 Create a private text export, encrypted binary backup, and non-destructive import dry-run:
 
 ```bash
-export H0ME_SWITCH_BACKUP_PASSWORD
-ansible-playbook playbooks/switch-backup.yml
+H0ME_SWITCH_BACKUP_PASSWORD=$(security find-generic-password -a sw-01 -s h0me-cl0ud-sw01-backup -w) ../script/with-local-env.rb ansible-playbook playbooks/switch-backup.yml
 ```
 
-Backups are downloaded to the Git-ignored `.superpowers/switch-backups/` directory with restrictive permissions. No restore or reboot is performed. See [Switch backup and recovery](../docs/switch-backup-recovery.md) for retention, security handling, and the separately authorized restore procedure.
+Backups are downloaded to the persistent `~/private/h0me-cl0ud/switch-backups/` directory with restrictive permissions. No restore or reboot is performed. See [Switch backup and recovery](../docs/switch-backup-recovery.md) for retention, security handling, and the separately authorized restore procedure.
 
 ## Host-management shortcut
 
