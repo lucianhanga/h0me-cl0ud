@@ -68,6 +68,20 @@ class LocalEnvironmentTest < Minitest::Test
     assert_includes gitignore, "/autoinstall/hosts\n"
   end
 
+  def test_explicit_environment_values_override_the_env_file
+    Dir.mktmpdir do |directory|
+      env_file = File.join(directory, ".env")
+      File.write(env_file, "H0ME_CLOUD_PRIVATE_ROOT=/from-file\nH0ME_CLOUD_SSH_PRIVATE_KEY=/from-file-key\n")
+      environment = {
+        "H0ME_CLOUD_PRIVATE_ROOT" => "/from-environment",
+        "H0ME_CLOUD_SSH_PRIVATE_KEY" => "/from-environment-key"
+      }
+      local = LocalEnvironment.from_env_file(env_file, environment: environment)
+      assert_equal "/from-environment", local.private_root
+      assert_equal "/from-environment-key", local.ssh_private_key
+    end
+  end
+
   def test_monitoring_and_host_verification_use_shared_private_environment
     root = Pathname.new(__dir__).parent
     ["script/monitoring-offsite-setup.rb", "script/monitoring-recovery.rb"].each do |path|

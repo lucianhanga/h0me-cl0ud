@@ -10,7 +10,7 @@ class BootstrapLocal
   ].freeze
 
   def initialize(repo_root:, environment: ENV, command_runner: nil)
-    @repo_root = File.expand_path(repo_root)
+    @repo_root = File.realpath(File.expand_path(repo_root))
     @environment = environment
     @command_runner = command_runner || ->(*arguments) { system(*arguments) }
     env_file = File.join(@repo_root, "ansible/.env")
@@ -20,6 +20,9 @@ class BootstrapLocal
 
   def run(host: nil, migrate: false, legacy_roots: [])
     validate_private_root!
+    legacy_roots.each do |root|
+      raise "Legacy root is missing, not a directory, or a symlink: #{root}" if File.symlink?(root) || !Dir.exist?(root)
+    end
     create_environment
     migrate_monitoring if migrate
     ([@repo_root] + legacy_roots).uniq.each { |root| migrate_legacy_root(root) } if migrate
@@ -34,6 +37,21 @@ class BootstrapLocal
   def validate_private_root!
     root = @local.private_root
     raise ArgumentError, "Private root must be outside the Git repository" if root == @repo_root || root.start_with?("#{@repo_root}/")
+    raise ArgumentError, "Private root must not be a file" if File.file?(root)
+
+    existing = root
+    existing = File.dirname(existing) until File.exist?(existing)
+    resolved = File.realpath(existing)
+    loop do
+      raise ArgumentError, "Private root must not belong to a Git checkout" if resolved == @repo_root || entry_exists?(File.join(resolved, ".git"))
+
+      parent = File.dirname(resolved)
+      break if parent == resolved
+
+      resolved = parent
+    end
+  rescue Errno::ENOENT
+    raise ArgumentError, "Private root path cannot be resolved safely"
   end
 
   def create_environment
@@ -42,14 +60,16 @@ class BootstrapLocal
     FileUtils.chmod(0o700, [@local.private_root] + PRIVATE_DIRECTORIES.map { |path| File.join(@local.private_root, path) })
 
     env_path = File.join(@repo_root, "ansible/.env")
-    FileUtils.cp(File.join(@repo_root, "ansible/.env.example"), env_path) unless File.exist?(env_path)
+    exclusive_copy(File.join(@repo_root, "ansible/.env.example"), env_path) unless entry_exists?(env_path)
+    require_regular_file(env_path)
     env_content = File.read(env_path)
     updated_content = env_content.sub(/^H0ME_CLOUD_SSH_PRIVATE_KEY=\/absolute\/path\/to\/h0me_cloud_admin$/, "H0ME_CLOUD_SSH_PRIVATE_KEY=~/.ssh/h0me_cloud_admin")
     File.write(env_path, updated_content) unless updated_content == env_content
     FileUtils.chmod(0o600, env_path)
 
     dongles = File.join(@local.private_root, "autoinstall/dongles.yml")
-    FileUtils.cp(File.join(@repo_root, "autoinstall/dongles.example.yml"), dongles) unless File.exist?(dongles)
+    exclusive_copy(File.join(@repo_root, "autoinstall/dongles.example.yml"), dongles) unless entry_exists?(dongles)
+    require_regular_file(dongles)
     FileUtils.chmod(0o600, dongles)
   end
 
@@ -61,9 +81,10 @@ class BootstrapLocal
     FileUtils.mkdir_p(destination, mode: 0o700)
     %w[user-data meta-data].each do |name|
       target = File.join(destination, name)
-      next if File.exist?(target)
+      require_regular_file(target) if entry_exists?(target)
+      next if entry_exists?(target)
 
-      FileUtils.cp(File.join(@repo_root, "autoinstall", name), target)
+      exclusive_copy(File.join(@repo_root, "autoinstall", name), target)
       FileUtils.chmod(0o600, target)
     end
   end
@@ -78,6 +99,9 @@ class BootstrapLocal
       target = File.join(@local.private_root, "monitoring-backup", target_name)
       migrate_file(source, target) if File.exist?(source)
     end
+
+    legacy_trust = File.join(home, ".ssh/h0me-sw01/known_hosts")
+    migrate_file(legacy_trust, File.join(@local.private_root, "known-hosts/routeros")) if entry_exists?(legacy_trust)
   end
 
   def migrate_legacy_root(root)
@@ -93,7 +117,11 @@ class BootstrapLocal
       "autoinstall/hosts" => "autoinstall/hosts"
     }.each do |source_relative, target_relative|
       source = File.join(root, source_relative)
-      next unless File.exist?(source)
+      if source_relative == "autoinstall/hosts" && File.symlink?(source) && File.readlink(source) == File.join(@local.private_root, "autoinstall/hosts")
+        next
+      end
+      reject_symlink(source)
+      next unless entry_exists?(source)
 
       target = File.join(@local.private_root, target_relative)
       File.directory?(source) ? migrate_directory(source, target) : migrate_file(source, target)
@@ -104,24 +132,28 @@ class BootstrapLocal
   def migrate_directory(source, target)
     Dir.children(source).each do |entry|
       source_path = File.join(source, entry)
+      reject_symlink(source_path)
       target_path = File.join(target, entry)
       File.directory?(source_path) ? migrate_directory(source_path, target_path) : migrate_file(source_path, target_path)
     end
   end
 
   def migrate_file(source, target)
+    reject_symlink(source)
+    raise "Migration source is not a regular file: #{source}" unless File.file?(source)
     if source.include?("/autoinstall/hosts/installer/") && [".img", ".iso"].include?(File.extname(source))
       target = File.join(@local.private_root, "autoinstall/images", File.basename(source))
     end
-    if File.exist?(target)
+    if entry_exists?(target)
+      raise "Refusing to overwrite private material: #{target}" if File.symlink?(target) || !File.file?(target)
       raise "Refusing to overwrite private material: #{target}" unless FileUtils.compare_file(source, target)
 
       return
     end
     FileUtils.mkdir_p(File.dirname(target), mode: 0o700)
     FileUtils.mv(source, target)
-    mode = File.basename(target).match?(/^(?:identity|user-data|meta-data)$/) || target.match?(/\.(?:rsc|backup)$/) ? 0o600 : 0o644
-    FileUtils.chmod(mode, target)
+    public_material = target.include?("/certificates/") || target.include?("/known-hosts/") || target.end_with?("/monitoring-backup/recipient")
+    FileUtils.chmod(public_material ? 0o644 : 0o600, target)
   end
 
   def ensure_host_compatibility_link
@@ -145,6 +177,24 @@ class BootstrapLocal
 
     Dir.children(path).each { |entry| remove_empty_directories(File.join(path, entry)) }
     Dir.delete(path) if Dir.empty?(path)
+  end
+
+  def entry_exists?(path)
+    File.exist?(path) || File.symlink?(path)
+  end
+
+  def reject_symlink(path)
+    raise "Symlinks are not accepted during migration: #{path}" if File.symlink?(path)
+  end
+
+  def require_regular_file(path)
+    raise "Private entry must be a regular, non-symlink file: #{path}" if File.symlink?(path) || !File.file?(path)
+  end
+
+  def exclusive_copy(source, target)
+    raise "Refusing to replace existing entry: #{target}" if entry_exists?(target)
+
+    File.open(target, File::WRONLY | File::CREAT | File::EXCL, 0o600) { |file| file.write(File.read(source)) }
   end
 
   def install_dependencies

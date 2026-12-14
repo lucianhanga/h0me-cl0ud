@@ -119,6 +119,8 @@ The private root includes decryption identities, host credentials, recovery mate
 Create an encrypted archive using `age -p` so the passphrase is prompted interactively rather than placed in command arguments or history. Use the installed pinned age tool:
 
 ```bash
+set -euo pipefail
+umask 077
 PRIVATE_ROOT="$HOME/private/h0me-cl0ud"
 AGE="$HOME/.local/share/h0me-cl0ud/age-v1.4.0/age"
 BACKUP="$HOME/private/h0me-cl0ud-$(date +%Y%m%d-%H%M%S).tar.age"
@@ -129,6 +131,7 @@ chmod 600 "$BACKUP"
 Keep the passphrase in a separate protected recovery location. Verify the archive by decrypting it to a listing without writing private contents:
 
 ```bash
+set -euo pipefail
 "$AGE" -d "$BACKUP" | tar -tf - >/dev/null
 ```
 
@@ -141,9 +144,12 @@ This archive does **not** contain macOS Keychain entries, SSH private keys under
 Refuse to overwrite an existing private root. Create the parent, decrypt the selected archive, and then run the idempotent setup:
 
 ```bash
+set -euo pipefail
+umask 077
 PRIVATE_ROOT="$HOME/private/h0me-cl0ud"
 AGE="$HOME/.local/share/h0me-cl0ud/age-v1.4.0/age"
 test ! -e "$PRIVATE_ROOT"
+test ! -L "$PRIVATE_ROOT"
 mkdir -p "$HOME/private"
 chmod 700 "$HOME/private"
 "$AGE" -d /path/to/h0me-cl0ud-YYYYMMDD-HHMMSS.tar.age | tar -xf - -C "$HOME/private"

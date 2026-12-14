@@ -141,7 +141,7 @@ The audit targets only current hosts and `sw-01`. It checks exact host addresses
 Create a private text export, encrypted binary backup, and non-destructive import dry-run:
 
 ```bash
-H0ME_SWITCH_BACKUP_PASSWORD=$(security find-generic-password -a sw-01 -s h0me-cl0ud-sw01-backup -w) ../script/with-local-env.rb ansible-playbook playbooks/switch-backup.yml
+H0ME_SWITCH_BACKUP_PASSWORD=$(security find-generic-password -a sw-01 -s h0me-cl0ud-sw01-backup -w) ruby ../script/with-local-env.rb ansible-playbook playbooks/switch-backup.yml
 ```
 
 Backups are downloaded to the persistent `~/private/h0me-cl0ud/switch-backups/` directory with restrictive permissions. No restore or reboot is performed. See [Switch backup and recovery](../docs/switch-backup-recovery.md) for retention, security handling, and the separately authorized restore procedure.

@@ -105,6 +105,7 @@ class BootstrapLocalTest < Minitest::Test
     link = File.join(@repo, "autoinstall/hosts")
     assert File.symlink?(link)
     assert_equal File.join(@private_root, "autoinstall/hosts"), File.readlink(link)
+    bootstrap.run(migrate: true, legacy_roots: [legacy])
   end
 
   def test_migration_conflict_never_overwrites_existing_private_material
@@ -133,6 +134,66 @@ class BootstrapLocalTest < Minitest::Test
     bootstrap.run(migrate: true, legacy_roots: [])
     assert_equal "dummy-identity\n", File.read(File.join(@private_root, "monitoring-backup/identity"))
     refute File.exist?(File.join(old_directory, "backup-identity"))
+  end
+
+  def test_symlinked_legacy_directory_and_file_are_rejected_without_external_changes
+    external = File.join(@directory, "external")
+    FileUtils.mkdir_p(external)
+    File.write(File.join(external, "secret.txt"), "untouched\n")
+    legacy = File.join(@directory, "legacy")
+    FileUtils.mkdir_p(File.join(legacy, ".superpowers"))
+    File.symlink(external, File.join(legacy, ".superpowers/switch-backups"))
+    assert_raises(RuntimeError) { bootstrap.run(migrate: true, legacy_roots: [legacy]) }
+    assert_equal "untouched\n", File.read(File.join(external, "secret.txt"))
+
+    FileUtils.remove_entry(legacy)
+    FileUtils.mkdir_p(File.join(legacy, ".superpowers/switch-backups"))
+    File.symlink(File.join(external, "secret.txt"), File.join(legacy, ".superpowers/switch-backups/test.rsc"))
+    assert_raises(RuntimeError) { bootstrap.run(migrate: true, legacy_roots: [legacy]) }
+    assert_equal "untouched\n", File.read(File.join(external, "secret.txt"))
+  end
+
+  def test_dangling_symlink_destinations_are_rejected_without_external_writes
+    external = File.join(@directory, "external.txt")
+    target = File.join(@private_root, "autoinstall/hosts/ceph-02/user-data")
+    FileUtils.mkdir_p(File.dirname(target))
+    File.symlink(external, target)
+    assert_raises(RuntimeError) { bootstrap.run(host: "ceph-02") }
+    refute File.exist?(external)
+
+    legacy = File.join(@directory, "legacy")
+    write_legacy(legacy, "trusted-key", "private-backup")
+    backup_target = File.join(@private_root, "switch-backups/test.rsc")
+    File.symlink(File.join(@directory, "dangling-target"), backup_target)
+    assert_raises(RuntimeError) { bootstrap.run(migrate: true, legacy_roots: [legacy]) }
+    assert File.symlink?(backup_target)
+  end
+
+  def test_private_root_is_rejected_inside_another_checkout_and_through_symlink_alias
+    other_repo = File.join(@directory, "other-repo")
+    FileUtils.mkdir_p(File.join(other_repo, ".git"))
+    @environment["H0ME_CLOUD_PRIVATE_ROOT"] = File.join(other_repo, "private")
+    assert_raises(ArgumentError) { bootstrap.run }
+
+    alias_path = File.join(@directory, "alias")
+    File.symlink(@repo, alias_path)
+    @environment["H0ME_CLOUD_PRIVATE_ROOT"] = File.join(alias_path, "private")
+    assert_raises(ArgumentError) { bootstrap.run }
+  end
+
+  def test_sensitive_log_files_default_to_mode_0600
+    legacy = File.join(@directory, "legacy")
+    log = File.join(legacy, "autoinstall/hosts/installer-logs/ceph-02/installer.tar.gz")
+    FileUtils.mkdir_p(File.dirname(log))
+    File.write(log, "dummy-private-log\n")
+    bootstrap.run(migrate: true, legacy_roots: [legacy])
+    migrated = File.join(@private_root, "autoinstall/logs/ceph-02/installer.tar.gz")
+    assert_equal "0600", format("%04o", File.stat(migrated).mode & 0o777)
+  end
+
+  def test_missing_explicit_legacy_root_fails_loudly
+    missing = File.join(@directory, "missing")
+    assert_raises(RuntimeError) { bootstrap.run(migrate: true, legacy_roots: [missing]) }
   end
 
   private

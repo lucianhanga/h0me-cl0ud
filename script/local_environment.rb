@@ -23,7 +23,7 @@ class LocalEnvironment
   end
 
   def self.from_env_file(path, environment: ENV)
-    new(environment: environment.to_h.merge(load_values(path)))
+    new(environment: load_values(path).merge(environment.to_h))
   end
 
   def initialize(environment: ENV)
