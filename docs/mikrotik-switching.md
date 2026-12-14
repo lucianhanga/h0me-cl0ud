@@ -165,12 +165,12 @@ Physical interface names remain unchanged. Functional roles are recorded as comm
 | `ether2` | `mgmt-01` | Connected for wired management |
 | `ether9` | `cmp-01` | Assigned for compute networking |
 | `ether17` | `ceph-01` | Assigned for storage networking |
-| `ether18` | `ceph-02` | Installed; disabled until network review |
+| `ether18` | `ceph-02` | Connected and validated for storage networking |
 | `ether24` | FRITZ!Box uplink | Intentionally disconnected |
 | `ether5`–`ether8`, `ether10`–`ether16`, `ether19`–`ether23` | Unassigned | Disabled until assigned |
 | `sfp-sfpplus1`, `sfp-sfpplus2` | Reserved for future capacity/topology work | No configuration performed |
 
-The assignments for `ether2`, `ether9`, `ether17`, and `ether24` are the declared port plan for #37, not evidence that every assigned device is connected or online. `ether18` is assigned to installed `ceph-02` and remains disabled until its network review. Planned hosts must not be contacted.
+The host links on `ether2`, `ether9`, `ether17`, and `ether18` are connected and validated. `ether24` remains intentionally disconnected. Planned hosts must not be contacted.
 
 ## Bootstrap outcome and deferred recovery work
 
@@ -182,15 +182,15 @@ No VLAN, host-network, routing, firewall, firmware, or boot-OS changes were made
 
 Issue #37 introduces declarative switch management through `ansible/playbooks/switches.yml` and the `routeros_switch` role. The switch is in the separate `switches` inventory group and is never included in the bare-metal `current` group. The role uses `community.routeros` 3.23.0 and `librouteros` 3.2.1 over validated API-SSL, with the password supplied only through the runtime environment.
 
-| VLAN | Purpose | Tagged host ports | Untagged ports |
+| VLAN | Purpose | Tagged ports | Untagged ports |
 | --- | --- | --- | --- |
-| 10 | Management and metrics | `ether2`–`ether23` | `bridge`, `ether24` |
+| 10 | Management and metrics | `bridge`, `ether2`–`ether23` | `ether24` |
 | 20 | Tenant overlay | `ether9`–`ether16` | None |
 | 30 | Storage client | `ether9`–`ether23` | None |
 | 40 | Storage cluster | `ether17`–`ether23` | None |
 | 50 | Compute migration | `ether9`–`ether16` | None |
 
-The management address is `192.168.10.2/24` on `vlan10`. The independent OOB address `192.168.88.1/24` remains on physical `ether1`, which is removed from the VLAN bridge. `ether24` is the untagged VLAN 10 management and FRITZ!Box upstream port. The factory DHCP client and server are disabled. `ether5`–`ether8`, `ether10`–`ether16`, and `ether19`–`ether23` are disabled pending future assignments. Both SFP+ interfaces are also disabled. `ether18` is assigned to ceph-02 but remains disabled until its network review, unlike the unassigned `ether19`–`ether23` range.
+The management address is `192.168.10.2/24` on `vlan10`. The bridge CPU port (`bridge`) is a **tagged** VLAN 10 member, as required for a VLAN interface on a VLAN-filtering bridge; `ether24` is the untagged VLAN 10 management and FRITZ!Box upstream port. See [MikroTik bridge VLAN filtering](https://help.mikrotik.com/docs/spaces/ROS/pages/328068/Bridging+and+Switching#BridgeVLANFiltering). The independent OOB address `192.168.88.1/24` remains on physical `ether1`, which is removed from the VLAN bridge. The factory DHCP client and server are disabled. `ether3`–`ether8`, `ether10`–`ether16`, and `ether19`–`ether23` are disabled pending future assignments. Both SFP+ interfaces are also disabled.
 
 The role defaults to `routeros_switch_enable_vlan_filtering: false`. Filtering is enabled only with an explicit variable after recovery approval. Preparatory and enabled runs must both be idempotent, and read-back assertions run only after real applies so check mode never mistakes current state for simulated future state.
 
@@ -205,14 +205,15 @@ The current hosts were configured through separate role branches and retain thei
 | `mgmt-01` | `ether2` | VLAN 10: `192.168.10.11/24` |
 | `cmp-01` | `ether9` | VLAN 10: `192.168.10.12/24`; VLAN 20: `192.168.20.211/24`; VLAN 30: `192.168.30.211/24`; VLAN 50: `192.168.50.211/24` |
 | `ceph-01` | `ether17` | VLAN 10: `192.168.10.13/24`; VLAN 30: `192.168.30.212/24`; VLAN 40: `192.168.40.212/24` |
+| `ceph-02` | `ether18` | VLAN 10: `192.168.10.14/24`; VLAN 30: `192.168.30.213/24`; VLAN 40: `192.168.40.213/24` |
 
 Validation completed:
 
 - Switch and host playbooks report zero changes on repeated runs.
-- `mgmt-01`, `cmp-01`, and `ceph-01` reach `192.168.10.2` through VLAN 10.
+- `mgmt-01`, `cmp-01`, `ceph-01`, and `ceph-02` reach `192.168.10.2` through VLAN 10.
 - API-SSL at `192.168.10.2:8729` passes CA and IP SAN verification from `cmp-01`.
-- `cmp-01` and `ceph-01` reach each other through storage-client VLAN 30.
-- `mgmt-01` reaches `cmp-01` and `ceph-01` through management VLAN 10.
+- `cmp-01` reaches both Ceph hosts through storage-client VLAN 30, and both Ceph hosts reach `cmp-01`; the two Ceph hosts also reach each other.
+- `mgmt-01` reaches `cmp-01`, `ceph-01`, and `ceph-02` through management VLAN 10.
 - `cmp-01` has no `enp1s0.40` interface, and RouterOS restricts VLAN 40 to `ether17`–`ether23`.
 - All hosts retain their Wi-Fi addresses and default routes.
 
@@ -240,7 +241,7 @@ Issue #87 moved VLAN 10 from the home-LAN subnet to dedicated `192.168.10.0/24` 
 | `mgmt-01` | `ether2` | `192.168.1.208/24` | VLAN 10: `192.168.10.11/24` |
 | `cmp-01` | `ether9` | `192.168.1.202/24` | VLAN 10: `192.168.10.12/24`; VLAN 20: `192.168.20.211/24`; VLAN 30: `192.168.30.211/24`; VLAN 50: `192.168.50.211/24` |
 | `ceph-01` | `ether17` | `192.168.1.204/24` | VLAN 10: `192.168.10.13/24`; VLAN 30: `192.168.30.212/24`; VLAN 40: `192.168.40.212/24` |
-| `ceph-02` (installed, verification pending) | `ether18` (disabled) | `192.168.1.205/24` (pending host verification) | No wired address assigned yet; VLANs 10, 30, and 40 require review before activation |
+| `ceph-02` | `ether18` | `192.168.1.205/24` | VLAN 10: `192.168.10.14/24`; VLAN 30: `192.168.30.213/24`; VLAN 40: `192.168.40.213/24` |
 
 All host default routes remain on Wi-Fi. The wired role subnets have no default gateway in this increment. The switch's FRITZ!Box upstream is disconnected, and no wired VLAN receives internet access implicitly.
 

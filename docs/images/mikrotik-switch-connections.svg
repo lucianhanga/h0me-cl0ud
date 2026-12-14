@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="980" viewBox="0 0 1200 980" role="img" aria-labelledby="title description">
   <title id="title">MikroTik CRS326 connections and VLAN assignments</title>
-  <desc id="description">The development machine at 192.168.88.2 connects directly to the CRS326 switch's independent ether1 OOB management port at 192.168.88.1. The switch uses ether24 for FRITZ!Box upstream and VLAN 10 management at 192.168.10.2, ether2 for mgmt-01, ether9 for cmp-01, and ether17 for ceph-01. Host links are connected and validated. The installed ceph-02 link on ether18 remains disabled pending host and network verification. The FRITZ!Box is disconnected during initial switch validation. Unused ports are disabled.</desc>
+  <desc id="description">The development machine at 192.168.88.2 connects directly to the CRS326 switch's independent ether1 OOB management port at 192.168.88.1. The switch uses ether24 for FRITZ!Box upstream and VLAN 10 management at 192.168.10.2, ether2 for mgmt-01, ether9 for cmp-01, ether17 for ceph-01, and ether18 for ceph-02. All four host links are connected and validated. The FRITZ!Box is disconnected. Unused ports are disabled.</desc>
   <defs>
     <style>
       :root { color-scheme: light dark; }
@@ -71,7 +71,7 @@
   <text x="505" y="434" class="code vlan">VLAN 40 · storage cluster</text>
   <text x="505" y="461" class="code vlan">VLAN 50 · migration</text>
   <line x1="505" y1="487" x2="695" y2="487" class="line"/>
-  <text x="505" y="517" class="small">ether5–8, 10–16, 18–23</text>
+  <text x="505" y="517" class="small">ether3–8, 10–16, 19–23</text>
   <text x="505" y="545" class="small">and SFP+1/2: disabled</text>
   <text x="505" y="585" class="small">Single switch · no redundant fabric</text>
 
@@ -119,13 +119,13 @@
   <text x="84" y="632" class="small">Host shorthand: 10.12 = 192.168.10.12</text>
   <text x="84" y="656" class="small">VLAN subnet prefix + host's last octet</text>
 
-  <rect x="790" y="790" width="350" height="142" rx="18" class="card host pending"/>
-  <text x="814" y="824" class="pending-text">UNVERIFIED HOST LINK</text>
+  <rect x="790" y="790" width="350" height="142" rx="18" class="card host"/>
+  <text x="814" y="824" class="status">VALIDATED HOST LINK</text>
   <text x="814" y="856" class="heading">ceph-02</text>
-  <text x="814" y="887" class="code">ether18 · VLAN 10, 30, 40 planned</text>
-  <text x="814" y="913" class="small">Disabled pending network review</text>
-  <path d="M725 837 H790" class="line-host pending"/>
+  <text x="814" y="887" class="code">ether18 · VLAN 10, 30, 40</text>
+  <text x="814" y="913" class="small">10.14 · 30.213 · 40.213</text>
+  <path d="M725 837 H790" class="line-host"/>
   <text x="742" y="823" class="code">ether18</text>
 
-  <text x="60" y="960" class="small">Solid green: validated OOB · Solid blue: validated host links · Dashed amber: disconnected upstream · Dashed blue: ceph-02 pending verification</text>
+  <text x="60" y="960" class="small">Solid green: validated OOB · Solid blue: validated host links · Dashed amber: disconnected upstream</text>
 </svg>

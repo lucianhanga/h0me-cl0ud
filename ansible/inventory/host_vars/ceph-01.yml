@@ -1,6 +1,8 @@
 ---
+host_wifi_interface: wlp3s0
 storage_interface: enp2s0
 storage_switch_address: 192.168.10.2
+storage_wifi_interface: wlp3s0
 storage_vlans:
   10: 192.168.10.13/24
   30: 192.168.30.212/24

@@ -52,6 +52,25 @@ class OfflineNetworkAuditTest(unittest.TestCase):
         playbook = (ANSIBLE / "playbooks/network-audit.yml").read_text()
         self.assertIn('when: deployment_status == "current"', playbook)
 
+    def test_current_host_interfaces_and_storage_peers(self):
+        tasks = (ANSIBLE / "roles/host_network_audit/tasks/main.yml").read_text()
+        self.assertIn("routes[0].dev == host_wifi_interface", tasks)
+        self.assertNotIn('inventory_hostname == "cmp-01" else', tasks)
+        self.assertIn('when: inventory_hostname in groups["ceph"]', tasks)
+        self.assertNotIn('inventory_hostname == "ceph-01"', tasks)
+        self.assertIn("192.168.10.14", tasks)
+        self.assertIn("192.168.30.213", tasks)
+        expected_interfaces = {
+            "mgmt-01": "wlp3s0",
+            "cmp-01": "wlp2s0",
+            "ceph-01": "wlp3s0",
+            "ceph-02": "wlp2s0",
+        }
+        for hostname, interface in expected_interfaces.items():
+            with self.subTest(hostname=hostname):
+                variables = yaml.safe_load((ANSIBLE / f"inventory/host_vars/{hostname}.yml").read_text())
+                self.assertEqual(variables["host_wifi_interface"], interface)
+
     def test_negative_checks_reject_unauthorized_interfaces(self):
         tasks = (ANSIBLE / "roles/host_network_audit/tasks/main.yml").read_text()
         self.assertIn("enp2s0.30", tasks)

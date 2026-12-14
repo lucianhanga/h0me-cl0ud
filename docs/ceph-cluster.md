@@ -87,7 +87,7 @@ Do not print, commit, copy into Git-ignored shared directories, or send private 
 
 ## Add a storage host
 
-The next expansion is a two-stage learning exercise, not automatic high availability. `ceph-02` has a validated private autoinstall configuration, and the user completed installation on 2026-12-14. It is current in inventory pending the existing host validator and network review. `ceph-03` remains planned and must not be contacted.
+The next expansion is a two-stage learning exercise, not automatic high availability. On 2026-12-14, `ceph-02` completed autoinstall, passed the existing host validator, and reached a zero-change common baseline. Its wired management and storage networking also passed the storage playbook and full network audit. It is not yet a Ceph cluster member, and read-only inspection found only its internal OS disk; no external OSD disks are attached. `ceph-03` remains planned and must not be contacted.
 
 ### 1. Onboard and network the host
 

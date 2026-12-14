@@ -15,13 +15,13 @@ The playbook targets only `current` hosts and switch inventory entries whose `de
 
 ## Host checks
 
-For `mgmt-01`, `cmp-01`, and `ceph-01`, the audit verifies:
+For `mgmt-01`, `cmp-01`, `ceph-01`, and `ceph-02`, the audit verifies:
 
 - exactly one IPv4 default route in the main routing table, through the expected Wi-Fi interface and `192.168.1.1`;
 - exact IPv4 address sets on every assigned wired VLAN interface;
 - switch management at `192.168.10.2`;
-- management connectivity from `mgmt-01` to `192.168.10.12` and `192.168.10.13`;
-- storage-client connectivity between `192.168.30.211` and `192.168.30.212`;
+- management connectivity from `mgmt-01` to `192.168.10.12`, `192.168.10.13`, and `192.168.10.14`;
+- storage-client connectivity from `192.168.30.211` to both `192.168.30.212` and `192.168.30.213`, and from both storage hosts back to the compute host;
 - no `enp2s0.30` interface on `mgmt-01`; and
 - no `enp1s0.40` interface on `cmp-01`.
 
@@ -30,7 +30,7 @@ For `mgmt-01`, `cmp-01`, and `ceph-01`, the audit verifies:
 The API-SSL audit verifies:
 
 - bridge VLAN filtering and hardware-offloaded active bridge ports;
-- exact PVID, frame-type, ingress-filtering, and VLAN membership settings;
+- exact PVID, frame-type, ingress-filtering, and VLAN membership settings, including the tagged `bridge` CPU port for VLAN 10 management;
 - management at `192.168.10.2/24` and independent OOB at `192.168.88.1/24`;
 - removal of the retired `192.168.1.209/24` management address;
 - disabled unassigned interfaces; and
@@ -40,13 +40,14 @@ If a future gateway intentionally adds a switch default route, review and change
 
 ## Validated result
 
-The audit passed on 2026-12-10 with zero changes:
+The audit passed on 2026-12-14 with zero changes:
 
 | Target | Result |
 | --- | --- |
 | `mgmt-01` | PASS |
 | `cmp-01` | PASS |
 | `ceph-01` | PASS |
+| `ceph-02` | PASS |
 | `sw-01` | PASS |
 
 ## Isolation-test limitation

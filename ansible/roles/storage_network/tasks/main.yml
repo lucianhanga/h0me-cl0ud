@@ -64,7 +64,8 @@
   when: not ansible_check_mode
   ansible.builtin.assert:
     that:
-      - "'default via 192.168.1.1 dev wlp3s0' in storage_network_default_route.stdout"
+      - >-
+        'default via 192.168.1.1 dev ' + storage_wifi_interface in storage_network_default_route.stdout
     fail_msg: "The Wi-Fi default route changed unexpectedly."
 
 - name: Verify switch management through VLAN 10

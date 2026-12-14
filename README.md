@@ -58,7 +58,7 @@ Hostnames retain the stable `<role>-<ordinal>` form. Regions use `<country>-<sit
   <img src="docs/images/cloud-topology-light.svg" alt="Cloud topology. Current Munich hosts: mgmt-01, cmp-01, ceph-01, and ceph-02. Planned Munich hosts: mgmt-02, cmp-02, and ceph-03. Timișoara is a planned region.">
 </picture>
 
-Munich currently uses `de-muc-1` and simulated zone `de-muc-1a`. Current hosts are `mgmt-01` (management), `cmp-01` (compute), `ceph-01` (Ceph), and `ceph-02` (Ceph, installed with verification pending). Planned Munich hosts are `mgmt-02`, `cmp-02`, and `ceph-03`; outlined chips in the diagram mark them as planned. Timișoara is planned as `ro-tsr-1`, initially `ro-tsr-1a`, with no hosts deployed yet. Region and zone labels organize the laboratory; they do not by themselves create independent failure domains. See [Host onboarding](docs/host-onboarding.md#host-and-topology-naming) for the naming rules.
+Munich currently uses `de-muc-1` and simulated zone `de-muc-1a`. Current hosts are `mgmt-01` (management), `cmp-01` (compute), `ceph-01` (Ceph), and `ceph-02` (Ceph, installed and verified; not yet a cluster member). Planned Munich hosts are `mgmt-02`, `cmp-02`, and `ceph-03`; outlined chips in the diagram mark them as planned. Timișoara is planned as `ro-tsr-1`, initially `ro-tsr-1a`, with no hosts deployed yet. Region and zone labels organize the laboratory; they do not by themselves create independent failure domains. See [Host onboarding](docs/host-onboarding.md#host-and-topology-naming) for the naming rules.
 
 ## Development workflow
 

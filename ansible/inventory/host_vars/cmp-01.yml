@@ -1,4 +1,5 @@
 ---
+host_wifi_interface: wlp2s0
 compute_interface: enp1s0
 compute_switch_address: 192.168.10.2
 compute_vlans:
