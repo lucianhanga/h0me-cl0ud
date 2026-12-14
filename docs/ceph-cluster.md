@@ -87,7 +87,7 @@ Do not print, commit, copy into Git-ignored shared directories, or send private 
 
 ## Add a storage host
 
-The next expansion is a two-stage learning exercise, not automatic high availability. `ceph-02` and `ceph-03` remain planned until physically available and deliberately onboarded.
+The next expansion is a two-stage learning exercise, not automatic high availability. `ceph-02` has a validated private autoinstall configuration and a `CIDATA` seed assignment, but remains planned until its installation and host verification are complete. `ceph-03` remains planned. Neither planned host may be contacted.
 
 ### 1. Onboard and network the host
 
