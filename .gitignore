@@ -1,4 +1,4 @@
-/autoinstall/hosts/
+/autoinstall/hosts
 /.superpowers/
 /ansible/.collections/
 /ansible/.venv/

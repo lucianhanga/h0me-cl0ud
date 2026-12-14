@@ -46,6 +46,28 @@ class LocalEnvironmentTest < Minitest::Test
     end
   end
 
+  def test_wrapper_applies_values_loaded_from_the_selected_env_file
+    Dir.mktmpdir do |directory|
+      env_file = File.join(directory, ".env")
+      File.write(env_file, "H0ME_CLOUD_PRIVATE_ROOT=#{directory}/private\n")
+      output, status = Open3.capture2e(
+        {"H0ME_CLOUD_ENV_FILE" => env_file},
+        RbConfig.ruby,
+        File.expand_path("../script/with-local-env.rb", __dir__),
+        RbConfig.ruby,
+        "-e",
+        'STDOUT.write(ENV.fetch("H0ME_CLOUD_PRIVATE_ROOT", "missing"))'
+      )
+      assert status.success?, output
+      assert_equal "#{directory}/private", output
+    end
+  end
+
+  def test_autoinstall_compatibility_link_is_git_ignored
+    gitignore = File.read(File.join(__dir__, "../.gitignore"))
+    assert_includes gitignore, "/autoinstall/hosts\n"
+  end
+
   def test_monitoring_and_host_verification_use_shared_private_environment
     root = Pathname.new(__dir__).parent
     ["script/monitoring-offsite-setup.rb", "script/monitoring-recovery.rb"].each do |path|

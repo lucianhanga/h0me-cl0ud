@@ -15,7 +15,7 @@ class BootstrapLocalTest < Minitest::Test
     File.write(File.join(@repo, "autoinstall/meta-data"), "template-meta-data\n")
     File.write(File.join(@repo, "autoinstall/dongles.example.yml"), "seed:\n  hostname: REPLACE_WITH_HOSTNAME\n")
     File.write(File.join(@repo, "autoinstall/address-ledger.yml"), "hosts:\n  ceph-02: {}\n")
-    @environment = {"HOME" => @directory, "H0ME_CLOUD_PRIVATE_ROOT" => @private_root}
+    @environment = {"HOME" => @directory, "H0ME_CLOUD_PRIVATE_ROOT" => @private_root, "H0ME_CLOUD_SKIP_DEPENDENCIES" => "1"}
   end
 
   def teardown
@@ -46,6 +46,45 @@ class BootstrapLocalTest < Minitest::Test
     assert_equal "custom-private-content\n", File.read(host_file)
     assert_raises(ArgumentError) { bootstrap.run(host: "unknown") }
     assert_raises(ArgumentError) { bootstrap.run(host: "../escape") }
+  end
+
+  def test_dependencies_are_installed_once_without_replacing_existing_environments
+    @environment.delete("H0ME_CLOUD_SKIP_DEPENDENCIES")
+    commands = []
+    runner = lambda do |*arguments|
+      commands << arguments
+      if arguments.include?("venv")
+        python = File.join(@repo, "ansible/.venv/bin/python")
+        FileUtils.mkdir_p(File.dirname(python))
+        File.write(python, "dummy\n")
+        FileUtils.chmod(0o755, python)
+      elsif arguments.first == "ansible-galaxy"
+        manifest = File.join(@repo, "ansible/.collections/ansible_collections/community/routeros/MANIFEST.json")
+        FileUtils.mkdir_p(File.dirname(manifest))
+        File.write(manifest, "{}\n")
+      else
+        marker = File.join(@repo, "ansible/.venv/lib/python3.15/site-packages/librouteros/__init__.py")
+        FileUtils.mkdir_p(File.dirname(marker))
+        File.write(marker, "dummy\n")
+      end
+      true
+    end
+    instance = BootstrapLocal.new(repo_root: @repo, environment: @environment, command_runner: runner)
+    instance.run
+    instance.run
+    assert_equal 3, commands.length
+    assert_equal "venv", commands[0][2]
+    assert_equal "ansible-galaxy", commands[2][0]
+  end
+
+  def test_only_the_legacy_ssh_key_placeholder_is_replaced
+    env_path = File.join(@repo, "ansible/.env")
+    File.write(env_path, "H0ME_CLOUD_PRIVATE_ROOT=#{@private_root}\nH0ME_CLOUD_SSH_PRIVATE_KEY=/absolute/path/to/h0me_cloud_admin\n")
+    bootstrap.run
+    assert_includes File.read(env_path), "H0ME_CLOUD_SSH_PRIVATE_KEY=~/.ssh/h0me_cloud_admin\n"
+    File.write(env_path, "H0ME_CLOUD_PRIVATE_ROOT=#{@private_root}\nH0ME_CLOUD_SSH_PRIVATE_KEY=/custom/key\n")
+    bootstrap.run
+    assert_includes File.read(env_path), "H0ME_CLOUD_SSH_PRIVATE_KEY=/custom/key\n"
   end
 
   def test_private_root_inside_repository_is_rejected_before_creation

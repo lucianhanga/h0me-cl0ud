@@ -9,9 +9,10 @@ class BootstrapLocal
     switch-backups known-hosts certificates recovery hardware-mappings monitoring-backup
   ].freeze
 
-  def initialize(repo_root:, environment: ENV)
+  def initialize(repo_root:, environment: ENV, command_runner: nil)
     @repo_root = File.expand_path(repo_root)
     @environment = environment
+    @command_runner = command_runner || ->(*arguments) { system(*arguments) }
     env_file = File.join(@repo_root, "ansible/.env")
     @environment = LocalEnvironment.load_values(env_file).merge(@environment) if File.file?(env_file)
     @local = LocalEnvironment.new(environment: @environment)
@@ -24,6 +25,7 @@ class BootstrapLocal
     ([@repo_root] + legacy_roots).uniq.each { |root| migrate_legacy_root(root) } if migrate
     ensure_host_compatibility_link
     create_host_templates(host) if host
+    install_dependencies unless @environment["H0ME_CLOUD_SKIP_DEPENDENCIES"] == "1"
     @local.private_root
   end
 
@@ -41,6 +43,9 @@ class BootstrapLocal
 
     env_path = File.join(@repo_root, "ansible/.env")
     FileUtils.cp(File.join(@repo_root, "ansible/.env.example"), env_path) unless File.exist?(env_path)
+    env_content = File.read(env_path)
+    updated_content = env_content.sub(/^H0ME_CLOUD_SSH_PRIVATE_KEY=\/absolute\/path\/to\/h0me_cloud_admin$/, "H0ME_CLOUD_SSH_PRIVATE_KEY=~/.ssh/h0me_cloud_admin")
+    File.write(env_path, updated_content) unless updated_content == env_content
     FileUtils.chmod(0o600, env_path)
 
     dongles = File.join(@local.private_root, "autoinstall/dongles.yml")
@@ -140,6 +145,25 @@ class BootstrapLocal
 
     Dir.children(path).each { |entry| remove_empty_directories(File.join(path, entry)) }
     Dir.delete(path) if Dir.empty?(path)
+  end
+
+  def install_dependencies
+    python = File.join(@repo_root, "ansible/.venv/bin/python")
+    run_command("python3", "-m", "venv", File.join(@repo_root, "ansible/.venv")) unless File.executable?(python)
+
+    requirements = File.join(@repo_root, "ansible/requirements.txt")
+    pip = File.join(@repo_root, "ansible/.venv/bin/pip")
+    installed = Dir[File.join(@repo_root, "ansible/.venv/lib/python*/site-packages/librouteros/__init__.py")]
+    run_command(pip, "install", "-r", requirements) if installed.empty?
+
+    manifest = File.join(@repo_root, "ansible/.collections/ansible_collections/community/routeros/MANIFEST.json")
+    return if File.file?(manifest)
+
+    run_command("ansible-galaxy", "collection", "install", "-p", File.join(@repo_root, "ansible/.collections"), "-r", File.join(@repo_root, "ansible/requirements.yml"))
+  end
+
+  def run_command(*arguments)
+    raise "Command failed: #{arguments.first}" unless @command_runner.call(*arguments)
   end
 end
 
