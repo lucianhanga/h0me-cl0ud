@@ -114,7 +114,9 @@ class BootstrapLocal
       ".superpowers/private" => "recovery/#{File.basename(root)}",
       "autoinstall/hosts/installer-logs" => "autoinstall/logs",
       "autoinstall/hosts/installer" => "autoinstall/installer",
-      "autoinstall/hosts" => "autoinstall/hosts"
+      "autoinstall/hosts" => "autoinstall/hosts",
+      ".superpowers/backups" => "recovery/#{File.basename(root)}",
+      ".superpowers/shared" => "recovery/#{File.basename(root)}/shared"
     }.each do |source_relative, target_relative|
       source = File.join(root, source_relative)
       if source_relative == "autoinstall/hosts" && File.symlink?(source) && File.readlink(source) == File.join(@local.private_root, "autoinstall/hosts")
