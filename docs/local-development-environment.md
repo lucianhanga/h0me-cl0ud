@@ -63,6 +63,10 @@ ruby script/with-local-env.rb ansible-playbook ansible/playbooks/switches.yml --
 
 `H0ME_CLOUD_ENV_FILE` can select a different non-secret environment file for an isolated test. Explicit environment variables override the `.env` defaults.
 
+## Verified migration and backup
+
+On 2026-12-14, the real archive contained 14 switch-backup files (seven sets) with mode `0600`. A fresh backup through `script/with-local-env.rb` created and validated another set in `~/private/h0me-cl0ud/switch-backups/`, and RouterOS confirmed that both temporary switch-side files were absent afterward. Both cloned repositories were configured to use the same archive and autoinstall compatibility link without overwriting private material.
+
 ## Restore an existing private archive
 
 A Git clone does not contain private material. Before deployment, restore the encrypted archive described below into `~/private/h0me-cl0ud/`, then run bootstrap. If no previous archive exists, follow the normal host, SSH, Keychain, and RouterOS onboarding procedures to establish credentials manually.
