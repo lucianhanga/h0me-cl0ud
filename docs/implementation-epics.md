@@ -23,10 +23,10 @@ The laboratory targets describe intended roles and directions. They are not mand
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/cloud-topology-dark.svg">
-  <img src="images/cloud-topology-light.svg" alt="Current Munich hosts are mgmt-01, cmp-01, and ceph-01; planned Munich hosts are mgmt-02, cmp-02, ceph-02, and ceph-03. Timișoara is planned.">
+  <img src="images/cloud-topology-light.svg" alt="Current Munich hosts are mgmt-01, cmp-01, ceph-01, and ceph-02; planned Munich hosts are mgmt-02, cmp-02, and ceph-03. Timișoara is planned.">
 </picture>
 
-The current Munich deployment and planned Timișoara deployment provide geographic context for the epics. Current Munich hosts are `mgmt-01`, `cmp-01`, and `ceph-01`; `mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03` remain planned. Simulated zone labels do not satisfy production availability requirements by themselves.
+The current Munich deployment and planned Timișoara deployment provide geographic context for the epics. Current Munich hosts are `mgmt-01`, `cmp-01`, `ceph-01`, and `ceph-02`; `mgmt-02`, `cmp-02`, and `ceph-03` remain planned. Simulated zone labels do not satisfy production availability requirements by themselves.
 
 ## Completed cross-cutting operations
 

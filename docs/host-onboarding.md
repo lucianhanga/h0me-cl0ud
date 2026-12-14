@@ -21,10 +21,10 @@ Regions use `<country>-<site>-<deployment-number>`; availability zones append a 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/cloud-topology-dark.svg">
-  <img src="images/cloud-topology-light.svg" alt="Current Munich hosts are mgmt-01, cmp-01, and ceph-01. Planned Munich hosts are mgmt-02, cmp-02, ceph-02, and ceph-03. Timișoara is a planned region.">
+  <img src="images/cloud-topology-light.svg" alt="Current Munich hosts are mgmt-01, cmp-01, ceph-01, and ceph-02. Planned Munich hosts are mgmt-02, cmp-02, and ceph-03. Timișoara is a planned region.">
 </picture>
 
-The diagram distinguishes current hosts (`mgmt-01`, `cmp-01`, and `ceph-01`) from planned Munich hosts (`mgmt-02`, `cmp-02`, `ceph-02`, and `ceph-03`) and shows the planned second location. It does not imply independent availability zones or regions beyond the laboratory's actual physical and operational isolation.
+The diagram distinguishes current hosts (`mgmt-01`, `cmp-01`, `ceph-01`, and `ceph-02`) from planned Munich hosts (`mgmt-02`, `cmp-02`, and `ceph-03`) and shows the planned second location. It does not imply independent availability zones or regions beyond the laboratory's actual physical and operational isolation.
 
 A second independent deployment at the same site increments the deployment number, such as `de-muc-2`. Additional zones use successive letters, such as `de-muc-1b`. Availability zones are simulated until their required physical and operational independence exists.
 
