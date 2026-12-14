@@ -355,11 +355,11 @@ The current and planned static addresses are:
 | `cmp-01` | `192.168.1.202` | Current |
 | `ceph-01` | `192.168.1.204` | Current |
 | `cmp-02` | `192.168.1.203` | Planned |
-| `ceph-02` | `192.168.1.205` | Planned |
+| `ceph-02` | `192.168.1.205` | Current; installed, host verification pending |
 | `mgmt-02` | `192.168.1.206` | Planned |
 | `ceph-03` | `192.168.1.207` | Planned |
 
-On 2026-12-14, ceph-02's private `user-data` and `meta-data` passed `autoinstall/validate.rb` against the address ledger, and its `CIDATA` seed was prepared. This validates provisioning configuration only: installation success, SSH reachability, and host health remain unverified, and ceph-02 stays planned until those checks complete.
+On 2026-12-14, ceph-02's private `user-data` and `meta-data` passed `autoinstall/validate.rb` against the address ledger, and its `CIDATA` seed was prepared. The user subsequently completed installation and removed both dongles. This validates provisioning and installation progress, but SSH reachability and host health remain unverified until the existing host validator runs.
 
 Ensure these addresses cannot be assigned to another client, either by keeping them outside the FRITZ!Box dynamic DHCP pool or by reserving them. The hosts themselves do not request DHCP leases.
 
