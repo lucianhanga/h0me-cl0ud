@@ -11,7 +11,7 @@
   ansible.builtin.assert:
     that:
       - routes | length == 1
-      - routes[0].dev == "wlp2s0" if inventory_hostname == "cmp-01" else routes[0].dev == "wlp3s0"
+      - routes[0].dev == host_wifi_interface
       - routes[0].gateway == "192.168.1.1"
 
 - name: Read the management host wired address
@@ -62,7 +62,7 @@
     index_var: index
 
 - name: Read storage VLAN addresses
-  when: inventory_hostname == "ceph-01"
+  when: inventory_hostname in groups["ceph"]
   ansible.builtin.command:
     cmd: "ip -j address show dev {{ storage_interface }}.{{ item.0 }}"
   register: host_network_audit_storage_addresses
@@ -72,7 +72,7 @@
     label: "{{ storage_interface }}.{{ item.0 }}"
 
 - name: Require exact storage VLAN addresses
-  when: inventory_hostname == "ceph-01"
+  when: inventory_hostname in groups["ceph"]
   vars:
     addresses: >-
       {{ (host_network_audit_storage_addresses.results[index].stdout | from_json)[0].addr_info |
@@ -103,16 +103,20 @@
   loop:
     - 192.168.10.12
     - 192.168.10.13
+    - 192.168.10.14
 
 - name: Verify storage-client connectivity from cmp-01
   when: inventory_hostname == "cmp-01"
   ansible.builtin.command:
-    cmd: ping -c 3 192.168.30.212
+    cmd: "ping -c 3 {{ item }}"
   register: host_network_audit_compute_storage
   changed_when: false
+  loop:
+    - 192.168.30.212
+    - 192.168.30.213
 
-- name: Verify storage-client connectivity from ceph-01
-  when: inventory_hostname == "ceph-01"
+- name: Verify storage-client connectivity from each storage host
+  when: inventory_hostname in groups["ceph"]
   ansible.builtin.command:
     cmd: ping -c 3 192.168.30.211
   register: host_network_audit_storage_compute

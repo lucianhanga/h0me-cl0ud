@@ -1,0 +1,11 @@
+---
+host_wifi_interface: wlp2s0
+storage_interface: enp1s0
+storage_switch_address: 192.168.10.2
+storage_wifi_interface: wlp2s0
+storage_vlans:
+  10: 192.168.10.14/24
+  30: 192.168.30.213/24
+  40: 192.168.40.213/24
+
+ceph_expected_default_route: "default via 192.168.1.1 dev wlp2s0"
