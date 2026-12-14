@@ -75,6 +75,7 @@ class BootstrapLocalTest < Minitest::Test
     assert_equal 3, commands.length
     assert_equal "venv", commands[0][2]
     assert_equal "ansible-galaxy", commands[2][0]
+    assert_includes commands[2], "--force"
   end
 
   def test_only_the_legacy_ssh_key_placeholder_is_replaced

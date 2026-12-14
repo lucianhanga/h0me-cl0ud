@@ -210,7 +210,7 @@ class BootstrapLocal
     manifest = File.join(@repo_root, "ansible/.collections/ansible_collections/community/routeros/MANIFEST.json")
     return if File.file?(manifest)
 
-    run_command("ansible-galaxy", "collection", "install", "-p", File.join(@repo_root, "ansible/.collections"), "-r", File.join(@repo_root, "ansible/requirements.yml"))
+    run_command("ansible-galaxy", "collection", "install", "--force", "-p", File.join(@repo_root, "ansible/.collections"), "-r", File.join(@repo_root, "ansible/requirements.yml"))
   end
 
   def run_command(*arguments)
