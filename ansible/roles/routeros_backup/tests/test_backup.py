@@ -11,7 +11,15 @@ ANSIBLE = ROOT / "ansible"
 class SwitchBackupRecoveryTest(unittest.TestCase):
     def test_private_backup_directory_and_modes(self):
         defaults = yaml.safe_load((ANSIBLE / "roles/routeros_backup/defaults/main.yml").read_text())
-        self.assertIn(".superpowers/switch-backups", defaults["routeros_backup_directory"])
+        self.assertEqual("{{ h0me_cloud_private_root }}/switch-backups", defaults["routeros_backup_directory"])
+        self.assertEqual("{{ h0me_cloud_private_root }}/known-hosts/routeros", defaults["routeros_backup_known_hosts"])
+        self.assertEqual("{{ h0me_cloud_ssh_private_key }}", defaults["routeros_backup_ssh_private_key"])
+        all_variables = (ANSIBLE / "inventory/group_vars/all.yml").read_text()
+        self.assertIn("H0ME_CLOUD_PRIVATE_ROOT", all_variables)
+        self.assertIn("H0ME_CLOUD_SSH_PRIVATE_KEY", all_variables)
+        self.assertNotIn(".superpowers", str(defaults))
+        switches = yaml.safe_load((ANSIBLE / "inventory/group_vars/switches.yml").read_text())
+        self.assertEqual("{{ h0me_cloud_private_root }}/certificates/ca-v2.crt", switches["routeros_api_ca_path"])
         tasks = (ANSIBLE / "roles/routeros_backup/tasks/main.yml").read_text()
         self.assertIn('mode: "0700"', tasks)
         self.assertIn('mode: "0600"', tasks)

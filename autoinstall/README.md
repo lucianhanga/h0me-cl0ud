@@ -29,6 +29,8 @@ You need:
 
 Run repository commands from the repository root. Local working files belong under `autoinstall/hosts/`, which is Git-ignored. **Never commit customized `user-data`, recovery-password hashes, private keys, or Wi-Fi credentials.**
 
+The idempotent `ruby script/bootstrap-local.rb` setup links this path to `~/private/h0me-cl0ud/autoinstall/hosts/` and creates the private `~/private/h0me-cl0ud/autoinstall/dongles.yml` assignment file. Installer images, GRUB files, and logs remain in that persistent archive rather than disposable worktrees. Setup never writes a dongle or host disk. See [Local development environment](../docs/local-development-environment.md) for fresh startup, migration, and private-data backup.
+
 ## 1. Prepare the host configuration
 
 The examples below provision `mgmt-01`. Repeat them with a unique hostname, instance ID, and address for each additional host.
@@ -220,9 +222,10 @@ sudo apt install xorriso
 Set a working directory in the ignored tree:
 
 ```bash
-INSTALLER_DIR="$PWD/autoinstall/hosts/installer"
-UNATTENDED_IMAGE="$INSTALLER_DIR/ubuntu-server-autoinstall.img"
-mkdir -p "$INSTALLER_DIR"
+PRIVATE_ROOT="$HOME/private/h0me-cl0ud"
+INSTALLER_DIR="$PRIVATE_ROOT/autoinstall/installer"
+UNATTENDED_IMAGE="$PRIVATE_ROOT/autoinstall/images/ubuntu-server-autoinstall.img"
+mkdir -p "$INSTALLER_DIR" "$PRIVATE_ROOT/autoinstall/images"
 ```
 
 Use **one** of these sources:
@@ -240,7 +243,7 @@ Adjust the filename for the downloaded 24.04 LTS point release.
 Copy the **whole device**, not only its first partition. The whole-device image contains the BIOS/UEFI boot records that `xorriso` must preserve.
 
 ```bash
-INSTALLER_SOURCE="$INSTALLER_DIR/ubuntu-server-full.img"
+INSTALLER_SOURCE="$PRIVATE_ROOT/autoinstall/images/ubuntu-server-full.img"
 diskutil list external
 sudo dd if=/dev/rdiskN of="$INSTALLER_SOURCE" bs=4m
 sudo chown "$(id -u):$(id -g)" "$INSTALLER_SOURCE"
@@ -487,15 +490,15 @@ After troubleshooting, move logs off the dongle so it remains a reusable provisi
 ```bash
 set -e
 umask 077
-LOG_ARCHIVE="autoinstall/hosts/installer-logs/mgmt-01-$(date +%Y%m%d-%H%M%S).tar.gz"
-mkdir -p autoinstall/hosts/installer-logs
+LOG_ARCHIVE="$HOME/private/h0me-cl0ud/autoinstall/logs/mgmt-01-$(date +%Y%m%d-%H%M%S).tar.gz"
+mkdir -p "$HOME/private/h0me-cl0ud/autoinstall/logs"
 tar -czf "$LOG_ARCHIVE" -C /Volumes/CIDATA installer-logs
 tar -tzf "$LOG_ARCHIVE" >/dev/null
 rm -rf /Volumes/CIDATA/installer-logs
 diskutil eject /Volumes/CIDATA
 ```
 
-Keep the archive private and delete it when it is no longer needed. The archive directory is under `autoinstall/hosts/`, so Git cannot accidentally include it in a commit.
+Keep the archive private and delete it when it is no longer needed. The archive directory is outside the repository, so Git cannot include it in a commit.
 
 ## Provision another host
 

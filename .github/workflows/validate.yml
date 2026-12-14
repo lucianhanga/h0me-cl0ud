@@ -14,6 +14,10 @@ jobs:
         run: |
           ruby test/validate_docs_test.rb
           ruby script/validate-docs.rb
+      - name: Validate local private environment
+        run: |
+          ruby test/local_environment_test.rb
+          ruby test/bootstrap_local_test.rb
       - name: Validate workspace helper
         run: |
           ruby -c script/worktree.rb

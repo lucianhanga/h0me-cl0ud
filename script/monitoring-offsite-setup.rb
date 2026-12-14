@@ -8,6 +8,7 @@ require "time"
 require "uri"
 require "yaml"
 require "rbconfig"
+require_relative "local_environment"
 
 ROOT = File.expand_path("..", __dir__)
 AGE_VERSION = "v1.4.0"
@@ -63,8 +64,9 @@ end
 
 
 def configure_identity(toolchain)
-  identity = File.expand_path(ENV.fetch("H0ME_CLOUD_BACKUP_AGE_IDENTITY", "~/.config/h0me-cl0ud/backup-identity"))
-  recipient = File.expand_path(ENV.fetch("H0ME_CLOUD_BACKUP_AGE_RECIPIENT", "~/.config/h0me-cl0ud/backup-recipient"))
+  local = LocalEnvironment.from_env_file(File.join(ROOT, "ansible/.env"))
+  identity = File.expand_path(ENV.fetch("H0ME_CLOUD_BACKUP_AGE_IDENTITY", local.monitoring_identity))
+  recipient = File.expand_path(ENV.fetch("H0ME_CLOUD_BACKUP_AGE_RECIPIENT", local.monitoring_recipient))
   FileUtils.mkdir_p(File.dirname(identity), mode: 0o700)
   unless File.exist?(identity)
     old_umask = File.umask(0o077)

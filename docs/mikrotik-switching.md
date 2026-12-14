@@ -60,7 +60,7 @@ A self-assigned `169.254.x.x` address indicates a link without DHCP; it does not
 
 ## Private configuration export
 
-The initial text export was created without `show-sensitive` and downloaded with mode `0600` into the Git-ignored plan workspace. Exports remain local and are never committed.
+The initial text export was created without `show-sensitive` and downloaded with mode `0600` into a Git-ignored plan workspace. Exports are now stored in the persistent `~/private/h0me-cl0ud/recovery/` directory and are never committed.
 
 The equivalent RouterOS command is:
 
@@ -68,13 +68,13 @@ The equivalent RouterOS command is:
 /export file=h0me-before-YYYYMMDD-HHMMSS
 ```
 
-Download it through the authenticated SSH connection from the repository worktree, with restrictive local permissions:
+Download it through the authenticated SSH connection into the persistent recovery directory, with restrictive local permissions:
 
 ```bash
 umask 077
-mkdir -p "$PWD/.superpowers/private"
-scp -o ControlPath=/tmp/h0me-sw01-ssh h0me-admin@192.168.88.1:h0me-before-YYYYMMDD-HHMMSS.rsc "$PWD/.superpowers/private/"
-chmod 600 "$PWD/.superpowers/private/h0me-before-YYYYMMDD-HHMMSS.rsc"
+mkdir -p "$HOME/private/h0me-cl0ud/recovery"
+scp -o ControlPath=/tmp/h0me-sw01-ssh h0me-admin@192.168.88.1:h0me-before-YYYYMMDD-HHMMSS.rsc "$HOME/private/h0me-cl0ud/recovery/"
+chmod 600 "$HOME/private/h0me-cl0ud/recovery/h0me-before-YYYYMMDD-HHMMSS.rsc"
 ```
 
 Do not print the export into tickets or conversation logs.
@@ -90,16 +90,16 @@ For subsequent read-only commands, the administrator opened an SSH master connec
 First prepare a private known-hosts file. On the physically confirmed direct connection, accept only the initially presented key; later key changes require investigation rather than automatic replacement:
 
 ```bash
-mkdir -p "$HOME/.ssh/h0me-sw01"
-chmod 700 "$HOME/.ssh/h0me-sw01"
-ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/h0me-sw01/known_hosts" h0me-admin@192.168.88.1
-chmod 600 "$HOME/.ssh/h0me-sw01/known_hosts"
+mkdir -p "$HOME/private/h0me-cl0ud/known-hosts"
+chmod 700 "$HOME/private/h0me-cl0ud/known-hosts"
+ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/private/h0me-cl0ud/known-hosts/routeros" h0me-admin@192.168.88.1
+chmod 600 "$HOME/private/h0me-cl0ud/known-hosts/routeros"
 ```
 
 Then open the master connection and leave its terminal open:
 
 ```bash
-ssh -M -N -S /tmp/h0me-sw01-ssh -o ControlPersist=600 -o UserKnownHostsFile="$HOME/.ssh/h0me-sw01/known_hosts" -o StrictHostKeyChecking=yes h0me-admin@192.168.88.1
+ssh -M -N -S /tmp/h0me-sw01-ssh -o ControlPersist=600 -o UserKnownHostsFile="$HOME/private/h0me-cl0ud/known-hosts/routeros" -o StrictHostKeyChecking=yes h0me-admin@192.168.88.1
 ```
 
 A short socket path such as `/tmp/h0me-sw01-ssh` avoids the macOS Unix-domain socket length limit. Do not use `StrictHostKeyChecking=no` or `UserKnownHostsFile=/dev/null`.
@@ -128,7 +128,7 @@ The temporary uploaded public-key file was removed afterward. The private key wa
 Key-only authentication was first verified for `admin`. The current equivalent verification command for `h0me-admin` is:
 
 ```bash
-ssh -i ~/.ssh/h0me_cloud_admin -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/h0me-sw01/known_hosts" h0me-admin@192.168.88.1 '/system/identity/print'
+ssh -i ~/.ssh/h0me_cloud_admin -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/private/h0me-cl0ud/known-hosts/routeros" h0me-admin@192.168.88.1 '/system/identity/print'
 ```
 
 RouterOS strong SSH cryptography was then enabled and key-only authentication was verified again:
@@ -143,7 +143,7 @@ The current `/ip/ssh/print` output reports `always-allow-password-login=no`. Wit
 
 The dedicated `h0me-ansible` account belongs to the custom `h0me-switch` group, which grants only `read`, `write`, and `api` policies. It does not grant SSH, WinBox, WebFig, reboot, firewall-policy, sensitive-data, or other administrative privileges.
 
-API-SSL listens on TCP 8729 with certificate `sw-01-api-v4`. The certificate contains SANs for `192.168.88.1`, `192.168.10.2`, `sw-01`, and the retired transition address `192.168.1.209`; the local CA and server certificate include subject and authority key identifiers required by strict TLS clients. The CA private key and server private key remain in the Git-ignored private workspace. The CA certificate used for validation is stored there as `ca-v2.crt`.
+API-SSL listens on TCP 8729 with certificate `sw-01-api-v4`. The certificate contains SANs for `192.168.88.1`, `192.168.10.2`, `sw-01`, and the retired transition address `192.168.1.209`; the local CA and server certificate include subject and authority key identifiers required by strict TLS clients. The CA private key and server private key remain in protected private storage outside Git. The public CA certificate used for validation is stored at `~/private/h0me-cl0ud/certificates/ca-v2.crt`.
 
 Both direct `librouteros` authentication and a read-only Ansible `community.routeros.api_info` query passed with TLS certificate and hostname validation. The API password is stored in the macOS Keychain under service `h0me-cl0ud-sw01-api` and read only into the process environment. It is not stored in Git or `.env`.
 

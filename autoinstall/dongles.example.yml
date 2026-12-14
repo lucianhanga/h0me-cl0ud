@@ -1,0 +1,12 @@
+---
+schema_version: 1
+seed:
+  label: CIDATA
+  mountpoint: /Volumes/CIDATA
+  hostname: REPLACE_WITH_HOSTNAME
+  files:
+    user-data: ~/private/h0me-cl0ud/autoinstall/hosts/REPLACE_WITH_HOSTNAME/user-data
+    meta-data: ~/private/h0me-cl0ud/autoinstall/hosts/REPLACE_WITH_HOSTNAME/meta-data
+installer:
+  image: ~/private/h0me-cl0ud/autoinstall/images/ubuntu-server-autoinstall.img
+  grub_config: ~/private/h0me-cl0ud/autoinstall/installer/grub.cfg
