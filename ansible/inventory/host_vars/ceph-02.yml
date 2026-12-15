@@ -10,3 +10,14 @@ storage_vlans:
 
 ceph_expected_default_route: "default via 192.168.1.1 dev wlp2s0"
 ceph_join_existing: true
+ceph_osd_baseline_osds: 3
+ceph_osd_expected_cluster_osds: 5
+ceph_osd_devices:
+  - path: /dev/disk/by-path/pci-0000:00:14.0-usb-0:1.1:1.0-scsi-0:0:0:0
+    expected_model: Samsung SSD 850 EVO 500GB
+    expected_size: 500107862016
+    expected_class: ssd
+  - path: /dev/disk/by-path/pci-0000:00:14.0-usb-0:1.4:1.0-scsi-0:0:0:0
+    expected_model: WDC WD5000LPVT-08G33T1
+    expected_size: 500107862016
+    expected_class: hdd

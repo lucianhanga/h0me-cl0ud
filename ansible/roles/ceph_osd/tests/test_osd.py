@@ -17,8 +17,8 @@ class CephOsdSafetyTest(unittest.TestCase):
     def test_explicit_approval_is_required_before_disk_access(self):
         self.assertEqual(self.defaults["ceph_osd_approval"], "")
         approval_task = self.tasks[0]
-        self.assertIn("initialize-ceph-01-approved", str(approval_task["ansible.builtin.assert"]["that"]))
-        self.assertLess(self.tasks_text.index("initialize-ceph-01-approved"), self.tasks_text.index("readlink"))
+        self.assertIn('"initialize-" + inventory_hostname + "-approved"', str(approval_task["ansible.builtin.assert"]["that"]))
+        self.assertLess(self.tasks_text.index('"initialize-" + inventory_hostname + "-approved"'), self.tasks_text.index("readlink"))
 
     def test_every_device_is_reconfirmed_before_destruction(self):
         for required in ["expected_model", "expected_size", "smartctl --json=c", "model_name", "lsblk", "MOUNTPOINT", "/dev/sda", "readlink", "-usb-"]:
@@ -44,8 +44,7 @@ class CephOsdSafetyTest(unittest.TestCase):
         self.assertIn("Created osd(s)", self.tasks_text)
         self.assertIn("ceph osd metadata --format json", self.tasks_text)
         self.assertIn("ceph_osd_current_device.path not in ceph_osd_existing_metadata.stdout", self.tasks_text)
-        self.assertLess(self.tasks_text.index("Created osd(s)"), self.tasks_text.rindex("ceph orch set-unmanaged osd.default"))
-        self.assertLess(self.tasks_text.rindex("ceph orch set-unmanaged osd.default"), self.tasks_text.index("ceph osd stat --format json"))
+        self.assertLess(self.tasks_text.index("ceph orch ls --service_name osd.default --format json"), self.tasks_text.index("ceph orch device zap"))
         self.assertIn("json_query('[0].unmanaged') == true", self.tasks_text)
         self.assertIn("ceph osd tree --format json", self.tasks_text)
         self.assertIn("current_crush_class", self.tasks_text)
@@ -55,10 +54,50 @@ class CephOsdSafetyTest(unittest.TestCase):
         self.assertIn("expected_class", self.tasks_text)
         self.assertIn("no_log: true", self.tasks_text)
 
+    def test_second_host_exact_device_allowlist_and_counts(self):
+        ceph01 = yaml.safe_load((ANSIBLE / "inventory/host_vars/ceph-01.yml").read_text())
+        ceph02 = yaml.safe_load((ANSIBLE / "inventory/host_vars/ceph-02.yml").read_text())
+        self.assertEqual(ceph01["ceph_osd_baseline_osds"], 0)
+        self.assertEqual(ceph01["ceph_osd_expected_cluster_osds"], 3)
+        self.assertEqual(ceph02["ceph_osd_baseline_osds"], 3)
+        self.assertEqual(ceph02["ceph_osd_expected_cluster_osds"], 5)
+        expected = [
+            ("pci-0000:00:14.0-usb-0:1.1:1.0-scsi-0:0:0:0", "Samsung SSD 850 EVO 500GB", "ssd"),
+            ("pci-0000:00:14.0-usb-0:1.4:1.0-scsi-0:0:0:0", "WDC WD5000LPVT-08G33T1", "hdd"),
+        ]
+        self.assertEqual(len(ceph02["ceph_osd_devices"]), 2)
+        for device, (path, model, device_class) in zip(ceph02["ceph_osd_devices"], expected):
+            self.assertEqual(device["path"], f"/dev/disk/by-path/{path}")
+            self.assertEqual(device["expected_model"], model)
+            self.assertEqual(device["expected_size"], 500107862016)
+            self.assertEqual(device["expected_class"], device_class)
+        self.assertNotIn("ST9500420ASG", str(ceph02["ceph_osd_devices"]))
+        self.assertNotIn("ST2000DM001", str(ceph02["ceph_osd_devices"]))
+
+    def test_delegated_retry_safe_initialization(self):
+        self.assertEqual(self.defaults["ceph_osd_admin_host"], "ceph-01")
+        self.assertIn('delegate_to: "{{ ceph_osd_admin_host }}"', self.tasks_text)
+        self.assertNotIn("path: /etc/ceph/ceph.conf", self.tasks_text)
+        self.assertIn("ceph orch host ls --format json", self.tasks_text)
+        self.assertIn("ceph_osd_baseline_osds", self.tasks_text)
+        self.assertIn("ceph_osd_expected_cluster_osds", self.tasks_text)
+        self.assertIn("ceph_osd_current_metadata.id", self.tasks_text)
+        self.assertIn("status", self.tasks_text)
+        self.assertIn("exists", self.tasks_text)
+        self.assertLess(self.tasks_text.index("HEALTH_OK"), self.tasks_text.index("ceph orch device zap"))
+        self.assertLess(self.tasks_text.index("json_query('[0].unmanaged') == true"), self.tasks_text.index("ceph orch device zap"))
+        self.assertNotIn("ceph_osd_current_index | int + 1", self.tasks_text)
+
+    def test_metadata_matching_uses_json_query(self):
+        initialize = (ANSIBLE / "roles/ceph_osd/tasks/initialize.yml").read_text()
+        self.assertIn('json_query("[?hostname==', initialize)
+        self.assertNotIn("selectattr('hostname'", initialize)
+
     def test_no_automatic_or_unmanaged_fallbacks_exist(self):
         self.assertNotIn("--all-available-devices", self.tasks_text)
         self.assertNotIn("failed_when: false", self.tasks_text)
-        self.assertIn("ceph orch set-unmanaged osd.default", self.tasks_text)
+        self.assertNotIn("ceph orch set-unmanaged osd.default", self.tasks_text)
+        self.assertIn("ceph orch ls --service_name osd.default --format json", self.tasks_text)
         self.assertIn("HEALTH_OK", self.tasks_text)
 
     def test_playbook_targets_only_current_ceph_hosts(self):

@@ -10,6 +10,8 @@ storage_vlans:
 
 ceph_mon_ip: 192.168.30.212
 ceph_bootstrap: true
+ceph_osd_baseline_osds: 0
+ceph_osd_expected_cluster_osds: 3
 ceph_osd_devices:
   - path: /dev/disk/by-path/pci-0000:00:15.0-usb-0:1.1:1.0-scsi-0:0:0:0
     expected_model: WDC WD10JFCX-68N6GN0
