@@ -125,6 +125,32 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("json_query('[0].status_desc') == 'running'", bootstrap)
         self.assertIn("item.value | string | lower", bootstrap)
 
+    def test_secure_cluster_join(self):
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        ceph01 = yaml.safe_load((ANSIBLE / "inventory/host_vars/ceph-01.yml").read_text())
+        ceph02 = yaml.safe_load((ANSIBLE / "inventory/host_vars/ceph-02.yml").read_text())
+        self.assertIn("ceph_join_existing", defaults)
+        self.assertFalse(defaults["ceph_join_existing"])
+        self.assertFalse(ceph01.get("ceph_join_existing", False))
+        self.assertTrue(ceph02["ceph_join_existing"])
+
+        main = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
+        self.assertIn('inventory_hostname != "ceph-01"', main)
+        self.assertIn("delegate_to: ceph-01", main)
+        self.assertIn("src: /etc/ceph/cephadm.id_ed25519.pub", main)
+        self.assertIn("no_log: true", main)
+
+        join_path = ANSIBLE / "roles/ceph/tasks/join.yml"
+        self.assertTrue(join_path.exists())
+        join = join_path.read_text()
+        self.assertLess(join.index("osd.default"), join.index("ceph orch host add"))
+        self.assertLess(join.index("ceph orch host ls --format json"), join.index("ceph orch host add"))
+        self.assertIn("inventory_hostname", join)
+        self.assertIn("storage_vlans[30]", join)
+        self.assertIn("unmanaged", join)
+        self.assertIn("HEALTH_OK", join)
+        self.assertNotIn("_admin", join)
+
     def test_routine_status_output_is_private(self):
         bootstrap = yaml.safe_load((ANSIBLE / "roles/ceph/tasks/bootstrap.yml").read_text())
         for name in ["Read Ceph cluster status", "Read the MON address map"]:
