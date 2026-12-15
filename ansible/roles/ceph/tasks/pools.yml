@@ -1,0 +1,137 @@
+---
+- name: Read Ceph health before pool management
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph status --format json"
+  register: ceph_pool_initial_status
+  changed_when: false
+  no_log: true
+
+- name: Require a healthy cluster before pool management
+  ansible.builtin.assert:
+    that:
+      - "ceph_pool_initial_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK'"
+
+- name: Read existing CRUSH rules
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph osd crush rule dump --format json"
+  register: ceph_pool_existing_rules
+  changed_when: false
+
+- name: Create missing device-class CRUSH rules
+  when: ceph_pool_existing_rules.stdout | from_json | selectattr('rule_name', 'equalto', item.name) | list | length == 0
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- ceph osd crush rule create-replicated
+    {{ item.name }} default host {{ item.device_class }}
+  changed_when: true
+  loop: "{{ ceph_pools }}"
+
+- name: Read back device-class CRUSH rules
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph osd crush rule dump --format json"
+  register: ceph_pool_rules
+  changed_when: false
+
+- name: Require the exact root, host failure domain, and device class
+  vars:
+    current_rule: "{{ ceph_pool_rules.stdout | from_json | selectattr('rule_name', 'equalto', item.name) | first }}"
+  ansible.builtin.assert:
+    that:
+      - current_rule.steps | selectattr('op', 'equalto', 'take') | map(attribute='item_name') | first == 'default~' + item.device_class
+      - current_rule.steps | selectattr('op', 'equalto', 'chooseleaf_firstn') | map(attribute='type') | first == 'host'
+  loop: "{{ ceph_pools }}"
+
+- name: Read existing Ceph pools
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph osd pool ls detail --format json"
+  register: ceph_pool_existing
+  changed_when: false
+
+- name: Create missing device-class pools
+  when: ceph_pool_existing.stdout | from_json | selectattr('pool_name', 'equalto', item.name) | list | length == 0
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- ceph osd pool create
+    {{ item.name }} {{ item.pg_num }} {{ item.pg_num }} replicated {{ item.name }}
+  changed_when: true
+  loop: "{{ ceph_pools }}"
+
+- name: Read pool state before applying settings
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph osd pool ls detail --format json"
+  register: ceph_pool_before_settings
+  changed_when: false
+
+- name: Disable the pool autoscaler before PG reconciliation
+  vars:
+    current_pool: "{{ ceph_pool_before_settings.stdout | from_json | selectattr('pool_name', 'equalto', item.name) | first }}"
+  when: current_pool.pg_autoscale_mode != item.pg_autoscale_mode
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- ceph osd pool set
+    {{ item.name }} pg_autoscale_mode {{ item.pg_autoscale_mode }}
+  changed_when: true
+  loop: "{{ ceph_pools }}"
+
+- name: Apply differing pool size and PG settings
+  vars:
+    current_pool: "{{ ceph_pool_before_settings.stdout | from_json | selectattr('pool_name', 'equalto', item.0.name) | first }}"
+  when: (current_pool[item.1] | string) != (item.0[item.1] | string)
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- ceph osd pool set
+    {{ item.0.name }} {{ item.1 }} {{ item.0[item.1] }}
+  changed_when: true
+  loop: "{{ ceph_pools | product(['size', 'min_size', 'pg_num']) | list }}"
+
+- name: Apply the exact pool CRUSH rule
+  vars:
+    current_pool: "{{ ceph_pool_before_settings.stdout | from_json | selectattr('pool_name', 'equalto', item.name) | first }}"
+    current_rule: "{{ ceph_pool_rules.stdout | from_json | selectattr('rule_name', 'equalto', item.name) | first }}"
+  when: (current_pool.crush_rule | int) != (current_rule.rule_id | int)
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- ceph osd pool set
+    {{ item.name }} crush_rule {{ item.name }}
+  changed_when: true
+  loop: "{{ ceph_pools }}"
+
+- name: Enable the declared pool application
+  vars:
+    current_pool: "{{ ceph_pool_before_settings.stdout | from_json | selectattr('pool_name', 'equalto', item.name) | first }}"
+  when: item.application not in (current_pool.application_metadata | default({}))
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- ceph osd pool application enable
+    {{ item.name }} {{ item.application }}
+  changed_when: true
+  loop: "{{ ceph_pools }}"
+
+- name: Wait for each requested pool PG count
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph osd pool ls detail --format json"
+  register: ceph_pool_pg_wait
+  changed_when: false
+  until: >-
+    ceph_pool_pg_wait.stdout | from_json |
+    selectattr('pool_name', 'equalto', item.name) |
+    map(attribute='pg_num') | first | int == item.pg_num | int
+  retries: 60
+  delay: 10
+  loop: "{{ ceph_pools }}"
+
+- name: Read final Ceph pool state
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph osd pool ls detail --format json"
+  register: ceph_pool_final_state
+  changed_when: false
+
+- name: Require the exact final pool policy
+  vars:
+    current_pool: "{{ ceph_pool_final_state.stdout | from_json | selectattr('pool_name', 'equalto', item.name) | first }}"
+    current_rule: "{{ ceph_pool_rules.stdout | from_json | selectattr('rule_name', 'equalto', item.name) | first }}"
+  ansible.builtin.assert:
+    that:
+      - (current_pool.size | int) == (item.size | int)
+      - (current_pool.min_size | int) == (item.min_size | int)
+      - (current_pool.pg_num | int) == (item.pg_num | int)
+      - current_pool.pg_autoscale_mode == item.pg_autoscale_mode
+      - (current_pool.crush_rule | int) == (current_rule.rule_id | int)
+      - item.application in current_pool.application_metadata
+  loop: "{{ ceph_pools }}"
+
+- name: Read Ceph health after pool management
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph status --format json"
+  register: ceph_pool_final_status
+  changed_when: false
+  no_log: true
+  until: "ceph_pool_final_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK'"
+  retries: 30
+  delay: 10

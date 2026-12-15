@@ -125,6 +125,40 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("json_query('[0].status_desc') == 'running'", bootstrap)
         self.assertIn("item.value | string | lower", bootstrap)
 
+    def test_device_class_pool_policy(self):
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        ceph01 = yaml.safe_load((ANSIBLE / "inventory/host_vars/ceph-01.yml").read_text())
+        ceph02 = yaml.safe_load((ANSIBLE / "inventory/host_vars/ceph-02.yml").read_text())
+        self.assertIn("ceph_manage_pools", defaults)
+        self.assertFalse(defaults["ceph_manage_pools"])
+        self.assertTrue(ceph01["ceph_manage_pools"])
+        self.assertFalse(ceph02.get("ceph_manage_pools", False))
+        self.assertEqual(ceph01["ceph_pools"], [
+            {"name": "h0me-ssd", "device_class": "ssd", "pg_num": 8, "size": 2, "min_size": 1, "pg_autoscale_mode": "off", "application": "rbd"},
+            {"name": "h0me-hdd", "device_class": "hdd", "pg_num": 8, "size": 2, "min_size": 1, "pg_autoscale_mode": "off", "application": "rbd"},
+        ])
+
+        pools_path = ANSIBLE / "roles/ceph/tasks/pools.yml"
+        self.assertTrue(pools_path.exists())
+        pools = pools_path.read_text()
+        self.assertLess(pools.index("ceph osd crush rule dump"), pools.index("ceph osd crush rule create-replicated"))
+        self.assertIn("default host {{ item.device_class }}", pools)
+        self.assertIn("chooseleaf_firstn", pools)
+        self.assertIn("item_name", pools)
+        self.assertIn("default~", pools)
+        self.assertNotIn("map(attribute='class')", pools)
+        self.assertLess(pools.index("ceph osd pool ls detail --format json"), pools.index("ceph osd pool create"))
+        for setting in ["size", "min_size", "pg_num", "pg_autoscale_mode", "crush_rule"]:
+            self.assertIn(setting, pools)
+        self.assertIn("rule_id", pools)
+        self.assertLess(pools.index("pg_autoscale_mode"), pools.index("ceph_pools | product"))
+        self.assertIn("product(['size', 'min_size', 'pg_num'])", pools)
+        self.assertIn("application_metadata", pools)
+        self.assertIn("ceph osd pool application enable", pools)
+        self.assertIn("HEALTH_OK", pools)
+        self.assertIn("Wait for each requested pool PG count", pools)
+        self.assertNotIn("pgp_num", pools)
+
     def test_secure_cluster_join(self):
         defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
         ceph01 = yaml.safe_load((ANSIBLE / "inventory/host_vars/ceph-01.yml").read_text())
@@ -139,6 +173,7 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("delegate_to: ceph-01", main)
         self.assertIn("src: /etc/ceph/cephadm.id_ed25519.pub", main)
         self.assertIn("no_log: true", main)
+        self.assertIn("ceph_public_key if inventory_hostname == 'ceph-01' else ceph_cluster_public_key", main)
 
         join_path = ANSIBLE / "roles/ceph/tasks/join.yml"
         self.assertTrue(join_path.exists())

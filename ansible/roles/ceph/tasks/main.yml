@@ -110,7 +110,7 @@
 - name: Allow cephadm to connect to the local orchestrator account
   ansible.builtin.lineinfile:
     path: "/home/{{ ceph_ssh_user }}/.ssh/authorized_keys"
-    line: "{{ (ceph_cluster_public_key | default(ceph_public_key)).content | b64decode | trim }}"
+    line: "{{ (ceph_public_key if inventory_hostname == 'ceph-01' else ceph_cluster_public_key).content | b64decode | trim }}"
     create: true
     owner: "{{ ceph_ssh_user }}"
     group: "{{ ceph_ssh_user }}"
@@ -128,3 +128,10 @@
     - ceph_bootstrap | bool
     - not ansible_check_mode
   ansible.builtin.include_tasks: bootstrap.yml
+
+- name: Manage device-class pools from the initial control host
+  when:
+    - ceph_bootstrap | bool
+    - ceph_manage_pools | bool
+    - not ansible_check_mode
+  ansible.builtin.include_tasks: pools.yml
