@@ -1,3 +1,4 @@
+import importlib.util
 from pathlib import Path
 import unittest
 
@@ -81,6 +82,9 @@ class CephOsdSafetyTest(unittest.TestCase):
         self.assertIn("ceph orch host ls --format json", self.tasks_text)
         self.assertIn("ceph_osd_baseline_osds", self.tasks_text)
         self.assertIn("ceph_osd_expected_cluster_osds", self.tasks_text)
+        self.assertIn('cmd: "{{ role_path }}/files/validate_osd_inventory.py"', self.tasks_text)
+        self.assertNotIn("ansible.builtin.script", self.tasks_text)
+        self.assertIn("ansible_become: false", self.tasks_text)
         self.assertIn("ceph_osd_current_metadata.id", self.tasks_text)
         self.assertIn("status", self.tasks_text)
         self.assertIn("exists", self.tasks_text)
@@ -104,6 +108,56 @@ class CephOsdSafetyTest(unittest.TestCase):
         playbook = (ANSIBLE / "playbooks/ceph-osds.yml").read_text()
         self.assertIn("hosts: ceph:&current", playbook)
         self.assertNotIn("planned", playbook)
+
+    def load_inventory_validator(self):
+        path = ANSIBLE / "roles/ceph_osd/files/validate_osd_inventory.py"
+        self.assertTrue(path.exists())
+        self.assertTrue(path.stat().st_mode & 0o111)
+        spec = importlib.util.spec_from_file_location("validate_osd_inventory", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def inventory_document(self):
+        baseline_paths = [f"/dev/disk/by-path/original-{index}" for index in range(3)]
+        target_path = "/dev/disk/by-path/approved-target"
+        return {
+            "metadata": [
+                {"id": index, "hostname": "ceph-01", "device_paths": f"sda={path}"}
+                for index, path in enumerate(baseline_paths)
+            ],
+            "baseline_hostname": "ceph-01",
+            "baseline_devices": [{"path": path} for path in baseline_paths],
+            "target_hostname": "ceph-02",
+            "target_devices": [{"path": target_path}],
+            "baseline_osds": 3,
+            "expected_cluster_osds": 4,
+        }
+
+    def test_inventory_validator_accepts_only_exact_baseline_and_approved_sets(self):
+        validator = self.load_inventory_validator()
+        validator.validate(self.inventory_document())
+
+        wrong_baseline = self.inventory_document()
+        wrong_baseline["metadata"][0]["device_paths"] = "sda=/dev/disk/by-path/unrelated"
+        with self.assertRaises(ValueError):
+            validator.validate(wrong_baseline)
+
+        duplicate_target = self.inventory_document()
+        duplicate_target["metadata"].append({"id": 3, "hostname": "ceph-02", "device_paths": "sdb=/dev/disk/by-path/approved-target"})
+        duplicate_target["metadata"].append({"id": 4, "hostname": "ceph-02", "device_paths": "sdb=/dev/disk/by-path/approved-target"})
+        with self.assertRaises(ValueError):
+            validator.validate(duplicate_target)
+
+        unexpected = self.inventory_document()
+        unexpected["metadata"].append({"id": 5, "hostname": "ceph-02", "device_paths": "sdb=/dev/disk/by-path/unexpected"})
+        with self.assertRaises(ValueError):
+            validator.validate(unexpected)
+
+        wrong_total = self.inventory_document()
+        wrong_total["expected_cluster_osds"] = 5
+        with self.assertRaises(ValueError):
+            validator.validate(wrong_total)
 
     def test_final_status_output_is_private(self):
         tasks = yaml.safe_load((ANSIBLE / "roles/ceph_osd/tasks/main.yml").read_text())

@@ -101,30 +101,24 @@
   changed_when: false
   no_log: true
 
-- name: Record no preexisting approved OSDs
-  ansible.builtin.set_fact:
-    ceph_osd_existing_approved_ids: []
-  no_log: true
-
-- name: Identify already registered approved OSDs
+- name: Validate exact original and approved OSD identities
   vars:
-    matching_osds: >-
-      {{ ceph_osd_existing_metadata.stdout | from_json |
-      selectattr('hostname', 'equalto', inventory_hostname) |
-      json_query("[?contains(device_paths, '" + item.path + "')].id") }}
-  ansible.builtin.set_fact:
-    ceph_osd_existing_approved_ids: "{{ ceph_osd_existing_approved_ids + matching_osds }}"
-  no_log: true
-  loop: "{{ ceph_osd_devices }}"
-
-- name: Require exactly the baseline and already registered approved OSDs
-  ansible.builtin.assert:
-    that:
-      - ceph_osd_existing_approved_ids | length <= ceph_osd_devices | length
-      - >-
-        ceph_osd_existing_metadata.stdout | from_json | length ==
-        ceph_osd_baseline_osds | int + ceph_osd_existing_approved_ids | length
-    fail_msg: "The cluster contains missing or unexpected OSDs; refusing to infer which disks may be erased."
+    ansible_become: false
+    inventory_document:
+      metadata: "{{ ceph_osd_existing_metadata.stdout | from_json }}"
+      baseline_hostname: ceph-01
+      target_hostname: "{{ inventory_hostname }}"
+      baseline_devices: "{{ hostvars['ceph-01']['ceph_osd_devices'] }}"
+      target_devices: "{{ ceph_osd_devices }}"
+      baseline_osds: "{{ ceph_osd_baseline_osds }}"
+      expected_cluster_osds: "{{ ceph_osd_expected_cluster_osds }}"
+  ansible.builtin.command:
+    cmd: "{{ role_path }}/files/validate_osd_inventory.py"
+    stdin: "{{ inventory_document | to_json }}"
+    stdin_add_newline: false
+  delegate_to: localhost
+  become: false
+  changed_when: false
   no_log: true
 
 - name: Initialize each approved disk and wait for its OSD

@@ -26,7 +26,7 @@ Prometheus retention is explicitly set to 15 days through `prometheus_tsdb_reten
 
 Prometheus, Grafana, and Alertmanager listen only on loopback and are accessed through SSH forwarding. See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the architecture, dashboard access, end-to-end verification, and operational limitations.
 
-The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, `ceph-01`, and `ceph-02`. Planned Munich hosts are `mgmt-02`, `cmp-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Current wired VLANs and the CRS326 are configured and validated. `ceph-01` runs the initial Ceph control plane and three OSDs; adding the installed and networked `ceph-02` to that cluster, RBD client integration, Ceph observability, full recovery operations, and OpenStack remain later work.
+The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, `ceph-01`, and `ceph-02`. Planned Munich hosts are `mgmt-02`, `cmp-02`, and `ceph-03`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Current wired VLANs and the CRS326 are configured and validated. `ceph-01` runs the initial Ceph control plane; `ceph-01` and `ceph-02` together run five OSDs with separate SSD/HDD device-class pools. RBD client integration, Ceph observability, full recovery operations, and OpenStack remain later work.
 
 ## Prerequisites
 
@@ -113,17 +113,17 @@ ansible-playbook playbooks/storage-network.yml --limit ceph-01 --private-key ~/.
 
 The role validates all three addresses and the preserved Wi-Fi default route, then verifies switch management at `192.168.10.2` through `enp2s0.10`.
 
-## Initial Ceph cluster on ceph-01
+## Ceph cluster and device-class pools
 
-Prepare the pinned cephadm prerequisites and idempotent single-host control plane:
+Prepare the pinned cephadm prerequisites, idempotent ceph-01 control plane, and its declared SSD/HDD pools:
 
 ```bash
 ansible-playbook playbooks/ceph.yml --limit ceph-01 --private-key ~/.ssh/h0me_cloud_admin
 ```
 
-`ceph_bootstrap` defaults to `false` so future storage hosts do not create independent clusters; only `ceph-01` opts in. The control plane uses VLANs 30/40 and disables the Ceph dashboard and duplicate monitoring stack.
+`ceph_bootstrap` and `ceph_manage_pools` default to `false`; only `ceph-01` opts in. Apply `ceph.yml` to ceph-02 to authorize ceph-01's public cephadm key and register the host through its declared VLAN 30 address without creating another cluster. The control plane uses VLANs 30/40 and disables the Ceph dashboard and duplicate monitoring stack.
 
-The separately approved `ceph-osds.yml` playbook permanently erases explicitly reviewed disks. It requires `ceph_osd_approval=initialize-ceph-01-approved`, exact physical-port/model/byte-capacity matches, and unmounted devices. Existing OSD paths are skipped during recovery. Do not run it against changed hardware or use all-available-device discovery. See [Ceph cluster architecture and operations](../docs/ceph-cluster.md) for the destructive command, health checks, secrets, media classes, and safe expansion procedure.
+The separately approved `ceph-osds.yml` playbook permanently erases explicitly reviewed disks. It requires `ceph_osd_approval=initialize-<hostname>-approved`, exact physical-port/model/byte-capacity matches, unmounted devices, fresh health, and an unmanaged OSD service. Ceph administration delegates to ceph-01, existing OSD paths are skipped, and the exact final cluster count is required. Do not run it against changed hardware or use all-available-device discovery. See [Ceph cluster architecture and operations](../docs/ceph-cluster.md) for destructive commands, health checks, pool placement, secrets, media classes, and safe expansion.
 
 ## Offline wired-network audit
 

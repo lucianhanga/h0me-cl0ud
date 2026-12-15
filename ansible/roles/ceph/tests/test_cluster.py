@@ -1,3 +1,4 @@
+import importlib.util
 from pathlib import Path
 import unittest
 
@@ -141,12 +142,14 @@ class CephClusterConfigTest(unittest.TestCase):
         pools_path = ANSIBLE / "roles/ceph/tasks/pools.yml"
         self.assertTrue(pools_path.exists())
         pools = pools_path.read_text()
+        self.assertIsInstance(yaml.safe_load(pools), list)
+        validator = (ANSIBLE / "roles/ceph/files/validate_pool_policy.py").read_text()
         self.assertLess(pools.index("ceph osd crush rule dump"), pools.index("ceph osd crush rule create-replicated"))
         self.assertIn("default host {{ item.device_class }}", pools)
-        self.assertIn("chooseleaf_firstn", pools)
-        self.assertIn("item_name", pools)
-        self.assertIn("default~", pools)
-        self.assertNotIn("map(attribute='class')", pools)
+        self.assertIn("chooseleaf_firstn", validator)
+        self.assertIn("item_name", validator)
+        self.assertIn("default~", validator)
+        self.assertNotIn("map(attribute='class')", validator)
         self.assertLess(pools.index("ceph osd pool ls detail --format json"), pools.index("ceph osd pool create"))
         for setting in ["size", "min_size", "pg_num", "pg_autoscale_mode", "crush_rule"]:
             self.assertIn(setting, pools)
@@ -156,6 +159,8 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("application_metadata", pools)
         self.assertIn("ceph osd pool application enable", pools)
         self.assertIn("HEALTH_OK", pools)
+        self.assertNotIn("ansible.builtin.script", pools)
+        self.assertIn("ansible_become: false", pools)
         self.assertIn("Wait for each requested pool PG count", pools)
         self.assertNotIn("pgp_num", pools)
 
@@ -185,6 +190,59 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("unmanaged", join)
         self.assertIn("HEALTH_OK", join)
         self.assertNotIn("_admin", join)
+
+    def load_pool_validator(self):
+        path = ANSIBLE / "roles/ceph/files/validate_pool_policy.py"
+        self.assertTrue(path.exists())
+        self.assertTrue(path.stat().st_mode & 0o111)
+        spec = importlib.util.spec_from_file_location("validate_pool_policy", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def pool_policy_document(self):
+        declaration = {"name": "h0me-ssd", "device_class": "ssd", "pg_num": 8, "size": 2, "min_size": 1, "pg_autoscale_mode": "off", "application": "rbd"}
+        return {
+            "declarations": [declaration],
+            "rules": [{"rule_id": 1, "rule_name": "h0me-ssd", "type": 1, "steps": [
+                {"op": "take", "item_name": "default~ssd"},
+                {"op": "chooseleaf_firstn", "num": 0, "type": "host"},
+                {"op": "emit"},
+            ]}],
+            "pools": [{"pool_name": "h0me-ssd", "type": 1, "size": 2, "min_size": 1, "pg_num": 8, "pg_autoscale_mode": "off", "crush_rule": 1, "application_metadata": {"rbd": {}}}],
+        }
+
+    def test_pool_validator_rejects_incorrect_existing_structures(self):
+        validator = self.load_pool_validator()
+        validator.validate(self.pool_policy_document())
+
+        cases = []
+        wrong_rule_type = self.pool_policy_document()
+        wrong_rule_type["rules"][0]["type"] = 3
+        cases.append(wrong_rule_type)
+        extra_step = self.pool_policy_document()
+        extra_step["rules"][0]["steps"].append({"op": "emit"})
+        cases.append(extra_step)
+        wrong_chooseleaf = self.pool_policy_document()
+        wrong_chooseleaf["rules"][0]["steps"][1]["num"] = 1
+        cases.append(wrong_chooseleaf)
+        nonnumeric_rule = self.pool_policy_document()
+        nonnumeric_rule["rules"][0]["rule_id"] = "invalid"
+        cases.append(nonnumeric_rule)
+        wrong_pool_type = self.pool_policy_document()
+        wrong_pool_type["pools"][0]["type"] = 3
+        cases.append(wrong_pool_type)
+        nonnumeric_pool_rule = self.pool_policy_document()
+        nonnumeric_pool_rule["pools"][0]["crush_rule"] = "invalid"
+        cases.append(nonnumeric_pool_rule)
+        for document in cases:
+            with self.subTest(document=document):
+                with self.assertRaises(ValueError):
+                    validator.validate(document)
+
+        correction = self.pool_policy_document()
+        correction["pools"][0]["size"] = 3
+        validator.validate(correction, structure_only=True)
 
     def test_routine_status_output_is_private(self):
         bootstrap = yaml.safe_load((ANSIBLE / "roles/ceph/tasks/bootstrap.yml").read_text())

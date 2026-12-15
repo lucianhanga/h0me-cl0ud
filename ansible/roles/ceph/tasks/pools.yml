@@ -28,14 +28,19 @@
   register: ceph_pool_rules
   changed_when: false
 
-- name: Require the exact root, host failure domain, and device class
+- name: Require exact replicated CRUSH rules
   vars:
-    current_rule: "{{ ceph_pool_rules.stdout | from_json | selectattr('rule_name', 'equalto', item.name) | first }}"
-  ansible.builtin.assert:
-    that:
-      - current_rule.steps | selectattr('op', 'equalto', 'take') | map(attribute='item_name') | first == 'default~' + item.device_class
-      - current_rule.steps | selectattr('op', 'equalto', 'chooseleaf_firstn') | map(attribute='type') | first == 'host'
-  loop: "{{ ceph_pools }}"
+    ansible_become: false
+    rule_document:
+      declarations: "{{ ceph_pools }}"
+      rules: "{{ ceph_pool_rules.stdout | from_json }}"
+  ansible.builtin.command:
+    cmd: "{{ role_path }}/files/validate_pool_policy.py --rules-only"
+    stdin: "{{ rule_document | to_json }}"
+    stdin_add_newline: false
+  delegate_to: localhost
+  become: false
+  changed_when: false
 
 - name: Read existing Ceph pools
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph osd pool ls detail --format json"
@@ -53,6 +58,21 @@
 - name: Read pool state before applying settings
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph osd pool ls detail --format json"
   register: ceph_pool_before_settings
+  changed_when: false
+
+- name: Require replicated pool structure before applying settings
+  vars:
+    ansible_become: false
+    structure_document:
+      declarations: "{{ ceph_pools }}"
+      rules: "{{ ceph_pool_rules.stdout | from_json }}"
+      pools: "{{ ceph_pool_before_settings.stdout | from_json }}"
+  ansible.builtin.command:
+    cmd: "{{ role_path }}/files/validate_pool_policy.py --structure-only"
+    stdin: "{{ structure_document | to_json }}"
+    stdin_add_newline: false
+  delegate_to: localhost
+  become: false
   changed_when: false
 
 - name: Disable the pool autoscaler before PG reconciliation
@@ -79,7 +99,7 @@
   vars:
     current_pool: "{{ ceph_pool_before_settings.stdout | from_json | selectattr('pool_name', 'equalto', item.name) | first }}"
     current_rule: "{{ ceph_pool_rules.stdout | from_json | selectattr('rule_name', 'equalto', item.name) | first }}"
-  when: (current_pool.crush_rule | int) != (current_rule.rule_id | int)
+  when: current_pool.crush_rule != current_rule.rule_id
   ansible.builtin.command: >-
     {{ ceph_cephadm_path }} shell -- ceph osd pool set
     {{ item.name }} crush_rule {{ item.name }}
@@ -115,17 +135,18 @@
 
 - name: Require the exact final pool policy
   vars:
-    current_pool: "{{ ceph_pool_final_state.stdout | from_json | selectattr('pool_name', 'equalto', item.name) | first }}"
-    current_rule: "{{ ceph_pool_rules.stdout | from_json | selectattr('rule_name', 'equalto', item.name) | first }}"
-  ansible.builtin.assert:
-    that:
-      - (current_pool.size | int) == (item.size | int)
-      - (current_pool.min_size | int) == (item.min_size | int)
-      - (current_pool.pg_num | int) == (item.pg_num | int)
-      - current_pool.pg_autoscale_mode == item.pg_autoscale_mode
-      - (current_pool.crush_rule | int) == (current_rule.rule_id | int)
-      - item.application in current_pool.application_metadata
-  loop: "{{ ceph_pools }}"
+    ansible_become: false
+    policy_document:
+      declarations: "{{ ceph_pools }}"
+      rules: "{{ ceph_pool_rules.stdout | from_json }}"
+      pools: "{{ ceph_pool_final_state.stdout | from_json }}"
+  ansible.builtin.command:
+    cmd: "{{ role_path }}/files/validate_pool_policy.py"
+    stdin: "{{ policy_document | to_json }}"
+    stdin_add_newline: false
+  delegate_to: localhost
+  become: false
+  changed_when: false
 
 - name: Read Ceph health after pool management
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph status --format json"
