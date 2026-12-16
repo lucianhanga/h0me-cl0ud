@@ -132,7 +132,7 @@ Do not print, commit, copy into Git-ignored shared directories, or send private 
 
 ## Add a storage host
 
-The ceph-02 expansion is complete: installation, recovery access, common baseline, storage VLANs, cephadm registration, two OSDs, and device-class pools were validated. `ceph-03` remains planned and must not be contacted.
+The ceph-02 expansion is complete: installation, recovery access, common baseline, storage VLANs, cephadm registration, four OSDs, and device-class pools were validated. `ceph-03` remains planned and must not be contacted. Its private autoinstall files were created and validated against the address ledger on 2026-12-16. No host interface, VLAN, switch port, or cluster assignment has been made for ceph-03 yet.
 
 For a future host:
 
