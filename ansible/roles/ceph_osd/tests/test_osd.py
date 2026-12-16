@@ -61,18 +61,18 @@ class CephOsdSafetyTest(unittest.TestCase):
         self.assertEqual(ceph01["ceph_osd_baseline_osds"], 0)
         self.assertEqual(ceph01["ceph_osd_expected_cluster_osds"], 3)
         self.assertEqual(ceph02["ceph_osd_baseline_osds"], 3)
-        self.assertEqual(ceph02["ceph_osd_expected_cluster_osds"], 5)
+        self.assertEqual(ceph02["ceph_osd_expected_cluster_osds"], 6)
         expected = [
             ("pci-0000:00:14.0-usb-0:1.1:1.0-scsi-0:0:0:0", "Samsung SSD 850 EVO 500GB", "ssd"),
             ("pci-0000:00:14.0-usb-0:1.4:1.0-scsi-0:0:0:0", "WDC WD5000LPVT-08G33T1", "hdd"),
+            ("pci-0000:00:14.0-usb-0:1.2:1.0-scsi-0:0:0:0", "ST9500420ASG", "hdd"),
         ]
-        self.assertEqual(len(ceph02["ceph_osd_devices"]), 2)
+        self.assertEqual(len(ceph02["ceph_osd_devices"]), 3)
         for device, (path, model, device_class) in zip(ceph02["ceph_osd_devices"], expected):
             self.assertEqual(device["path"], f"/dev/disk/by-path/{path}")
             self.assertEqual(device["expected_model"], model)
             self.assertEqual(device["expected_size"], 500107862016)
             self.assertEqual(device["expected_class"], device_class)
-        self.assertNotIn("ST9500420ASG", str(ceph02["ceph_osd_devices"]))
         self.assertNotIn("ST2000DM001", str(ceph02["ceph_osd_devices"]))
 
     def test_delegated_retry_safe_initialization(self):
