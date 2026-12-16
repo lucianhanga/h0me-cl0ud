@@ -11,7 +11,7 @@ storage_vlans:
 ceph_expected_default_route: "default via 192.168.1.1 dev wlp2s0"
 ceph_join_existing: true
 ceph_osd_baseline_osds: 3
-ceph_osd_expected_cluster_osds: 6
+ceph_osd_expected_cluster_osds: 7
 ceph_osd_devices:
   - path: /dev/disk/by-path/pci-0000:00:14.0-usb-0:1.1:1.0-scsi-0:0:0:0
     expected_model: Samsung SSD 850 EVO 500GB
@@ -23,5 +23,9 @@ ceph_osd_devices:
     expected_class: hdd
   - path: /dev/disk/by-path/pci-0000:00:14.0-usb-0:1.2:1.0-scsi-0:0:0:0
     expected_model: ST9500420ASG
+    expected_size: 500107862016
+    expected_class: hdd
+  - path: /dev/disk/by-path/pci-0000:00:14.0-usb-0:1.3:1.0-scsi-0:0:0:0
+    expected_model: ST500LM021-1KJ152
     expected_size: 500107862016
     expected_class: hdd
