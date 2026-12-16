@@ -18,6 +18,7 @@ Prepare the ceph-03 Linux installation and make it reproducible from another dev
 - Validated both files with `autoinstall/validate.rb` against `autoinstall/address-ledger.yml`.
 - Confirmed `user-data` starts with `#cloud-config` and only the intentional runtime `REPLACE_WITH_WIFI_INTERFACE` markers remain.
 - Updated the seed assignment and operational runbook. No private host files, credentials, hashes, or logs are committed.
+- Updated `early-commands` to call `probe_default_routes()` before mirror selection after the first installation attempt showed `has_network False`, a skipped mirror check, CD-ROM-only APT sources, and a failed `iw` download. The validator requires this direct route probe.
 
 ## Start from another development environment
 
