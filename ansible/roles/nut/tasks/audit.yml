@@ -1,0 +1,26 @@
+---
+- name: Read current Eaton UPS telemetry
+  ansible.builtin.command: "upsc {{ nut_ups_name }}@{{ nut_ups_listen_address }}"
+  register: nut_ups_telemetry
+  changed_when: false
+  no_log: true
+
+- name: List writable Eaton UPS settings without changing them
+  ansible.builtin.command: "upsrw -l {{ nut_ups_name }}@{{ nut_ups_listen_address }}"
+  register: nut_ups_writable_settings
+  changed_when: false
+  no_log: true
+
+- name: List Eaton UPS commands without executing them
+  ansible.builtin.command: "upscmd -l {{ nut_ups_name }}@{{ nut_ups_listen_address }}"
+  register: nut_ups_available_commands
+  changed_when: false
+  no_log: true
+
+- name: Require the expected NUT driver and online telemetry
+  ansible.builtin.assert:
+    that:
+      - "'driver.name: ' + nut_ups_driver in nut_ups_telemetry.stdout"
+      - "'ups.status:' in nut_ups_telemetry.stdout"
+      - "'battery.charge:' in nut_ups_telemetry.stdout"
+      - "'battery.runtime:' in nut_ups_telemetry.stdout"

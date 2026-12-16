@@ -1,0 +1,1 @@
+ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="{{ nut_ups_vendor_id }}", ATTR{idProduct}=="{{ nut_ups_product_id }}", MODE="0664", GROUP="nut"

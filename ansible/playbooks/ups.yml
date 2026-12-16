@@ -1,0 +1,7 @@
+---
+- name: Configure UPS discovery on management hosts
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - nut

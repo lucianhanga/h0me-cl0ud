@@ -38,6 +38,10 @@ The inventory distinguishes current and planned hosts with `deployment_status`. 
 
 No private key, Wi-Fi passphrase, sudo password, or other secret is stored in this directory.
 
+## UPS discovery on management hosts
+
+The `nut` role installs and configures read-only Eaton 5E700UD discovery on `management:&current`. It starts the USB driver and loopback-only NUT data server, but keeps `nut-monitor` stopped and disabled; no automatic shutdown is active. Use `ansible-playbook playbooks/ups.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin` for the focused apply. The role also runs during `site.yml` management onboarding, and `audit.yml` includes read/list-only UPS checks. See [UPS power protection](../docs/ups-power-protection.md) for verified telemetry and unmeasured load/runtime limitations.
+
 ## MikroTik switch management
 
 The `switches` inventory group is separate from the bare-metal `current` group, so host playbooks never target `sw-01`. The `routeros_switch` role uses the pinned `community.routeros` 3.23.0 collection and `librouteros` 3.2.1 over validated API-SSL. See [MikroTik switching](../docs/mikrotik-switching.md) for the OOB, management, VLAN, and recovery design.

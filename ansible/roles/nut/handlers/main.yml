@@ -1,0 +1,25 @@
+---
+- name: Reload NUT udev rules
+  ansible.builtin.command: udevadm control --reload
+  changed_when: true
+
+- name: Apply NUT USB permissions
+  ansible.builtin.command: >-
+    udevadm trigger --subsystem-match=usb
+    --attr-match=idVendor={{ nut_ups_vendor_id }}
+    --attr-match=idProduct={{ nut_ups_product_id }}
+  changed_when: true
+
+- name: Wait for NUT udev processing
+  ansible.builtin.command: udevadm settle
+  changed_when: false
+
+- name: Restart the Eaton NUT driver
+  ansible.builtin.service:
+    name: "nut-driver@{{ nut_ups_name }}"
+    state: restarted
+
+- name: Restart the NUT data server
+  ansible.builtin.service:
+    name: nut-server
+    state: restarted

@@ -29,3 +29,14 @@
       ansible.builtin.import_tasks: ../roles/grafana/tasks/audit.yml
     - name: Run the monitoring backup audit
       ansible.builtin.import_tasks: ../roles/monitoring_backup/tasks/audit.yml
+
+- name: Audit UPS discovery on management hosts
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../roles/nut/defaults/main.yml
+  tasks:
+    - name: Run the read-only UPS audit
+      ansible.builtin.import_tasks: ../roles/nut/tasks/audit.yml
