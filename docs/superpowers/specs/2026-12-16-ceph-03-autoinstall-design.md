@@ -21,10 +21,11 @@ Prepare the ceph-03 Linux installation and make it reproducible from another dev
 
 ## Start from another development environment
 
-1. Clone the repository and run `ruby script/bootstrap-local.rb --host ceph-03` to create the compatibility links and preserve any customized private files.
-2. If using the existing shared archive, use its validated ceph-03 files and `autoinstall/dongles.yml` assignment. Otherwise, securely restore the private archive and validate the host again.
-3. Create a FAT32 `CIDATA` seed with `user-data` and `meta-data` directly in its root.
-4. Prepare the unattended installer USB from `~/private/h0me-cl0ud/autoinstall/images/ubuntu-server-autoinstall.img` and verify the modified GRUB configuration at `~/private/h0me-cl0ud/autoinstall/installer/grub.cfg`.
+1. Clone the repository. If a private archive exists, securely restore it before running setup; the restore procedure refuses to overwrite an existing private root.
+2. Run `ruby script/bootstrap-local.rb --host ceph-03` to create compatibility links and preserve customized private files. Without an archive, customize the newly created private templates before validation.
+3. Validate with `autoinstall/validate.rb autoinstall/hosts/ceph-03`.
+4. Follow the complete [CIDATA creation procedure](../../../autoinstall/README.md#2-create-the-cidata-dongle): create a FAT32 `CIDATA` seed with `user-data` and `meta-data` directly in its root, then verify both copies with `cmp`.
+5. Follow the complete [unattended installer procedure](../../../autoinstall/README.md#3-create-the-unattended-boot-dongle): use `~/private/h0me-cl0ud/autoinstall/images/ubuntu-server-autoinstall.img`, but verify the `autoinstall` kernel entries and BIOS/UEFI boot records **inside the actual image** before writing either dongle. Rediscover and physically confirm every USB device before erasing it.
 
 ## Remaining installation and activation steps
 
