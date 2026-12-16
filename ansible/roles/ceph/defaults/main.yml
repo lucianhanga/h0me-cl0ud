@@ -1,5 +1,7 @@
 ---
 ceph_bootstrap: false
+ceph_join_existing: false
+ceph_manage_pools: false
 ceph_control_plane_counts:
   mon: 1
   mgr: 1

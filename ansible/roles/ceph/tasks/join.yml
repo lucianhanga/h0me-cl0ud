@@ -1,0 +1,65 @@
+---
+- name: Read Ceph health before host registration
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph status --format json"
+  delegate_to: ceph-01
+  register: ceph_join_initial_status
+  changed_when: false
+  no_log: true
+
+- name: Require a healthy cluster before host registration
+  ansible.builtin.assert:
+    that:
+      - "ceph_join_initial_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK'"
+
+- name: Read the OSD service before host registration
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch ls --service_name osd.default --format json"
+  delegate_to: ceph-01
+  register: ceph_join_osd_service
+  changed_when: false
+
+- name: Require unmanaged OSD reconciliation before host registration
+  ansible.builtin.assert:
+    that:
+      - "ceph_join_osd_service.stdout | from_json | json_query('[0].unmanaged') == true"
+
+- name: Read existing Ceph hosts
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch host ls --format json"
+  delegate_to: ceph-01
+  register: ceph_join_existing_hosts
+  changed_when: false
+
+- name: Add the current host to the existing Ceph cluster
+  when: ceph_join_existing_hosts.stdout | from_json | selectattr('hostname', 'equalto', inventory_hostname) | list | length == 0
+  ansible.builtin.command:
+    cmd: >-
+      {{ ceph_cephadm_path }} shell -- ceph orch host add
+      {{ inventory_hostname }} {{ storage_vlans[30].split('/')[0] }}
+  delegate_to: ceph-01
+  changed_when: true
+  no_log: true
+
+- name: Read back current Ceph host registration
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch host ls --format json"
+  delegate_to: ceph-01
+  register: ceph_join_host_status
+  changed_when: false
+
+- name: Require the exact host registration
+  vars:
+    registered_host: "{{ ceph_join_host_status.stdout | from_json | selectattr('hostname', 'equalto', inventory_hostname) | first }}"
+  ansible.builtin.assert:
+    that:
+      - registered_host.addr == storage_vlans[30].split('/')[0]
+      - registered_host.labels | length == 0
+
+- name: Read Ceph health after host registration
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph status --format json"
+  delegate_to: ceph-01
+  register: ceph_join_final_status
+  changed_when: false
+  no_log: true
+
+- name: Require a healthy cluster after host registration
+  ansible.builtin.assert:
+    that:
+      - "ceph_join_final_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK'"

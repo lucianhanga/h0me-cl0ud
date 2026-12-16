@@ -1,3 +1,4 @@
 ---
 ceph_osd_approval: ""
 ceph_osd_cephadm_path: /usr/local/sbin/cephadm
+ceph_osd_admin_host: ceph-01
