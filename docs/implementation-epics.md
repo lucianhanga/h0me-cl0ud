@@ -34,7 +34,7 @@ The role-focused epics are complemented by completed **epic #56 — Monitoring b
 
 ## Active cross-cutting operations
 
-**Epic #72 — UPS power protection and graceful shutdown** is in progress for the Eaton 5E Gen2 5E700UD. Its tickets #73–#80 cover measured load/runtime, secured NUT primary/secondary deployment, ordered shutdown, telemetry, alerts, supervised power testing, and operational documentation. Ticket #73 has verified USB/NUT compatibility and read-only local telemetry through the management `nut` role; real wattage/runtime and safe shutdown margins remain unmeasured. No automatic shutdown or forced power test is enabled. See [UPS power protection](ups-power-protection.md).
+**Epic #72 — UPS power protection and graceful shutdown** is in progress for the Eaton 5E Gen2 5E700UD. Its tickets #73–#80 cover measured load/runtime, secured NUT primary/secondary deployment, ordered shutdown, telemetry, alerts, supervised power testing, and operational documentation. Ticket #73 has verified USB/NUT compatibility and read-only local telemetry through the management `nut` role; ticket #77 adds allowlisted Prometheus metrics and the **UPS power health** Grafana dashboard through the existing SSH tunnel, and #78 adds seven synthetic-tested power alerts with response runbooks. Representative load/runtime and safe shutdown margins remain unmeasured. No automatic shutdown or forced power test is enabled. See [UPS power protection](ups-power-protection.md).
 
 ## Working with epics
 

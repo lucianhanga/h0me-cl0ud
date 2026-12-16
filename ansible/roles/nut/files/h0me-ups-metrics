@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+NUMERIC_METRICS = [
+    ("battery.charge", "h0me_ups_battery_charge_percent", "Battery charge percentage."),
+    ("battery.runtime", "h0me_ups_battery_runtime_seconds", "UPS-estimated battery runtime in seconds."),
+    ("ups.load", "h0me_ups_load_percent", "UPS-reported load percentage."),
+    ("ups.power", "h0me_ups_power_watts", "UPS-reported real power in watts."),
+    ("output.power", "h0me_ups_output_power_watts", "UPS-reported output real power in watts."),
+    ("ups.power.nominal", "h0me_ups_power_nominal_volt_amperes", "Nominal UPS apparent power in volt-amperes."),
+    ("input.voltage", "h0me_ups_input_voltage_volts", "UPS input voltage."),
+    ("output.voltage", "h0me_ups_output_voltage_volts", "UPS output voltage."),
+    ("output.frequency", "h0me_ups_output_frequency_hertz", "UPS output frequency in hertz."),
+]
+
+STATUS_METRICS = [
+    ("OL", "h0me_ups_line_power", "Utility power is present."),
+    ("OB", "h0me_ups_on_battery", "The UPS is running on battery."),
+    ("LB", "h0me_ups_low_battery", "The UPS reports low battery."),
+    ("CHRG", "h0me_ups_charging", "The UPS battery is charging."),
+    ("DISCHRG", "h0me_ups_discharging", "The UPS battery is discharging."),
+    ("RB", "h0me_ups_replace_battery", "The UPS requests battery replacement."),
+    ("OVER", "h0me_ups_overload", "The UPS reports an overload."),
+    ("OFF", "h0me_ups_off", "The UPS reports off state."),
+    ("BYPASS", "h0me_ups_bypass", "The UPS is in bypass mode."),
+]
+
+
+def parse_nut_output(output):
+    values = {}
+    for line in output.splitlines():
+        key, separator, value = line.partition(":")
+        if separator and key and value.strip():
+            values[key.strip()] = value.strip()
+    return values
+
+
+def numeric_value(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("non-finite UPS metric")
+    return format(number, ".15g")
+
+
+def render_metrics(values, timestamp):
+    status = values.get("ups.status", "").upper().split()
+    if not status:
+        raise ValueError("UPS status is missing")
+
+    lines = []
+    for source, name, description in NUMERIC_METRICS:
+        if source not in values:
+            continue
+        lines.extend([
+            f"# HELP {name} {description}",
+            f"# TYPE {name} gauge",
+            f"{name} {numeric_value(values[source])}",
+        ])
+    for source, name, description in STATUS_METRICS:
+        lines.extend([
+            f"# HELP {name} {description}",
+            f"# TYPE {name} gauge",
+            f"{name} {1 if source in status else 0}",
+        ])
+    lines.extend([
+        "# HELP h0me_ups_collection_success Whether the latest UPS collection succeeded.",
+        "# TYPE h0me_ups_collection_success gauge",
+        "h0me_ups_collection_success 1",
+        "# HELP h0me_ups_last_success_timestamp_seconds Unix time of the latest successful UPS collection.",
+        "# TYPE h0me_ups_last_success_timestamp_seconds gauge",
+        f"h0me_ups_last_success_timestamp_seconds {int(timestamp)}",
+    ])
+    return "\n".join(lines) + "\n"
+
+
+def write_metrics(output, output_dir, timestamp):
+    values = parse_nut_output(output)
+    rendered = render_metrics(values, timestamp)
+    directory = Path(output_dir)
+    destination = directory / "ups.prom"
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".ups.prom.", dir=directory)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as temporary:
+            os.fchmod(descriptor, 0o644)
+            temporary.write(rendered)
+            temporary.flush()
+            os.fsync(descriptor)
+        os.replace(temporary_name, destination)
+    except Exception:
+        Path(temporary_name).unlink(missing_ok=True)
+        raise
+
+
+def collect(command, output_dir, timestamp=None):
+    result = subprocess.run(command, capture_output=True, text=True, timeout=10, check=True)
+    write_metrics(result.stdout, output_dir, time.time() if timestamp is None else timestamp)
+    return Path(output_dir) / "ups.prom"
+
+
+def main():
+    name = os.environ.get("H0ME_UPS_NAME", "eaton")
+    address = os.environ.get("H0ME_UPS_LISTEN_ADDRESS", "127.0.0.1")
+    output_dir = os.environ.get("H0ME_UPS_METRICS_DIR", "/var/lib/h0me-cl0ud/metrics")
+    try:
+        collect(["/usr/bin/upsc", f"{name}@{address}"], output_dir)
+    except Exception as error:
+        print(f"UPS metric collection failed: {type(error).__name__}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

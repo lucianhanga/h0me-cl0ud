@@ -176,6 +176,15 @@
     mode: "0640"
   notify: Restart Grafana
 
+- name: Install the UPS power health dashboard
+  ansible.builtin.copy:
+    src: ups-health.json
+    dest: /var/lib/grafana/dashboards/h0me-cl0ud/ups-health.json
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
 - name: Install the Node Exporter Full dashboard
   ansible.builtin.copy:
     src: node-exporter-full.json

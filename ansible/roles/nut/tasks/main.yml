@@ -60,3 +60,36 @@
   loop:
     - name: "nut-driver@{{ nut_ups_name }}"
     - name: nut-server
+
+- name: Install the UPS metrics collector
+  ansible.builtin.copy:
+    src: h0me-ups-metrics
+    dest: /usr/local/sbin/h0me-ups-metrics
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Run UPS metrics collection
+
+- name: Configure the UPS metrics oneshot service
+  ansible.builtin.template:
+    src: h0me-ups-metrics.service.j2
+    dest: /etc/systemd/system/h0me-ups-metrics.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Run UPS metrics collection
+
+- name: Configure periodic UPS metrics collection
+  ansible.builtin.template:
+    src: h0me-ups-metrics.timer.j2
+    dest: /etc/systemd/system/h0me-ups-metrics.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Run UPS metrics collection
+
+- name: Enable periodic UPS metrics collection
+  ansible.builtin.service:
+    name: h0me-ups-metrics.timer
+    enabled: true
+    state: started

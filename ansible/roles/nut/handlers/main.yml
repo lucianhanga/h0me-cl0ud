@@ -23,3 +23,8 @@
   ansible.builtin.service:
     name: nut-server
     state: restarted
+
+- name: Run UPS metrics collection
+  ansible.builtin.service:
+    name: h0me-ups-metrics.service
+    state: started

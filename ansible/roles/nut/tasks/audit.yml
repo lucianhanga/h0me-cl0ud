@@ -17,6 +17,37 @@
   changed_when: false
   no_log: true
 
+- name: Read the generated UPS metrics
+  ansible.builtin.slurp:
+    path: /var/lib/h0me-cl0ud/metrics/ups.prom
+  register: nut_ups_metrics_file
+  no_log: true
+
+- name: Check UPS metrics content and sensitive-data exclusions
+  vars:
+    metrics_text: "{{ nut_ups_metrics_file.content | b64decode }}"
+  ansible.builtin.assert:
+    that:
+      - "'h0me_ups_collection_success 1' in metrics_text"
+      - "'h0me_ups_last_success_timestamp_seconds' in metrics_text"
+      - "'serial' not in (metrics_text | lower)"
+      - "'password' not in (metrics_text | lower)"
+  no_log: true
+
+- name: Query collected UPS metrics through Prometheus
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9090/api/v1/query?query=h0me_ups_collection_success"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: nut_ups_prometheus_query
+
+- name: Require a healthy UPS telemetry scrape
+  ansible.builtin.assert:
+    that:
+      - nut_ups_prometheus_query.json.data.result | length == 1
+      - nut_ups_prometheus_query.json.data.result[0].value[1] == '1'
+
 - name: Require the expected NUT driver and online telemetry
   ansible.builtin.assert:
     that:

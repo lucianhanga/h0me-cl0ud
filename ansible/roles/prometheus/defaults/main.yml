@@ -4,3 +4,7 @@ prometheus_port: 9090
 prometheus_scrape_interval: 15s
 prometheus_evaluation_interval: 15s
 prometheus_tsdb_retention: 15d
+prometheus_test_files:
+  - host-alerts.test.yml
+  - backup-alerts.test.yml
+  - ups-alerts.test.yml

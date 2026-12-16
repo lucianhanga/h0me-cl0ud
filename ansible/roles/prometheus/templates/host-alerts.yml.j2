@@ -108,6 +108,66 @@ groups:
           summary: "Backup metrics are missing on {{ $labels.hostname }}"
           description: "Prometheus has seen no backup-attempt samples for management host {{ $labels.hostname }} for more than 30 minutes."
           dashboard_url: "http://localhost:3000/d/h0me-backup-health/backup-health"
+
+      - alert: UPSOnBattery
+        expr: h0me_ups_on_battery == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.hostname }} is on UPS battery"
+          description: "The UPS on {{ $labels.hostname }} has reported OB for more than one minute. Verify utility power and prepare for an orderly response."
+          dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+
+      - alert: UPSLowBattery
+        expr: h0me_ups_low_battery == 1
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "UPS battery is low on {{ $labels.hostname }}"
+          description: "The UPS on {{ $labels.hostname }} has reported LB for more than 30 seconds. Prepare the approved ordered-shutdown procedure."
+          dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+
+      - alert: UPSLowRuntime
+        expr: h0me_ups_battery_runtime_seconds >= 0 and h0me_ups_battery_runtime_seconds < 900
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "UPS estimated runtime is low on {{ $labels.hostname }}"
+          description: "UPS-estimated runtime has been below 900 seconds for more than two minutes on {{ $labels.hostname }}. This estimate is not a measured guarantee."
+          dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+
+      - alert: UPSCommunicationStale
+        expr: time() - h0me_ups_last_success_timestamp_seconds > 90
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "UPS telemetry is stale on {{ $labels.hostname }}"
+          description: "Successful UPS collection on {{ $labels.hostname }} has been older than 90 seconds for more than two minutes. Check the NUT driver, server, collector, and USB connection."
+          dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+
+      - alert: UPSOverload
+        expr: h0me_ups_overload == 1
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "UPS overload on {{ $labels.hostname }}"
+          description: "The UPS on {{ $labels.hostname }} has reported OVER for more than 30 seconds. Reduce nonessential load and investigate the power budget."
+          dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+
+      - alert: UPSBatteryReplacement
+        expr: h0me_ups_replace_battery == 1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "UPS battery replacement requested on {{ $labels.hostname }}"
+          description: "The UPS on {{ $labels.hostname }} has reported RB for more than 15 minutes. Schedule battery inspection or replacement."
+          dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
 {% endraw %}
 {% for host in groups['current'] | sort %}
 {% if host in groups['management'] %}
@@ -130,4 +190,19 @@ groups:
           summary: "{{ host }} metrics are missing"
           description: "Prometheus has had no up series for {{ host }} for more than five minutes."
           dashboard_url: "http://localhost:3000/d/h0me-bare-metal-hosts/bare-metal-hosts"
+{% if host in groups['management'] and hostvars[host].get('nut_ups_monitoring', false) %}
+      - alert: UPSMetricsMissing
+        expr: absent(h0me_ups_last_success_timestamp_seconds{hostname="{{ host }}"})
+        for: 5m
+        labels:
+          severity: critical
+          hostname: "{{ host }}"
+          role: "{{ host_role }}"
+          region: "{{ hostvars[host]['region'] }}"
+          availability_zone: "{{ hostvars[host]['availability_zone'] }}"
+        annotations:
+          summary: "UPS telemetry is missing on {{ host }}"
+          description: "Prometheus has had no UPS collection timestamp for {{ host }} for more than five minutes. Check the NUT driver, collector timer, and node exporter."
+          dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+{% endif %}
 {% endfor %}
