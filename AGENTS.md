@@ -10,6 +10,7 @@ h0me-cl0ud is a documentation-first home laboratory for learning how cloud infra
 - `docs/host-onboarding.md`: host identity, topology naming, access, and onboarding rules.
 - `docs/mikrotik-switching.md`: MikroTik discovery, management access, recovery, and switching rules.
 - `docs/local-development-environment.md`: persistent private data, local setup, dongles, and archive backup/recovery.
+- `docs/ups-power-protection.md`: Eaton USB/NUT discovery evidence, safe management, and measured-capacity limitations.
 - `docs/versioning.md`: component versions, release strategy, and lifecycle policy.
 - `docs/documentation-conventions.md`: documentation evidence, safety, links, and SVG requirements.
 - `releases/manifest.yml`: declared cloud release and component versions.
@@ -51,6 +52,7 @@ From `ansible/` for Ansible changes:
 ansible-inventory --graph
 ansible-playbook playbooks/common.yml --syntax-check
 ansible-playbook playbooks/site.yml --syntax-check
+ansible-playbook playbooks/ups.yml --syntax-check
 ansible-playbook playbooks/audit.yml --syntax-check
 ansible-playbook playbooks/switches.yml --syntax-check
 ansible-playbook playbooks/wired-management.yml --syntax-check
@@ -60,7 +62,7 @@ ansible-playbook playbooks/ceph.yml --syntax-check
 ansible-playbook playbooks/ceph-osds.yml --syntax-check
 ansible-playbook playbooks/network-audit.yml --syntax-check
 ansible-playbook playbooks/switch-backup.yml --syntax-check
-ansible-lint playbooks/common.yml playbooks/site.yml playbooks/audit.yml playbooks/switches.yml playbooks/wired-management.yml playbooks/compute-network.yml playbooks/storage-network.yml playbooks/ceph.yml playbooks/ceph-osds.yml playbooks/network-audit.yml playbooks/switch-backup.yml
+ansible-lint playbooks/common.yml playbooks/site.yml playbooks/ups.yml playbooks/audit.yml playbooks/switches.yml playbooks/wired-management.yml playbooks/compute-network.yml playbooks/storage-network.yml playbooks/ceph.yml playbooks/ceph-osds.yml playbooks/network-audit.yml playbooks/switch-backup.yml
 ```
 
 Use existing host validators for provisioning changes and test on one current host before expanding. Never contact planned hosts.

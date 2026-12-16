@@ -1,0 +1,62 @@
+---
+- name: Install NUT discovery packages
+  ansible.builtin.apt:
+    name:
+      - nut-client
+      - nut-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Configure NUT without automatic shutdown monitoring
+  ansible.builtin.template:
+    src: nut.conf.j2
+    dest: /etc/nut/nut.conf
+    owner: root
+    group: nut
+    mode: "0640"
+
+- name: Configure the loopback-only NUT data server
+  ansible.builtin.template:
+    src: upsd.conf.j2
+    dest: /etc/nut/upsd.conf
+    owner: root
+    group: nut
+    mode: "0640"
+  notify: Restart the NUT data server
+
+- name: Grant the NUT driver access to the exact Eaton USB device
+  ansible.builtin.template:
+    src: nut-eaton.rules.j2
+    dest: /etc/udev/rules.d/99-h0me-nut-eaton.rules
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload NUT udev rules
+    - Apply NUT USB permissions
+    - Wait for NUT udev processing
+
+- name: Configure the detected Eaton USB UPS
+  ansible.builtin.template:
+    src: ups.conf.j2
+    dest: /etc/nut/ups.conf
+    owner: root
+    group: nut
+    mode: "0640"
+  notify: Restart the Eaton NUT driver
+
+- name: Keep shutdown monitoring disabled during discovery
+  ansible.builtin.service:
+    name: nut-monitor
+    enabled: false
+    state: stopped
+
+- name: Enable the Eaton driver and loopback data server
+  ansible.builtin.service:
+    name: "{{ item.name }}"
+    enabled: true
+    state: started
+  loop:
+    - name: "nut-driver@{{ nut_ups_name }}"
+    - name: nut-server
