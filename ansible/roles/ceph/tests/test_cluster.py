@@ -191,6 +191,30 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("HEALTH_OK", join)
         self.assertNotIn("_admin", join)
 
+    def test_third_host_is_current_and_joins_without_control_plane_privileges(self):
+        inventory = yaml.safe_load((ANSIBLE / "inventory/hosts.yml").read_text())["all"]["children"]
+        host = inventory["ceph"]["hosts"]["ceph-03"]
+        path = ANSIBLE / "inventory/host_vars/ceph-03.yml"
+        variables = yaml.safe_load(path.read_text()) if path.exists() else {}
+
+        self.assertEqual(host["deployment_status"], "current")
+        self.assertIn("ceph-03", inventory["current"]["hosts"])
+        self.assertNotIn("ceph-03", inventory["planned"]["hosts"])
+        self.assertTrue(variables.get("ceph_join_existing"))
+        self.assertFalse(variables.get("ceph_bootstrap", False))
+        self.assertFalse(variables.get("ceph_manage_pools", False))
+        self.assertNotIn("ceph_pools", variables)
+        self.assertEqual(variables.get("ceph_osd_baseline_osds"), 7)
+        self.assertEqual(variables.get("ceph_osd_expected_cluster_osds"), 9)
+        self.assertEqual(variables.get("ceph_osd_smartctl_type"), "sat")
+        devices = variables.get("ceph_osd_devices", [])
+        self.assertEqual(len(devices), 2)
+        for device, lun in zip(devices, [0, 1]):
+            self.assertEqual(device["path"], f"/dev/disk/by-path/pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:{lun}")
+            self.assertEqual(device["expected_model"], "TOSHIBA MQ01ABD050")
+            self.assertEqual(device["expected_size"], 500107862016)
+            self.assertEqual(device["expected_class"], "hdd")
+
     def load_pool_validator(self):
         path = ANSIBLE / "roles/ceph/files/validate_pool_policy.py"
         self.assertTrue(path.exists())

@@ -99,6 +99,9 @@ end
 unless early_commands.any? { |command| command.to_s.include?("controllers/mirror.py") && command.to_s.include?("has_network") && command.to_s.include?("range(100)") }
   abort_with("early-commands must wait for Subiquity to observe the configured network")
 end
+unless early_commands.any? { |command| command.to_s.include?("controllers.Network.network_event_receiver.probe_default_routes()") && command.to_s.include?("has_default_route") }
+  abort_with("early-commands must refresh Subiquity's default-route state before mirror selection")
+end
 
 primary_mirrors = value_at(autoinstall, "apt", "mirror-selection", "primary")
 valid_mirror = primary_mirrors.is_a?(Array) && primary_mirrors.any? do |mirror|

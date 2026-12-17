@@ -1,0 +1,24 @@
+---
+host_wifi_interface: wlp2s0
+storage_interface: enp1s0
+storage_switch_address: 192.168.10.2
+storage_wifi_interface: wlp2s0
+storage_vlans:
+  10: 192.168.10.15/24
+  30: 192.168.30.214/24
+  40: 192.168.40.214/24
+
+ceph_expected_default_route: "default via 192.168.1.1 dev wlp2s0"
+ceph_join_existing: true
+ceph_osd_baseline_osds: 7
+ceph_osd_expected_cluster_osds: 9
+ceph_osd_smartctl_type: sat
+ceph_osd_devices:
+  - path: /dev/disk/by-path/pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0
+    expected_model: TOSHIBA MQ01ABD050
+    expected_size: 500107862016
+    expected_class: hdd
+  - path: /dev/disk/by-path/pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:1
+    expected_model: TOSHIBA MQ01ABD050
+    expected_size: 500107862016
+    expected_class: hdd

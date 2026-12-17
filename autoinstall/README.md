@@ -357,9 +357,11 @@ The current and planned static addresses are:
 | `cmp-02` | `192.168.1.203` | Planned |
 | `ceph-02` | `192.168.1.205` | Current; installed and verified |
 | `mgmt-02` | `192.168.1.206` | Planned |
-| `ceph-03` | `192.168.1.207` | Planned |
+| `ceph-03` | `192.168.1.207` | Current; installed and verified |
 
 On 2026-12-14, ceph-02's private `user-data` and `meta-data` passed `autoinstall/validate.rb` against the address ledger, and the user completed installation and removed both dongles. `ansible/h0me-host verify ceph-02` then passed every host check, and the common baseline reached zero changes on its repeated apply. Its wired storage networking was validated separately; installation and networking do not make it a Ceph cluster member.
+
+On 2026-12-16, ceph-03's private `user-data` and `meta-data` were created in the shared private archive and passed the same validator. The seed assignment points to those files. ceph-03 subsequently installed and passed the post-install verifier on 2026-12-17; its wired networking, current inventory status, and Ceph onboarding were completed separately. To start from another environment, restore the private archive if one exists, then run `ruby script/bootstrap-local.rb --host ceph-03` and validate the files. Without an archive, customize the newly created private templates before validation. Follow the complete [CIDATA procedure](#2-create-the-cidata-dongle) and verify the actual unattended image's GRUB entries and BIOS/UEFI boot records in the [installer procedure](#3-create-the-unattended-boot-dongle) before writing either dongle.
 
 Ensure these addresses cannot be assigned to another client, either by keeping them outside the FRITZ!Box dynamic DHCP pool or by reserving them. The hosts themselves do not request DHCP leases.
 
@@ -425,7 +427,7 @@ Validate `mgmt-01` completely before reusing the template for other hosts. Wi-Fi
 | `Expected exactly one Wi-Fi interface` appears | The renderer found zero or multiple wireless devices and left the seed unchanged. Check the hardware and `ip-link.log`; support for selecting among multiple wireless devices requires an explicit policy. |
 | `pyroute2.netlink.exceptions.NetlinkDumpInterrupted` appears | Probert crashed while retrieving Wi-Fi scan results after association. Keep the compatibility patch in `early-commands`; it retries the interrupted dump and leaves Netplan/WPA unchanged. |
 | `netplan-wpa-...service` exits with `203/EXEC` | `wpasupplicant` was not installed before Netplan started. Keep `apt-get install --yes wpasupplicant` in `early-commands` so it is installed from the ISO first. |
-| `Package 'iw' has no installation candidate` appears | APT is using only the CD-ROM source; this does not mean the package name is wrong. Check WPA and Wi-Fi association first. If the address arrived just after `has_network False` in the Subiquity debug log, keep the bounded mirror-selection wait in `early-commands` so the archive remains available during post-install package downloads. |
+| `Package 'iw' has no installation candidate` appears | APT is using only the CD-ROM source; this does not mean the package name is wrong. Check WPA and Wi-Fi association first. If `has_network False` and `Skipping mirror check since network is not available` appear in the Subiquity debug log, use the updated `early-commands` that call `probe_default_routes()` before mirror selection, replace the seed's `user-data`, and verify it. The route probe prevents a stale route-watch flag from suppressing archive downloads. |
 | `/target/etc/apt/sources.list` contains only `file:///cdrom` despite working ping | Subiquity skipped mirror detection while Wi-Fi was not ready. Keep the explicit `apt.mirror-selection` archive entry so the target also uses the Ubuntu archive. |
 | `netplan apply` returns exit status 1 | Let the installer finish its error handler, then inspect `installer-logs` on the `CIDATA` dongle as described below. Do not guess from the exit status alone. |
 | SSH fails after installation | Use the monitor and local recovery account to check `ip -br addr`, `ip route`, and `sudo netplan status`. Check Wi-Fi credentials, chipset support, and address conflicts. |
