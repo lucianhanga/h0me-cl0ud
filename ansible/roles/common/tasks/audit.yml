@@ -23,6 +23,21 @@
     - smartmontools
     - unattended-upgrades
 
+- name: Read unsupported openipmi service state  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl show openipmi.service --property=ActiveState --property=SubState --property=UnitFileState --property=Result
+  register: common_openipmi_state
+  changed_when: false
+  when: not common_openipmi_supported | bool
+
+- name: Check unsupported openipmi service state
+  ansible.builtin.assert:
+    that:
+      - "'ActiveState=inactive' in common_openipmi_state.stdout_lines"
+      - "'UnitFileState=masked' in common_openipmi_state.stdout_lines"
+      - "'Result=success' in common_openipmi_state.stdout_lines"
+    fail_msg: "Unsupported openipmi.service is not inactive and masked with its failure cleared"
+  when: not common_openipmi_supported | bool
+
 # Read-only state query; starting a stopped one-shot service would change the host.
 - name: Check sysstat service state  # noqa: command-instead-of-module
   ansible.builtin.command: systemctl is-active sysstat

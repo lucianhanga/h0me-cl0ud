@@ -1,4 +1,5 @@
 ---
+common_openipmi_supported: false
 host_wifi_interface: wlp3s0
 wired_management_interface: enp2s0
 wired_management_vlan_id: 10
