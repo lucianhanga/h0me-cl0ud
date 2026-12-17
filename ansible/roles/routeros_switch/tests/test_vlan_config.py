@@ -48,7 +48,7 @@ class RouterOSSwitchConfigTest(unittest.TestCase):
 
     def test_all_unassigned_interfaces_are_disabled(self):
         disabled = load_yaml("ansible/inventory/group_vars/switches.yml")["routeros_disabled_interfaces"]
-        expected = [f"ether{number}" for number in range(3, 24) if number not in (9, 17, 18)] + ["sfp-sfpplus1", "sfp-sfpplus2"]
+        expected = [f"ether{number}" for number in range(3, 24) if number not in (9, 17, 18, 19)] + ["sfp-sfpplus1", "sfp-sfpplus2"]
         self.assertEqual(disabled, expected)
 
     def test_oob_port_is_independent_of_the_vlan_bridge(self):
@@ -67,7 +67,7 @@ class RouterOSSwitchConfigTest(unittest.TestCase):
 
     def test_active_port_set_matches_current_assignments(self):
         active = load_yaml("ansible/inventory/group_vars/switches.yml")["routeros_bridge_ports"]
-        self.assertEqual([port["interface"] for port in active], ["ether2", "ether9", "ether17", "ether18", "ether24"])
+        self.assertEqual([port["interface"] for port in active], ["ether2", "ether9", "ether17", "ether18", "ether19", "ether24"])
 
     def test_filtering_is_guarded_by_default(self):
         defaults = load_yaml("ansible/roles/routeros_switch/defaults/main.yml")

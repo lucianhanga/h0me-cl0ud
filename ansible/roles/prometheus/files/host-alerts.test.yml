@@ -171,6 +171,10 @@ tests:
         values: '1x5'
       - series: 'up{job="node",hostname="ceph-01"}'
         values: '1x5'
+      - series: 'up{job="node",hostname="ceph-02"}'
+        values: '1x5'
+      - series: 'up{job="node",hostname="ceph-03"}'
+        values: '1x5'
     alert_rule_test:
       - eval_time: 4m
         alertname: HostMetricsMissing
