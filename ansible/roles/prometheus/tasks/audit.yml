@@ -110,6 +110,38 @@
     fail_msg: "A Prometheus target has incorrect inventory labels"
   loop: "{{ prometheus_node_targets }}"
 
+- name: Select the Ceph target
+  when: hostvars['ceph-01']['ceph_observability_enabled'] | bool
+  ansible.builtin.set_fact:
+    prometheus_ceph_targets: >-
+      {{ prometheus_targets.json.data.activeTargets | default([]) |
+         selectattr('labels.job', 'equalto', 'ceph') | list }}
+
+- name: Require one healthy Ceph target
+  when: hostvars['ceph-01']['ceph_observability_enabled'] | bool
+  ansible.builtin.assert:
+    that:
+      - prometheus_ceph_targets | length == 1
+      - prometheus_ceph_targets[0].health == "up"
+    fail_msg: "The Ceph MGR target is missing or unhealthy"
+
+- name: Query live Ceph scrape health
+  when: hostvars['ceph-01']['ceph_observability_enabled'] | bool
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/query?query=up%7Bjob%3D%22ceph%22%7D"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_ceph_samples
+
+- name: Require a healthy live Ceph scrape
+  when: hostvars['ceph-01']['ceph_observability_enabled'] | bool
+  ansible.builtin.assert:
+    that:
+      - prometheus_ceph_samples.json.data.result | length == 1
+      - prometheus_ceph_samples.json.data.result[0].value[1] == "1"
+    fail_msg: "Prometheus does not report a healthy live Ceph scrape"
+
 - name: Validate the effective Prometheus configuration
   ansible.builtin.command: promtool check config /etc/prometheus/prometheus.yml
   register: prometheus_config_check
