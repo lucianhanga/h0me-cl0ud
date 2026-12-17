@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="800" viewBox="0 0 1440 800" role="img" aria-labelledby="title description">
   <title id="title">h0me-cl0ud geographic topology</title>
-  <desc id="description">Munich is the current region de-muc-1 with simulated availability zone de-muc-1a. Current equipment comprises four hosts—mgmt-01 for management, cmp-01 for compute, and ceph-01 plus ceph-02 for Ceph—and the sw-01 CRS326 switch. Planned Munich hosts are mgmt-02, cmp-02, and ceph-03. Timișoara is the planned region ro-tsr-1 with simulated availability zone ro-tsr-1a and no deployed hosts.</desc>
+  <desc id="description">Munich is the current region de-muc-1 with simulated availability zone de-muc-1a. Current equipment comprises five hosts—mgmt-01 for management, cmp-01 for compute, and ceph-01, ceph-02, plus ceph-03 for Ceph—and the sw-01 CRS326 switch. Planned Munich hosts are mgmt-02 and cmp-02. Timișoara is the planned region ro-tsr-1 with simulated availability zone ro-tsr-1a and no deployed hosts.</desc>
   <defs>
     <radialGradient id="backdrop" cx="50%" cy="0%" r="85%">
       <stop offset="0%" stop-color="#e4eefb"/>
@@ -44,7 +44,7 @@
 
   <rect x="1132" y="64" width="228" height="76" rx="16" fill="#ffffff" stroke="#d3dfec"/>
   <text x="1160" y="94" class="summary">2 regions · 2 zones</text>
-  <text x="1160" y="119" class="summary-muted">4 current hosts · 1 switch</text>
+  <text x="1160" y="119" class="summary-muted">5 current hosts · 1 switch</text>
 
   <rect x="80" y="184" width="620" height="484" rx="24" fill="url(#munich-card)" stroke="#c2d3e5" stroke-width="1.5"/>
   <path d="M104 184h572" stroke="#23b985" stroke-width="5" stroke-linecap="round"/>
@@ -86,8 +86,8 @@
   <text x="276" y="610" class="host">ceph-01</text>
   <rect x="382" y="586" width="112" height="36" rx="8" fill="#eee9f7"/>
   <text x="398" y="610" class="host">ceph-02</text>
-  <rect x="504" y="586" width="112" height="36" rx="8" fill="#fffaf0" stroke="#d39b3e" stroke-dasharray="4 3"/>
-  <text x="520" y="610" class="host planned-host">ceph-03</text>
+  <rect x="504" y="586" width="112" height="36" rx="8" fill="#eee9f7"/>
+  <text x="520" y="610" class="host">ceph-03</text>
   <text x="668" y="647" text-anchor="end" class="note">Filled = current · outlined = planned</text>
 
   <rect x="740" y="184" width="620" height="484" rx="24" fill="url(#timisoara-card)" stroke="#ded5c2" stroke-width="1.5"/>

@@ -191,6 +191,23 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("HEALTH_OK", join)
         self.assertNotIn("_admin", join)
 
+    def test_third_host_is_current_and_joins_without_control_plane_privileges(self):
+        inventory = yaml.safe_load((ANSIBLE / "inventory/hosts.yml").read_text())["all"]["children"]
+        host = inventory["ceph"]["hosts"]["ceph-03"]
+        path = ANSIBLE / "inventory/host_vars/ceph-03.yml"
+        variables = yaml.safe_load(path.read_text()) if path.exists() else {}
+
+        self.assertEqual(host["deployment_status"], "current")
+        self.assertIn("ceph-03", inventory["current"]["hosts"])
+        self.assertNotIn("ceph-03", inventory["planned"]["hosts"])
+        self.assertTrue(variables.get("ceph_join_existing"))
+        self.assertFalse(variables.get("ceph_bootstrap", False))
+        self.assertFalse(variables.get("ceph_manage_pools", False))
+        self.assertNotIn("ceph_pools", variables)
+        self.assertNotIn("ceph_osd_devices", variables)
+        self.assertNotIn("ceph_osd_baseline_osds", variables)
+        self.assertNotIn("ceph_osd_expected_cluster_osds", variables)
+
     def load_pool_validator(self):
         path = ANSIBLE / "roles/ceph/files/validate_pool_policy.py"
         self.assertTrue(path.exists())

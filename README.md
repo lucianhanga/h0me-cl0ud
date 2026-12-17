@@ -41,7 +41,7 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [MikroTik switching](docs/mikrotik-switching.md) — CRS326 discovery, secure management bootstrap, recovery, and the direction for VLAN automation.
 - [Offline wired-network validation](docs/network-validation.md) — read-only host and RouterOS management, storage, isolation, and offline-route checks.
 - [Switch backup and recovery](docs/switch-backup-recovery.md) — private exports, encrypted backups, import dry-runs, retention, and restore limitations.
-- [Ceph cluster architecture and operations](docs/ceph-cluster.md) — current two-host cephadm cluster, guarded OSD initialization, device-class pools, health operations, and safe host expansion.
+- [Ceph cluster architecture and operations](docs/ceph-cluster.md) — three registered cephadm hosts with OSDs on two, guarded OSD initialization, device-class pools, health operations, and safe host expansion.
 - [Ceph storage discovery](docs/ceph-storage-discovery.md) — historical read-only assessment of the earlier, rejected two-disk set.
 - [Local development environment](docs/local-development-environment.md) — persistent private data, idempotent setup, autoinstall dongles, archive backup/restore, and deployment commands.
 - [Versioning and component lifecycle](docs/versioning.md) — component versions, immutable cloud releases, upgrade strategies, and retirement rules.
@@ -56,10 +56,10 @@ Hostnames retain the stable `<role>-<ordinal>` form. Regions use `<country>-<sit
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/cloud-topology-dark.svg">
-  <img src="docs/images/cloud-topology-light.svg" alt="Cloud topology. Current Munich hosts: mgmt-01, cmp-01, ceph-01, and ceph-02. Planned Munich hosts: mgmt-02, cmp-02, and ceph-03. Timișoara is a planned region.">
+  <img src="docs/images/cloud-topology-light.svg" alt="Cloud topology. Current Munich hosts: mgmt-01, cmp-01, ceph-01, ceph-02, and ceph-03. Planned Munich hosts: mgmt-02 and cmp-02. Timișoara is a planned region.">
 </picture>
 
-Munich currently uses `de-muc-1` and simulated zone `de-muc-1a`. Current hosts are `mgmt-01` (management), `cmp-01` (compute), `ceph-01` (Ceph), and `ceph-02` (Ceph cluster member). Planned Munich hosts are `mgmt-02`, `cmp-02`, and `ceph-03`; outlined chips in the diagram mark them as planned. Timișoara is planned as `ro-tsr-1`, initially `ro-tsr-1a`, with no hosts deployed yet. Region and zone labels organize the laboratory; they do not by themselves create independent failure domains. See [Host onboarding](docs/host-onboarding.md#host-and-topology-naming) for the naming rules.
+Munich currently uses `de-muc-1` and simulated zone `de-muc-1a`. Current hosts are `mgmt-01` (management), `cmp-01` (compute), and registered Ceph hosts `ceph-01`, `ceph-02`, and `ceph-03`. Planned Munich hosts are `mgmt-02` and `cmp-02`; outlined chips in the diagram mark them as planned. Timișoara is planned as `ro-tsr-1`, initially `ro-tsr-1a`, with no hosts deployed yet. Region and zone labels organize the laboratory; they do not by themselves create independent failure domains. See [Host onboarding](docs/host-onboarding.md#host-and-topology-naming) for the naming rules.
 
 ## Development workflow
 

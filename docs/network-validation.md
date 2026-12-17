@@ -15,13 +15,13 @@ The playbook targets only `current` hosts and switch inventory entries whose `de
 
 ## Host checks
 
-For `mgmt-01`, `cmp-01`, `ceph-01`, and `ceph-02`, the audit verifies:
+For `mgmt-01`, `cmp-01`, `ceph-01`, `ceph-02`, and `ceph-03`, the audit verifies:
 
 - exactly one IPv4 default route in the main routing table, through the expected Wi-Fi interface and `192.168.1.1`;
 - exact IPv4 address sets on every assigned wired VLAN interface;
 - switch management at `192.168.10.2`;
-- management connectivity from `mgmt-01` to `192.168.10.12`, `192.168.10.13`, and `192.168.10.14`;
-- storage-client connectivity from `192.168.30.211` to both `192.168.30.212` and `192.168.30.213`, and from both storage hosts back to the compute host;
+- management connectivity from `mgmt-01` to `192.168.10.12`, `192.168.10.13`, `192.168.10.14`, and `192.168.10.15`;
+- storage-client connectivity from `192.168.30.211` to `192.168.30.212`, `192.168.30.213`, and `192.168.30.214`, and from each storage host back to the compute host;
 - no `enp2s0.30` interface on `mgmt-01`; and
 - no `enp1s0.40` interface on `cmp-01`.
 
@@ -40,7 +40,7 @@ If a future gateway intentionally adds a switch default route, review and change
 
 ## Validated result
 
-The audit passed on 2026-12-14 with zero changes:
+The audit passed on 2026-12-17 with zero changes:
 
 | Target | Result |
 | --- | --- |
@@ -48,6 +48,7 @@ The audit passed on 2026-12-14 with zero changes:
 | `cmp-01` | PASS |
 | `ceph-01` | PASS |
 | `ceph-02` | PASS |
+| `ceph-03` | PASS |
 | `sw-01` | PASS |
 
 ## Isolation-test limitation
