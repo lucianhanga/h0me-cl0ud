@@ -18,7 +18,6 @@ def require_unique(values, label):
 
 def validate(document):
     metadata = document["metadata"]
-    baseline_hostname = document["baseline_hostname"]
     target_hostname = document["target_hostname"]
     baseline_devices = document["baseline_devices"]
     target_devices = document["target_devices"]
@@ -35,7 +34,7 @@ def validate(document):
 
     baseline_ids = []
     for device in baseline_devices:
-        matches = matching_ids(metadata, baseline_hostname, device["path"])
+        matches = matching_ids(metadata, device["hostname"], device["path"])
         if len(matches) != 1:
             raise ValueError("each original baseline device must have exactly one OSD")
         baseline_ids.extend(matches)

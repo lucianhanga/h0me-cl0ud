@@ -21,10 +21,10 @@ Regions use `<country>-<site>-<deployment-number>`; availability zones append a 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/cloud-topology-dark.svg">
-  <img src="images/cloud-topology-light.svg" alt="Current Munich hosts are mgmt-01, cmp-01, ceph-01, and ceph-02. Planned Munich hosts are mgmt-02, cmp-02, and ceph-03. Timișoara is a planned region.">
+  <img src="images/cloud-topology-light.svg" alt="Current Munich hosts are mgmt-01, cmp-01, ceph-01, ceph-02, and ceph-03. Planned Munich hosts are mgmt-02 and cmp-02. Timișoara is a planned region.">
 </picture>
 
-The diagram distinguishes current hosts (`mgmt-01`, `cmp-01`, `ceph-01`, and `ceph-02`) from planned Munich hosts (`mgmt-02`, `cmp-02`, and `ceph-03`) and shows the planned second location. It does not imply independent availability zones or regions beyond the laboratory's actual physical and operational isolation.
+The diagram distinguishes current hosts (`mgmt-01`, `cmp-01`, `ceph-01`, `ceph-02`, and `ceph-03`) from planned Munich hosts (`mgmt-02` and `cmp-02`) and shows the planned second location. It does not imply independent availability zones or regions beyond the laboratory's actual physical and operational isolation.
 
 A second independent deployment at the same site increments the deployment number, such as `de-muc-2`. Additional zones use successive letters, such as `de-muc-1b`. Availability zones are simulated until their required physical and operational independence exists.
 
@@ -94,7 +94,7 @@ The initial connectivity requirements are:
 
 This table describes logical requirements, not a final VLAN allocation. A traffic domain does not automatically require a dedicated VLAN, and metrics traffic does not necessarily require its own network.
 
-The initial CRS326 assignments are VLAN 10 for management and metrics on dedicated subnet `192.168.10.0/24`, VLAN 20 for tenant overlay, VLAN 30 for storage client, VLAN 40 for storage cluster, and VLAN 50 for compute migration. `mgmt-01` uses `enp2s0.10` with `192.168.10.11/24` on switch `ether2`; `cmp-01` uses `enp1s0.10`, `.20`, `.30`, and `.50` with `192.168.10.12`, `192.168.20.211`, `192.168.30.211`, and `192.168.50.211` on switch `ether9`; `ceph-01` uses `enp2s0.10`, `.30`, and `.40` with `192.168.10.13`, `192.168.30.212`, and `192.168.40.212` on switch `ether17`. All hosts retain their Wi-Fi addresses and default routes as recovery paths. The full switch and connection design is recorded in [MikroTik switching](mikrotik-switching.md).
+The initial CRS326 assignments are VLAN 10 for management and metrics on dedicated subnet `192.168.10.0/24`, VLAN 20 for tenant overlay, VLAN 30 for storage client, VLAN 40 for storage cluster, and VLAN 50 for compute migration. `mgmt-01` uses `enp2s0.10` with `192.168.10.11/24` on switch `ether2`; `cmp-01` uses `enp1s0.10`, `.20`, `.30`, and `.50` with `192.168.10.12`, `192.168.20.211`, `192.168.30.211`, and `192.168.50.211` on switch `ether9`; `ceph-01` uses `enp2s0.10`, `.30`, and `.40` with `192.168.10.13`, `192.168.30.212`, and `192.168.40.212` on switch `ether17`; `ceph-02` uses `enp1s0` with `192.168.10.14/24`, `192.168.30.213/24`, and `192.168.40.213/24` on `ether18`; `ceph-03` uses `enp1s0` with `192.168.10.15/24`, `192.168.30.214/24`, and `192.168.40.214/24` on `ether19`. All hosts retain their Wi-Fi addresses and default routes as recovery paths. The full switch and connection design is recorded in [MikroTik switching](mikrotik-switching.md).
 
 After this networking baseline is verified, Ceph hosts use the guarded cephadm prerequisites, control-plane, and OSD initialization process in [Ceph cluster architecture and operations](ceph-cluster.md). New storage hosts must become current through the normal onboarding process before any contact and require separate disk discovery and destructive approval.
 

@@ -22,8 +22,10 @@ class CephOsdSafetyTest(unittest.TestCase):
         self.assertLess(self.tasks_text.index('"initialize-" + inventory_hostname + "-approved"'), self.tasks_text.index("readlink"))
 
     def test_every_device_is_reconfirmed_before_destruction(self):
-        for required in ["expected_model", "expected_size", "smartctl --json=c", "model_name", "lsblk", "MOUNTPOINT", "/dev/sda", "readlink", "-usb-"]:
+        for required in ["expected_model", "expected_size", "smartctl -d {{ ceph_osd_smartctl_type }} --json=c", "model_name", "lsblk", "MOUNTPOINT", "/dev/sda", "readlink", "-usb-"]:
             self.assertIn(required, self.tasks_text)
+        self.assertEqual(self.tasks_text.count("smartctl -d {{ ceph_osd_smartctl_type }} --json=c"), 2)
+        self.assertEqual(self.defaults["ceph_osd_smartctl_type"], "auto")
         self.assertIn("/dev/disk/by-path/", self.tasks_text)
         self.assertLess(self.tasks_text.index("expected_model"), self.tasks_text.index("ceph orch device zap"))
         self.assertIn("ceph_osd_current_real_device", self.tasks_text)
@@ -83,6 +85,9 @@ class CephOsdSafetyTest(unittest.TestCase):
         self.assertIn("ceph orch host ls --format json", self.tasks_text)
         self.assertIn("ceph_osd_baseline_osds", self.tasks_text)
         self.assertIn("ceph_osd_expected_cluster_osds", self.tasks_text)
+        self.assertIn("ceph_osd_baseline_devices", self.tasks_text)
+        self.assertIn("hostvars[item]['ceph_osd_devices']", self.tasks_text)
+        self.assertNotIn('baseline_hostname: ceph-01', self.tasks_text)
         self.assertIn('cmd: "{{ role_path }}/files/validate_osd_inventory.py"', self.tasks_text)
         self.assertNotIn("ansible.builtin.script", self.tasks_text)
         self.assertIn("ansible_become: false", self.tasks_text)
@@ -127,13 +132,27 @@ class CephOsdSafetyTest(unittest.TestCase):
                 {"id": index, "hostname": "ceph-01", "device_paths": f"sda={path}"}
                 for index, path in enumerate(baseline_paths)
             ],
-            "baseline_hostname": "ceph-01",
-            "baseline_devices": [{"path": path} for path in baseline_paths],
+            "baseline_devices": [{"hostname": "ceph-01", "path": path} for path in baseline_paths],
             "target_hostname": "ceph-02",
             "target_devices": [{"path": target_path}],
             "baseline_osds": 3,
             "expected_cluster_osds": 4,
         }
+
+    def test_inventory_validator_supports_multiple_existing_hosts(self):
+        validator = self.load_inventory_validator()
+        document = self.inventory_document()
+        document["baseline_devices"].append({"hostname": "ceph-02", "path": "/dev/disk/by-path/second-host"})
+        document["baseline_osds"] = 4
+        document["expected_cluster_osds"] = 5
+        document["metadata"].append({"id": 3, "hostname": "ceph-02", "device_paths": "sdb=/dev/disk/by-path/second-host"})
+
+        self.assertEqual(validator.validate(document), {"baseline": 4, "registered_targets": 0})
+
+        wrong_host = self.inventory_document()
+        wrong_host["baseline_devices"][0]["hostname"] = "ceph-02"
+        with self.assertRaises(ValueError):
+            validator.validate(wrong_host)
 
     def test_inventory_validator_accepts_only_exact_baseline_and_approved_sets(self):
         validator = self.load_inventory_validator()
