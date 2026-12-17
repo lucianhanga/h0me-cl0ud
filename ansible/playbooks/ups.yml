@@ -5,3 +5,20 @@
   become: true
   roles:
     - nut
+
+- name: Evaluate UPS power alerts on management hosts
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  vars:
+    prometheus_test_files:
+      - ups-alerts.test.yml
+  roles:
+    - prometheus
+
+- name: Visualize UPS health on management hosts
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - grafana

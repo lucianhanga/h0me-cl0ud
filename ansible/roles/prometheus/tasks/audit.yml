@@ -148,6 +148,13 @@
       - MonitoringBackupFailed
       - MonitoringBackupStale
       - MonitoringBackupMetricsMissing
+      - UPSOnBattery
+      - UPSLowBattery
+      - UPSLowRuntime
+      - UPSCommunicationStale
+      - UPSOverload
+      - UPSBatteryReplacement
+      - UPSMetricsMissing
   ansible.builtin.assert:
     that: prometheus_expected_alerts | difference(prometheus_alert_rule_names) | length == 0
     fail_msg: "One or more baseline alert rules are not loaded"
@@ -220,6 +227,11 @@
 - name: Run the synthetic backup alert tests during the audit
   ansible.builtin.command: promtool test rules /etc/prometheus/tests/backup-alerts.test.yml
   register: prometheus_audit_backup_rule_tests
+  changed_when: false
+
+- name: Run the synthetic UPS alert tests during the audit
+  ansible.builtin.command: promtool test rules /etc/prometheus/tests/ups-alerts.test.yml
+  register: prometheus_audit_ups_rule_tests
   changed_when: false
 
 - name: Run the availability SLI tests during the audit

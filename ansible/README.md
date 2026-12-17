@@ -40,7 +40,7 @@ No private key, Wi-Fi passphrase, sudo password, or other secret is stored in th
 
 ## UPS discovery on management hosts
 
-The `nut` role installs and configures read-only Eaton 5E700UD discovery on `management:&current`. It starts the USB driver and loopback-only NUT data server, but keeps `nut-monitor` stopped and disabled; no automatic shutdown is active. Use `ansible-playbook playbooks/ups.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin` for the focused apply. The role also runs during `site.yml` management onboarding, and `audit.yml` includes read/list-only UPS checks. See [UPS power protection](../docs/ups-power-protection.md) for verified telemetry and unmeasured load/runtime limitations.
+The `nut` role installs and configures read-only Eaton 5E700UD discovery on `management:&current`. It starts the USB driver and loopback-only NUT data server, but keeps `nut-monitor` stopped and disabled; no automatic shutdown is active. A hardened 15-second collector exports allowlisted UPS metrics through node exporter's existing textfile collector. The focused `ansible-playbook playbooks/ups.yml --limit mgmt-01 --private-key ~/.ssh/h0me_cloud_admin` command applies NUT, Prometheus, and Grafana, including the **UPS power health** dashboard and seven synthetic-tested UPS alerts. The focused play selects only the UPS synthetic suite; normal site/audit runs retain all host, backup, UPS, and availability tests. The NUT role also runs during `site.yml` management onboarding, and `audit.yml` includes telemetry, metric-content, Prometheus-scrape, and dashboard checks. See [UPS power protection](../docs/ups-power-protection.md) for access, metric semantics, and unmeasured runtime limitations.
 
 ## MikroTik switch management
 

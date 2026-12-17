@@ -69,6 +69,57 @@ The read-only UPS audit is included in `audit.yml`:
 
 It reads telemetry with `upsc` and lists writable settings and commands with `upsrw -l` and `upscmd -l`. It does not set values or execute UPS commands.
 
+## Prometheus metrics and Grafana dashboard
+
+Ticket #77 adds a Python collector at `/usr/local/sbin/h0me-ups-metrics`. A hardened oneshot service runs after installation and every 15 seconds through `h0me-ups-metrics.timer`. It invokes `upsc` with a ten-second timeout, parses only a fixed allowlist, and atomically replaces `/var/lib/h0me-cl0ud/metrics/ups.prom`. Node exporter exposes that file through its existing textfile collector; no new listener or exporter service is exposed.
+
+Exported measurements include:
+
+- `h0me_ups_battery_charge_percent` and `h0me_ups_battery_runtime_seconds`;
+- `h0me_ups_load_percent`, `h0me_ups_power_watts` and `h0me_ups_output_power_watts` when supported, and `h0me_ups_power_nominal_volt_amperes`;
+- `h0me_ups_input_voltage_volts`, `h0me_ups_output_voltage_volts`, and `h0me_ups_output_frequency_hertz`;
+- boolean `h0me_ups_line_power`, `on_battery`, `low_battery`, `charging`, `discharging`, `replace_battery`, `overload`, `off`, and `bypass` states; and
+- `h0me_ups_collection_success` plus `h0me_ups_last_success_timestamp_seconds` for scrape and staleness checks.
+
+Unsupported values are omitted. Missing status or malformed/non-finite numbers reject the collection, and the previous valid file remains in place. The last-success timestamp therefore becomes stale instead of presenting an invented healthy result. Credentials, serial numbers, and unrelated identifiers are never exported. Live verification confirmed the textfile, node exporter, Prometheus, Grafana data source, and provisioned dashboard path.
+
+Start the existing tunnels from `ansible/`:
+
+```bash
+./h0me-host tunnel
+```
+
+Open **http://localhost:3000/d/h0me-ups-health/ups-power-health**. The **UPS power health** dashboard contains utility/battery/low-battery text tiles, charge, estimated runtime, load, real power, collection age, voltage/frequency history, and power-state history. Host, region, and availability-zone selectors follow the inventory labels. Runtime remains explicitly labelled as an estimate.
+
+![UPS power health dashboard showing online utility power, battery state and charge, estimated runtime, load, collection age, real power, and voltage, frequency, and power-state history.](images/grafana-ups-health-screenshot.png)
+
+NUT logs remain available through `journalctl`; Prometheus does not store those log messages. Centralized Loki/Alloy log collection remains a separate logging topic.
+
+## Power alerts
+
+Ticket #78 adds seven Prometheus rules. Every alert links to the UPS dashboard, and every rule has a synthetic promtool scenario for timing, firing, and recovery or missing data. No real power event is required for validation.
+
+| Alert | Condition | Duration | Severity | Response |
+| --- | --- | --- | --- | --- |
+| `UPSOnBattery` | `h0me_ups_on_battery == 1` | 1 minute | Warning | Verify utility power and prepare an orderly response. |
+| `UPSLowBattery` | `h0me_ups_low_battery == 1` | 30 seconds | Critical | Prepare the approved ordered-shutdown procedure once it exists. |
+| `UPSLowRuntime` | Estimated runtime is at least zero and below 900 seconds | 2 minutes | Warning | Check the dashboard and actual load; the estimate is not a measured guarantee. |
+| `UPSCommunicationStale` | Last successful collection is older than 90 seconds | 2 minutes | Critical | Check USB, the NUT driver/server, the collector service, and its journal. |
+| `UPSOverload` | `h0me_ups_overload == 1` | 30 seconds | Critical | Reduce nonessential load and investigate the power budget. |
+| `UPSBatteryReplacement` | `h0me_ups_replace_battery == 1` | 15 minutes | Warning | Schedule battery inspection or replacement. |
+| `UPSMetricsMissing` | No UPS collection timestamp exists for `mgmt-01` | 5 minutes | Critical | Check the collector timer, NUT driver, node exporter, and Prometheus target. |
+
+The low-runtime threshold is an initial warning boundary, not a validated shutdown margin. Ticket #73 must still measure representative load/runtime, and later tickets must select final shutdown thresholds. The existing Alertmanager `null` receiver remains unchanged: no external notification is sent.
+
+View rules through **http://localhost:9090/classic/alerts**, **http://localhost:9093**, or **http://localhost:3000/alerting** after starting `./h0me-host tunnel`. To run only the synthetic UPS suite on the management host:
+
+```bash
+ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
+  'sudo promtool test rules /etc/prometheus/tests/ups-alerts.test.yml'
+```
+
+Expected result: `SUCCESS`.
+
 ## Writable settings observed
 
 The following list was read without changing values:

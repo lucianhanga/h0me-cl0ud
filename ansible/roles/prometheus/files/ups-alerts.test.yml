@@ -1,0 +1,175 @@
+rule_files:
+  - /etc/prometheus/rules/host.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: UPSOnBattery waits one minute and recovers
+    interval: 1m
+    input_series:
+      - series: 'h0me_ups_on_battery{job="node",hostname="mgmt-01"}'
+        values: '0 1 1 1 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: UPSOnBattery
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: UPSOnBattery
+        exp_alerts:
+          - exp_labels:
+              hostname: mgmt-01
+              job: node
+              severity: warning
+            exp_annotations:
+              summary: "mgmt-01 is on UPS battery"
+              description: "The UPS on mgmt-01 has reported OB for more than one minute. Verify utility power and prepare for an orderly response."
+              dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+      - eval_time: 4m
+        alertname: UPSOnBattery
+        exp_alerts: []
+
+  - name: UPSLowBattery fires promptly and recovers
+    interval: 15s
+    input_series:
+      - series: 'h0me_ups_low_battery{job="node",hostname="mgmt-01"}'
+        values: '0 1 1 1 0 0'
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: UPSLowBattery
+        exp_alerts: []
+      - eval_time: 45s
+        alertname: UPSLowBattery
+        exp_alerts:
+          - exp_labels:
+              hostname: mgmt-01
+              job: node
+              severity: critical
+            exp_annotations:
+              summary: "UPS battery is low on mgmt-01"
+              description: "The UPS on mgmt-01 has reported LB for more than 30 seconds. Prepare the approved ordered-shutdown procedure."
+              dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+      - eval_time: 60s
+        alertname: UPSLowBattery
+        exp_alerts: []
+
+  - name: UPSLowRuntime waits two minutes and recovers
+    interval: 1m
+    input_series:
+      - series: 'h0me_ups_battery_runtime_seconds{job="node",hostname="mgmt-01"}'
+        values: '1200 600 600 600 1200 1200'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: UPSLowRuntime
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: UPSLowRuntime
+        exp_alerts:
+          - exp_labels:
+              hostname: mgmt-01
+              job: node
+              severity: warning
+            exp_annotations:
+              summary: "UPS estimated runtime is low on mgmt-01"
+              description: "UPS-estimated runtime has been below 900 seconds for more than two minutes on mgmt-01. This estimate is not a measured guarantee."
+              dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+      - eval_time: 5m
+        alertname: UPSLowRuntime
+        exp_alerts: []
+
+  - name: UPSCommunicationStale detects old collection and recovers
+    interval: 30s
+    input_series:
+      - series: 'h0me_ups_last_success_timestamp_seconds{job="node",hostname="mgmt-01"}'
+        values: '0x8 270x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: UPSCommunicationStale
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: UPSCommunicationStale
+        exp_alerts:
+          - exp_labels:
+              hostname: mgmt-01
+              job: node
+              severity: critical
+            exp_annotations:
+              summary: "UPS telemetry is stale on mgmt-01"
+              description: "Successful UPS collection on mgmt-01 has been older than 90 seconds for more than two minutes. Check the NUT driver, server, collector, and USB connection."
+              dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+      - eval_time: 5m
+        alertname: UPSCommunicationStale
+        exp_alerts: []
+
+  - name: UPSOverload fires promptly and recovers
+    interval: 15s
+    input_series:
+      - series: 'h0me_ups_overload{job="node",hostname="mgmt-01"}'
+        values: '0 1 1 1 0 0'
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: UPSOverload
+        exp_alerts: []
+      - eval_time: 45s
+        alertname: UPSOverload
+        exp_alerts:
+          - exp_labels:
+              hostname: mgmt-01
+              job: node
+              severity: critical
+            exp_annotations:
+              summary: "UPS overload on mgmt-01"
+              description: "The UPS on mgmt-01 has reported OVER for more than 30 seconds. Reduce nonessential load and investigate the power budget."
+              dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+      - eval_time: 60s
+        alertname: UPSOverload
+        exp_alerts: []
+
+  - name: UPSBatteryReplacement waits fifteen minutes and recovers
+    interval: 1m
+    input_series:
+      - series: 'h0me_ups_replace_battery{job="node",hostname="mgmt-01"}'
+        values: '0 1x15 0 0'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: UPSBatteryReplacement
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: UPSBatteryReplacement
+        exp_alerts:
+          - exp_labels:
+              hostname: mgmt-01
+              job: node
+              severity: warning
+            exp_annotations:
+              summary: "UPS battery replacement requested on mgmt-01"
+              description: "The UPS on mgmt-01 has reported RB for more than 15 minutes. Schedule battery inspection or replacement."
+              dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+      - eval_time: 17m
+        alertname: UPSBatteryReplacement
+        exp_alerts: []
+
+  - name: UPSMetricsMissing detects absent and restored telemetry
+    interval: 1m
+    input_series:
+      - series: 'h0me_ups_last_success_timestamp_seconds{hostname="mgmt-01"}'
+        values: '_x7 600 600'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: UPSMetricsMissing
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: UPSMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              hostname: mgmt-01
+              role: management
+              region: de-muc-1
+              availability_zone: de-muc-1a
+              severity: critical
+            exp_annotations:
+              summary: "UPS telemetry is missing on mgmt-01"
+              description: "Prometheus has had no UPS collection timestamp for mgmt-01 for more than five minutes. Check the NUT driver, collector timer, and node exporter."
+              dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
+      - eval_time: 8m
+        alertname: UPSMetricsMissing
+        exp_alerts: []
