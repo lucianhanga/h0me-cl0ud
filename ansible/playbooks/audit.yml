@@ -4,11 +4,11 @@
   remote_user: cloudadmin
   become: true
   gather_facts: true
-  vars_files:
-    - ../roles/common/defaults/main.yml
   tasks:
     - name: Run the common feature audit
-      ansible.builtin.import_tasks: ../roles/common/tasks/audit.yml
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: audit
 
 - name: Audit management monitoring services
   hosts: management:&current

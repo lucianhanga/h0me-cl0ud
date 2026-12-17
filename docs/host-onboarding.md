@@ -56,6 +56,8 @@ The epic covers these workstreams:
 
 Detailed tasks and implementation choices will be refined in issues linked to epic #2.
 
+The common role leaves `openipmi.service` unmanaged by default. Set `common_openipmi_supported: false` only after reviewing the host and confirming that it has no usable IPMI hardware or `/dev/ipmi*` device. On those hosts Ansible stops and masks the unsupported service and clears its stale failed state; the Prometheus service-failure alert remains enabled and clears after the next metrics refresh. New or unknown hosts retain the safe default until their hardware is reviewed.
+
 ## Access and privilege model
 
 ### SSH certificates
