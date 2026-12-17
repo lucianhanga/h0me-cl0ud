@@ -105,6 +105,8 @@ Validate through the compatibility link:
 autoinstall/validate.rb autoinstall/hosts/ceph-02
 ```
 
+For ceph-03, run `ruby script/bootstrap-local.rb --host ceph-03` and validate `autoinstall/hosts/ceph-03`. The private files are at `~/private/h0me-cl0ud/autoinstall/hosts/ceph-03/`. They were created and validated on 2026-12-16; existing customized files are preserved during later setup.
+
 The private `autoinstall/dongles.yml` records:
 
 - the current hostname assigned to the NoCloud seed;
