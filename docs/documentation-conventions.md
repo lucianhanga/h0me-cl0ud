@@ -42,6 +42,13 @@ Use these rules when changing architecture, onboarding, operations, recovery, or
 - Do not embed scripts, event handlers, external images, remote stylesheets, or private content.
 - Render and inspect both themes at native dimensions after every visual change. Automated XML checks do not detect every overlap or contrast problem.
 
+## UI screenshots
+
+- Use SVG for diagrams. Genuine user-interface screenshots may be PNG under `docs/images/` with filenames ending in `-screenshot.png`.
+- Include meaningful alt text and a textual explanation of the visual information. Inspect screenshots at native dimensions for readability and sensitive content before committing.
+- Do not capture credentials, tokens, private keys, serial numbers, MAC addresses, host fingerprints, private logs, or backup payloads. Prefer the smallest view that demonstrates the feature.
+- Treat live values as examples, not permanent health claims. The validator checks the PNG signature and dimensions; visual and privacy review remain mandatory.
+
 ## Validation
 
 Run from the repository root:
