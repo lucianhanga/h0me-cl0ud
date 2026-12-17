@@ -259,7 +259,10 @@ cd ansible
 - **Prometheus alerts:** http://localhost:9090/classic/alerts
 - **Alertmanager:** http://localhost:9093
 - **Grafana Alerting:** http://localhost:3000/alerting
+- **Grafana Cloud health:** http://localhost:3000/d/h0me-cloud-health/cloud-health
 - **Grafana Backup health:** http://localhost:3000/d/h0me-backup-health/backup-health
+
+The **Active alerts** panel in Cloud health lists firing and pending alert instances with their evaluated hostnames, labels, and annotation summaries. It hides rules with zero instances and sorts active alerts by importance. Grafana's rule-management view displays raw annotation templates such as `{{ $labels.hostname }}`; use the Active alerts panel or expand an alert instance to see the evaluated value.
 
 In Grafana, choose the provisioned **Alertmanager** data source to inspect alerts and manage silences. Prometheus Alertmanager contact points and notification policies are read-only in Grafana; this deployment manages them through Ansible.
 
