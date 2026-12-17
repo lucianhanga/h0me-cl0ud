@@ -1,0 +1,57 @@
+from pathlib import Path
+import unittest
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[4]
+ROLE = ROOT / "ansible/roles/ceph"
+
+
+class CephObservabilityTest(unittest.TestCase):
+    def setUp(self):
+        self.defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
+        self.main = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
+        path = ROLE / "tasks/observability.yml"
+        self.observability = yaml.safe_load(path.read_text()) if path.exists() else []
+        self.observability_text = path.read_text() if path.exists() else ""
+
+    def test_exporter_is_disabled_by_default_and_opted_in_only_on_ceph01(self):
+        self.assertIs(self.defaults.get("ceph_observability_enabled"), False)
+        self.assertEqual(self.defaults.get("ceph_observability_port"), 9283)
+        self.assertEqual(self.defaults.get("ceph_observability_scrape_interval"), 15)
+
+        host = yaml.safe_load((ROOT / "ansible/inventory/host_vars/ceph-01.yml").read_text())
+        self.assertIs(host.get("ceph_observability_enabled"), True)
+        self.assertEqual(host.get("ceph_observability_address"), "192.168.10.13")
+
+        include = next((task for task in self.main if task.get("name") == "Configure Ceph MGR metrics"), {})
+        self.assertEqual(include.get("ansible.builtin.include_tasks"), "observability.yml")
+        self.assertEqual(include.get("when"), [
+            "ceph_observability_enabled | bool",
+            'inventory_hostname == "ceph-01"',
+        ])
+
+    def test_mgr_configuration_is_read_before_changes_and_read_back(self):
+        text = self.observability_text
+        self.assertIn("ceph mgr module ls --format json", text)
+        self.assertIn("ceph mgr module enable prometheus", text)
+        self.assertIn("ceph config get mgr", text)
+        self.assertIn("ceph config set mgr", text)
+        for setting in ["server_addr", "server_port", "scrape_interval"]:
+            self.assertIn(setting, str(self.defaults["ceph_observability_desired_settings"]))
+        self.assertIn("mgr/prometheus/{{ item.name }}", text)
+        self.assertLess(text.index("ceph config get mgr"), text.index("ceph config set mgr"))
+        self.assertIn("ceph_observability_restart", text)
+        self.assertIn("ceph mgr module disable prometheus", text)
+        self.assertIn("ceph_observability_restart | bool", text)
+        self.assertIn("Require the effective MGR metrics settings", text)
+
+    def test_no_duplicate_monitoring_or_host_restart_is_used(self):
+        for prohibited in ["--skip-dashboard", "module enable dashboard", "ceph orch apply prometheus", "systemctl reboot", "shutdown"]:
+            self.assertNotIn(prohibited, self.observability_text)
+        self.assertNotIn("reboot", self.observability_text.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()

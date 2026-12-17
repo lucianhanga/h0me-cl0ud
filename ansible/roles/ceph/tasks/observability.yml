@@ -1,0 +1,66 @@
+---
+- name: Read enabled MGR modules
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module ls --format json"
+  register: ceph_observability_modules
+  changed_when: false
+
+- name: Enable the MGR Prometheus module
+  when: "'prometheus' not in (ceph_observability_modules.stdout | from_json | json_query('enabled_modules'))"
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module enable prometheus"
+  register: ceph_observability_module_enable
+  changed_when: true
+
+- name: Read current MGR Prometheus settings
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config get mgr mgr/prometheus/{{ item.name }}"
+  register: ceph_observability_current_settings
+  changed_when: false
+  failed_when: false
+  loop: "{{ ceph_observability_desired_settings }}"
+
+- name: Apply changed MGR Prometheus settings
+  when: item.value | string != ceph_observability_current_settings.results[index].stdout | trim
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config set mgr mgr/prometheus/{{ item.name }} {{ item.value }}"
+  register: ceph_observability_settings
+  changed_when: true
+  loop: "{{ ceph_observability_current_settings.results | zip(ceph_observability_desired_settings) | list }}"
+  loop_control:
+    index_var: index
+
+- name: Record whether the MGR module needs a restart
+  ansible.builtin.set_fact:
+    ceph_observability_restart: >-
+      {{ (not ceph_observability_module_enable.skipped | default(false)) or
+         (ceph_observability_settings.results | default([]) | selectattr('changed', 'equalto', true) | list | length > 0) }}
+
+- name: Disable the MGR Prometheus module for reconfiguration
+  when: ceph_observability_restart | bool
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module disable prometheus"
+  changed_when: true
+
+- name: Enable the reconfigured MGR Prometheus module
+  when: ceph_observability_restart | bool
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module enable prometheus"
+  changed_when: true
+
+- name: Read back effective MGR Prometheus settings
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config get mgr mgr/prometheus/{{ item.name }}"
+  register: ceph_observability_effective_settings
+  changed_when: false
+  loop: "{{ ceph_observability_desired_settings }}"
+
+- name: Require the effective MGR metrics settings
+  ansible.builtin.assert:
+    that:
+      - item.1.value | string == ceph_observability_effective_settings.results[item.0].stdout | trim
+    fail_msg: "The effective MGR Prometheus settings do not match the reviewed configuration"
+  loop: "{{ ceph_observability_effective_settings.results | zip(ceph_observability_desired_settings) | list }}"
+  loop_control:
+    index_var: index
+
+- name: Read Ceph MGR metrics locally
+  ansible.builtin.uri:
+    url: "http://{{ ceph_observability_address }}:{{ ceph_observability_port }}/metrics"
+    method: GET
+    status_code: 200
+    timeout: 15
+  no_log: true
