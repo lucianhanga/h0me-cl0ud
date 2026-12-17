@@ -1,6 +1,6 @@
 # Bare-metal host monitoring
 
-The current monitoring baseline collects operating-system and hardware-adjacent metrics from every current bare-metal host before that host is specialized for management, compute, or Ceph services. It has been deployed and verified on `mgmt-01`, `cmp-01`, and `ceph-01`.
+The current monitoring baseline collects operating-system and hardware-adjacent metrics from every current bare-metal host before that host is specialized for management, compute, or Ceph services. It has been deployed and verified on `mgmt-01`, `cmp-01`, `ceph-01`, `ceph-02`, and `ceph-03`.
 
 This baseline provides metrics, dashboards, and internal alert routing. It is not centralized logging, tracing, external notification delivery, or a highly available observability system.
 
@@ -8,7 +8,7 @@ The verified deployment uses node exporter `1.7.0-1ubuntu0.3`, Prometheus `2.45.
 
 ## Architecture and data flow
 
-![Bare-metal monitoring data flow: node exporter on mgmt-01, cmp-01, and ceph-01 feeds Prometheus on mgmt-01; Prometheus serves Grafana and sends alerts to Alertmanager, while the operator reaches the loopback-only interfaces through SSH local forwarding.](images/monitoring-data-flow.svg)
+![Bare-metal monitoring data flow: node exporter on mgmt-01, cmp-01, ceph-01, ceph-02, and ceph-03 feeds Prometheus on mgmt-01; Prometheus serves Grafana and sends alerts to Alertmanager, while the operator reaches the loopback-only interfaces through SSH local forwarding.](images/monitoring-data-flow.svg)
 
 - The `node_exporter` Ansible role installs Ubuntu's `prometheus-node-exporter` package on every host in the inventory's `current` group. The exporter listens on TCP port `9100` and exposes host metrics over HTTP.
 - The `prometheus` Ansible role installs Prometheus on hosts in `management:&current`. Currently that is only `mgmt-01`. Prometheus scrapes every current host under the `node` job every 15 seconds and adds `hostname`, `role`, `region`, and `availability_zone` labels from inventory.
@@ -63,6 +63,8 @@ After a reviewed change to the inventory's `cloud_release`, first run `./h0me-ho
 ```bash
 curl -fsS http://192.168.1.202:9100/metrics >/dev/null
 curl -fsS http://192.168.1.204:9100/metrics >/dev/null
+curl -fsS http://192.168.1.205:9100/metrics >/dev/null
+curl -fsS http://192.168.1.207:9100/metrics >/dev/null
 curl -fsS http://192.168.1.208:9100/metrics >/dev/null
 ```
 
@@ -139,6 +141,46 @@ The **Host overview** link returns to the first dashboard. Links preserve the se
 Grafana health is available at `http://localhost:3000/api/health`. Its Prometheus data source uses `http://127.0.0.1:9090` on `mgmt-01`, not on the operator laptop.
 
 The dashboards and data source are owned by Ansible file provisioning. UI edits are disabled; change the dashboard JSON in `ansible/roles/grafana/files/` or the provisioning templates through Git and apply `site mgmt-01` again.
+
+## Current Grafana coverage
+
+All five provisioned dashboards are in the **Bare metal** folder and are managed from version-controlled JSON. The current coverage is:
+
+| Dashboard | What it shows |
+| --- | --- |
+| **Cloud health** | Hosts up/total, critical and warning counts, current availability, disks to check, reboot/update indicators, monitoring-service count, active alert instances, and per-host status/alert/CPU/memory/root-filesystem tiles |
+| **Bare-metal hosts** | CPU, memory, root space/inodes, disk and network throughput, clock offset, instant uptime, availability history, selected-range availability, downtime, observed nines, and reboot count |
+| **Bare-metal resources** | Load, pressure stalls, swap, disk utilization/latency/IOPS, network errors/drops, hardware temperatures, clock synchronization, service health, SMART, reboot/update state, and health-collector age |
+| **Backup health** | Local and Azure recovery-point age, attempt state, recovery-point size, attempt duration, firing backup alerts, and age/result history |
+| **Node Exporter Full** | Pinned revision 42 with deep single-host CPU, memory, process, timing, systemd, filesystem, storage, network, socket, and node-exporter diagnostics |
+
+**Cloud health** is the executive starting point. Its **Active alerts** panel shows current firing and pending instances with evaluated hostnames and summaries, rather than raw annotation templates from the rule-management screen. Open **Bare-metal hosts** for availability and utilization, **Bare-metal resources** for hardware and collector diagnosis, **Backup health** for recovery-point freshness, and **Node Exporter Full** for deep single-host troubleshooting.
+
+### Live dashboard examples
+
+These screenshots are examples captured from the provisioned dashboards; live values and active alerts change over time.
+
+**Cloud health** provides the executive summary and links into host details. The Active alerts panel is below the summary tiles.
+
+![Cloud health dashboard showing five hosts up, alert and health summary tiles, monitoring-service count, and the Active alerts panel.](images/grafana-cloud-health-screenshot.png)
+
+Expanding an alert rule and then an instance exposes its current state, host labels, and evaluated annotations without relying on the raw rule template.
+
+![Cloud health Active alerts panel with an expanded HostServiceFailed instance and its evaluated host, role, service, severity, and state labels.](images/grafana-active-alerts-screenshot.png)
+
+**Bare-metal hosts** combines host availability with current and historical utilization.
+
+![Bare-metal hosts dashboard with all five hosts up and CPU, memory, root filesystem, and inode utilization history.](images/grafana-bare-metal-hosts-screenshot.png)
+
+**Bare-metal resources** exposes lower-level resource pressure, disk, and device behavior for diagnosis.
+
+![Bare-metal resources dashboard with per-host load, pressure stalls, swap, disk utilization, latency, and IOPS.](images/grafana-bare-metal-resources-screenshot.png)
+
+**Backup health** makes stale or failed recovery points visible instead of treating successful backup commands as proof of freshness.
+
+![Backup health dashboard with local and Azure recovery-point age, attempt results, recovery-point size, duration, firing alerts, and age history.](images/grafana-backup-health-screenshot.png)
+
+Ceph-specific exporter integration remains follow-up work in #97; the current host metrics do not by themselves provide Ceph OSD, pool, or cluster-health telemetry. Dashboards also do not provide centralized logs, external notifications, or backup recovery by themselves.
 
 ## Dashboard hierarchy and executive cloud health
 
@@ -259,8 +301,11 @@ cd ansible
 - **Prometheus alerts:** http://localhost:9090/classic/alerts
 - **Alertmanager:** http://localhost:9093
 - **Grafana Alerting:** http://localhost:3000/alerting
+- **Grafana Cloud health:** http://localhost:3000/d/h0me-cloud-health/cloud-health
 - **Grafana Backup health:** http://localhost:3000/d/h0me-backup-health/backup-health
 - **Grafana UPS power health:** http://localhost:3000/d/h0me-ups-health/ups-power-health
+
+The **Active alerts** panel in Cloud health lists firing and pending alert instances with their evaluated hostnames, labels, and annotation summaries. It hides rules with zero instances and sorts active alerts by importance. Grafana's rule-management view displays raw annotation templates such as `{{ $labels.hostname }}`; use the Active alerts panel or expand an alert instance to see the evaluated value.
 
 In Grafana, choose the provisioned **Alertmanager** data source to inspect alerts and manage silences. Prometheus Alertmanager contact points and notification policies are read-only in Grafana; this deployment manages them through Ansible.
 

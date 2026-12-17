@@ -70,6 +70,37 @@
     - sysstat
     - unattended-upgrades
 
+- name: Mask unsupported openipmi service
+  ansible.builtin.systemd:
+    name: openipmi.service
+    masked: true
+  when: not common_openipmi_supported | bool
+
+- name: Stop unsupported openipmi service
+  ansible.builtin.systemd:
+    name: openipmi.service
+    state: stopped
+    masked: true
+  when:
+    - not common_openipmi_supported | bool
+    - "'openipmi.service' in ansible_facts.services"
+
+- name: Read unsupported openipmi failure  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl show openipmi.service --property=ActiveState --property=Result
+  register: common_openipmi_failure
+  changed_when: false
+  when:
+    - not common_openipmi_supported | bool
+    - "'openipmi.service' in ansible_facts.services"
+
+- name: Clear the unsupported openipmi failure  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl reset-failed openipmi.service
+  changed_when: false
+  when:
+    - not common_openipmi_supported | bool
+    - "'openipmi.service' in ansible_facts.services"
+    - "'ActiveState=failed' in common_openipmi_failure.stdout_lines"
+
 - name: Create the cloud release directory
   ansible.builtin.file:
     path: /etc/h0me-cl0ud

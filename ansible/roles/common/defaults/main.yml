@@ -29,3 +29,4 @@ common_packages:
   - wpasupplicant
 common_journald_storage: persistent
 common_health_command: /usr/local/sbin/h0me-health
+common_openipmi_supported: true

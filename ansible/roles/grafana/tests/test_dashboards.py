@@ -11,6 +11,7 @@ SELECTORS = 'hostname=~"$hostname",region=~"$region",availability_zone=~"$availa
 class DashboardAvailabilityTest(unittest.TestCase):
     def setUp(self):
         self.bare = json.loads((FILES / "bare-metal-hosts.json").read_text())
+        self.cloud = json.loads((FILES / "cloud-health.json").read_text())
         self.full = json.loads((FILES / "node-exporter-full.json").read_text())
 
     def panel(self, dashboard, title):
@@ -66,6 +67,37 @@ class DashboardAvailabilityTest(unittest.TestCase):
             availability = 1 - 60 / observed_seconds
             nines = -math.log10(1 - availability)
             self.assertEqual(round(nines, 2), expected)
+
+    def test_cloud_health_lists_evaluated_active_alert_instances(self):
+        matches = [panel for panel in self.cloud["panels"] if panel.get("title") == "Active alerts"]
+        panel = matches[0] if matches else {}
+        options = panel.get("options", {})
+        states = options.get("stateFilter", {})
+
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(panel.get("type"), "alertlist")
+        self.assertEqual(panel.get("gridPos"), {"h": 8, "w": 24, "x": 0, "y": 14})
+        self.assertNotIn("datasource", panel)
+        self.assertNotIn("datasource", options)
+        self.assertEqual(options.get("alertName"), "")
+        self.assertEqual(options.get("alertInstanceLabelFilter"), "")
+        self.assertEqual(options.get("viewMode"), "list")
+        self.assertEqual(options.get("groupMode"), "default")
+        self.assertEqual(options.get("maxItems"), 100)
+        self.assertEqual(options.get("sortOrder"), 3)
+        self.assertFalse(options.get("dashboardAlerts"))
+        self.assertFalse(options.get("showInactiveAlerts"))
+        self.assertEqual(states, {
+            "error": False,
+            "firing": True,
+            "noData": False,
+            "normal": False,
+            "pending": True,
+            "recovering": False,
+        })
+        rows = [item for item in self.cloud["panels"] if item.get("type") == "row"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["gridPos"], {"h": 1, "w": 24, "x": 0, "y": 22})
 
     def test_stable_dashboard_uids(self):
         self.assertEqual(self.bare["uid"], "h0me-bare-metal-hosts")
