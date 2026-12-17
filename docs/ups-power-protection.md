@@ -76,7 +76,7 @@ Ticket #77 adds a Python collector at `/usr/local/sbin/h0me-ups-metrics`. A hard
 Exported measurements include:
 
 - `h0me_ups_battery_charge_percent` and `h0me_ups_battery_runtime_seconds`;
-- `h0me_ups_load_percent`, `h0me_ups_power_watts` when supported, and `h0me_ups_power_nominal_volt_amperes`;
+- `h0me_ups_load_percent`, `h0me_ups_power_watts` and `h0me_ups_output_power_watts` when supported, and `h0me_ups_power_nominal_volt_amperes`;
 - `h0me_ups_input_voltage_volts`, `h0me_ups_output_voltage_volts`, and `h0me_ups_output_frequency_hertz`;
 - boolean `h0me_ups_line_power`, `on_battery`, `low_battery`, `charging`, `discharging`, `replace_battery`, `overload`, `off`, and `bypass` states; and
 - `h0me_ups_collection_success` plus `h0me_ups_last_success_timestamp_seconds` for scrape and staleness checks.
@@ -90,6 +90,8 @@ Start the existing tunnels from `ansible/`:
 ```
 
 Open **http://localhost:3000/d/h0me-ups-health/ups-power-health**. The **UPS power health** dashboard contains utility/battery/low-battery text tiles, charge, estimated runtime, load, real power, collection age, voltage/frequency history, and power-state history. Host, region, and availability-zone selectors follow the inventory labels. Runtime remains explicitly labelled as an estimate.
+
+![UPS power health dashboard showing online utility power, battery state and charge, estimated runtime, load, collection age, real power, and voltage, frequency, and power-state history.](images/grafana-ups-health-screenshot.png)
 
 NUT logs remain available through `journalctl`; Prometheus does not store those log messages. Centralized Loki/Alloy log collection remains a separate logging topic.
 

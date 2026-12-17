@@ -144,7 +144,7 @@ The dashboards and data source are owned by Ansible file provisioning. UI edits 
 
 ## Current Grafana coverage
 
-All five provisioned dashboards are in the **Bare metal** folder and are managed from version-controlled JSON. The current coverage is:
+All six provisioned dashboards are in the **Bare metal** folder and are managed from version-controlled JSON. The current coverage is:
 
 | Dashboard | What it shows |
 | --- | --- |
@@ -152,6 +152,7 @@ All five provisioned dashboards are in the **Bare metal** folder and are managed
 | **Bare-metal hosts** | CPU, memory, root space/inodes, disk and network throughput, clock offset, instant uptime, availability history, selected-range availability, downtime, observed nines, and reboot count |
 | **Bare-metal resources** | Load, pressure stalls, swap, disk utilization/latency/IOPS, network errors/drops, hardware temperatures, clock synchronization, service health, SMART, reboot/update state, and health-collector age |
 | **Backup health** | Local and Azure recovery-point age, attempt state, recovery-point size, attempt duration, firing backup alerts, and age/result history |
+| **UPS power health** | Utility/battery/low-battery state, charge, estimated runtime, load, supported real power, collection age, and voltage/frequency/power-state history |
 | **Node Exporter Full** | Pinned revision 42 with deep single-host CPU, memory, process, timing, systemd, filesystem, storage, network, socket, and node-exporter diagnostics |
 
 **Cloud health** is the executive starting point. Its **Active alerts** panel shows current firing and pending instances with evaluated hostnames and summaries, rather than raw annotation templates from the rule-management screen. Open **Bare-metal hosts** for availability and utilization, **Bare-metal resources** for hardware and collector diagnosis, **Backup health** for recovery-point freshness, and **Node Exporter Full** for deep single-host troubleshooting.
@@ -179,6 +180,10 @@ Expanding an alert rule and then an instance exposes its current state, host lab
 **Backup health** makes stale or failed recovery points visible instead of treating successful backup commands as proof of freshness.
 
 ![Backup health dashboard with local and Azure recovery-point age, attempt results, recovery-point size, duration, firing alerts, and age history.](images/grafana-backup-health-screenshot.png)
+
+**UPS power health** exposes current utility and battery state plus telemetry freshness. Estimated runtime is explicitly an estimate, not a measured shutdown guarantee.
+
+![UPS power health dashboard showing online utility power, battery state and charge, estimated runtime, load, collection age, real power, and voltage, frequency, and power-state history.](images/grafana-ups-health-screenshot.png)
 
 Ceph-specific exporter integration remains follow-up work in #97; the current host metrics do not by themselves provide Ceph OSD, pool, or cluster-health telemetry. Dashboards also do not provide centralized logs, external notifications, or backup recovery by themselves.
 

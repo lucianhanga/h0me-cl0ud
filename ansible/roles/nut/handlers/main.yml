@@ -24,7 +24,15 @@
     name: nut-server
     state: restarted
 
+- name: Restart UPS metrics timer
+  ansible.builtin.systemd:
+    name: h0me-ups-metrics.timer
+    daemon_reload: true
+    enabled: true
+    state: restarted
+
 - name: Run UPS metrics collection
-  ansible.builtin.service:
+  ansible.builtin.systemd:
     name: h0me-ups-metrics.service
+    daemon_reload: true
     state: started

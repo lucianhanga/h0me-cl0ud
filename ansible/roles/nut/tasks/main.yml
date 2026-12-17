@@ -86,10 +86,11 @@
     owner: root
     group: root
     mode: "0644"
-  notify: Run UPS metrics collection
+  notify: Restart UPS metrics timer
 
 - name: Enable periodic UPS metrics collection
-  ansible.builtin.service:
+  ansible.builtin.systemd:
     name: h0me-ups-metrics.timer
+    daemon_reload: true
     enabled: true
     state: started
