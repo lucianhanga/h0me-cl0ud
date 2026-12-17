@@ -204,9 +204,16 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertFalse(variables.get("ceph_bootstrap", False))
         self.assertFalse(variables.get("ceph_manage_pools", False))
         self.assertNotIn("ceph_pools", variables)
-        self.assertNotIn("ceph_osd_devices", variables)
-        self.assertNotIn("ceph_osd_baseline_osds", variables)
-        self.assertNotIn("ceph_osd_expected_cluster_osds", variables)
+        self.assertEqual(variables.get("ceph_osd_baseline_osds"), 7)
+        self.assertEqual(variables.get("ceph_osd_expected_cluster_osds"), 9)
+        self.assertEqual(variables.get("ceph_osd_smartctl_type"), "sat")
+        devices = variables.get("ceph_osd_devices", [])
+        self.assertEqual(len(devices), 2)
+        for device, lun in zip(devices, [0, 1]):
+            self.assertEqual(device["path"], f"/dev/disk/by-path/pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:{lun}")
+            self.assertEqual(device["expected_model"], "TOSHIBA MQ01ABD050")
+            self.assertEqual(device["expected_size"], 500107862016)
+            self.assertEqual(device["expected_class"], "hdd")
 
     def load_pool_validator(self):
         path = ANSIBLE / "roles/ceph/files/validate_pool_policy.py"

@@ -2,7 +2,7 @@
 
 ## Current verified state
 
-Verified on 2026-12-17: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, one MON, one active MGR, and seven up/in OSDs. ceph-03 has no local OSDs yet. The cluster has approximately 4.1 TiB of aggregate raw OSD capacity. Its three pools are the internal `.mgr` pool plus the `h0me-ssd` and `h0me-hdd` workload pools; all 17 PGs were active+clean after reconciliation. The RBD application labels do not provide an RBD client, image, snapshot, or backup by themselves. CephFS, object gateway, dashboard, and duplicate monitoring stack remain undeployed.
+Verified on 2026-12-17: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, one MON, one active MGR, and nine up/in OSDs. The cluster has approximately 5.0 TiB of aggregate raw OSD capacity. Its three pools are the internal `.mgr` pool plus the `h0me-ssd` and `h0me-hdd` workload pools; all 17 PGs were active+clean after reconciliation. The RBD application labels do not provide an RBD client, image, snapshot, or backup by themselves. CephFS, object gateway, dashboard, and duplicate monitoring stack remain undeployed.
 
 | Component | Current implementation |
 | --- | --- |
@@ -10,7 +10,7 @@ Verified on 2026-12-17: `ceph-01`, `ceph-02`, and `ceph-03` are registered in on
 | Registered hosts | `ceph-01` with `_admin`; `ceph-02` and `ceph-03` without `_admin` |
 | MON/MGR | One of each on `ceph-01`; no redundant quorum |
 | Public/client network | `192.168.30.0/24`; MON `192.168.30.212`, ceph-02 `192.168.30.213`, ceph-03 `192.168.30.214` |
-| Cluster network | `192.168.40.0/24`; OSDs use `192.168.40.212` and `192.168.40.213`; ceph-03 has `192.168.40.214` ready for reviewed OSDs |
+| Cluster network | `192.168.40.0/24`; OSDs use `192.168.40.212`, `192.168.40.213`, and `192.168.40.214` |
 | Recovery/default route | Wi-Fi through `192.168.1.1`; not a Ceph data path |
 | OSD service | `osd.default` is unmanaged to prevent automatic future disk consumption |
 
@@ -25,6 +25,8 @@ Verified on 2026-12-17: `ceph-01`, `ceph-02`, and `ceph-03` are registered in on
 | 4 | `ceph-02` | WDC WD5000LPVT | 500 GB | `hdd` |
 | 5 | `ceph-02` | Seagate ST9500420ASG | 500 GB | `hdd` |
 | 6 | `ceph-02` | Seagate ST500LM021 | 500 GB | `hdd` |
+| 7 | `ceph-03` | Toshiba MQ01ABD050 | 500 GB | `hdd` |
+| 8 | `ceph-03` | Toshiba MQ01ABD050 | 500 GB | `hdd` |
 
 The USB enclosures can report SSDs as rotational. The OSD playbook verifies and explicitly corrects the media class; never infer the class from the enclosure.
 
@@ -35,11 +37,11 @@ The USB enclosures can report SSDs as rotational. The OSD playbook verifies and 
 | `h0me-ssd` | `default~ssd`, host failure domain, only SSD-class OSDs | 8 | 2/1 | Off | `rbd` |
 | `h0me-hdd` | `default~hdd`, host failure domain, only HDD-class OSDs | 8 | 2/1 | Off | `rbd` |
 
-Ceph reported maximum available capacities of 664 GiB for `h0me-ssd` and 1.3 TiB for `h0me-hdd`; these are more useful for planning than the aggregate raw figure.
+Ceph reported maximum available capacities of 664 GiB for `h0me-ssd` and 1.7 TiB for `h0me-hdd`; these are more useful for planning than the aggregate raw figure.
 
 Ceph's `create-replicated ... default host CLASS` command creates the class-specific shadow roots shown above. Read-only `ceph osd map` probes confirmed that `h0me-ssd` placed an object on OSDs 2 and 3, while `h0me-hdd` used OSDs 0 and 6, with replicas on different hosts. These empty-pool placement checks do not constitute workload, failure, or recovery testing.
 
-This is a constrained learning deployment. Each host's external OSDs share an ASMedia enclosure/hub using USB 2 high-speed (480 Mb/s). One MON has no quorum redundancy, host failure domains do not remove shared host/USB dependencies, and Ceph replication is not a backup. OSD memory autotuning is disabled and the target remains 2 GiB per OSD; this target is not a hard memory limit or proof of compliance with hardware guidance. At the seven-OSD verification on 2026-12-16, ceph-02 reported approximately 7.5 GiB total RAM and 4 GiB swap, with 6.7 GiB available memory.
+This is a constrained learning deployment. ceph-01 and ceph-02 external OSDs share ASMedia enclosures/hubs using USB 2 high-speed (480 Mb/s); ceph-03's two HDDs share a USB 3 enclosure path negotiated at 5 Gb/s. One MON has no quorum redundancy, host failure domains do not remove shared host/USB dependencies, and Ceph replication is not a backup. OSD memory autotuning is disabled and the target remains 2 GiB per OSD; this target is not a hard memory limit or proof of compliance with hardware guidance. At the seven-OSD verification on 2026-12-16, ceph-02 reported approximately 7.5 GiB total RAM and 4 GiB swap, with 6.7 GiB available memory.
 
 ## Ansible operations
 
@@ -87,7 +89,7 @@ sudo /usr/local/sbin/cephadm shell -- ceph osd map h0me-ssd probe
 sudo /usr/local/sbin/cephadm shell -- ceph osd map h0me-hdd probe
 ```
 
-Expect `HEALTH_OK`, all three registered hosts, one MON, one active MGR, and seven up/in OSDs before ceph-03 disk initialization. `HEALTH_WARN` with missing/down OSDs, failed host checks, USB resets, or reduced capacity is not a healthy result. During an intentional PG change, wait for the declared count and return to `HEALTH_OK`; do not disable warnings to hide a real registration or placement problem.
+Expect `HEALTH_OK`, all three registered hosts, one MON, one active MGR, and nine up/in OSDs after ceph-03 disk initialization. `HEALTH_WARN` with missing/down OSDs, failed host checks, USB resets, or reduced capacity is not a healthy result. During an intentional PG change, wait for the declared count and return to `HEALTH_OK`; do not disable warnings to hide a real registration or placement problem.
 
 ### Destructive disk initialization
 
@@ -113,7 +115,16 @@ ansible-playbook playbooks/ceph-osds.yml \
   --extra-vars ceph_osd_approval=initialize-ceph-02-approved
 ```
 
-Each disk is zapped individually. The role establishes the exact original baseline plus already registered approved devices, refuses unexpected OSD inventory, waits for the current device's own OSD metadata and up/in CRUSH node, and applies the reviewed media class. Existing OSD physical paths are skipped so a rerun cannot intentionally zap an active OSD again. A device zapped but not registered still requires the same explicit approval before retry. The final assertion requires exactly three OSDs for the ceph-01 inventory and exactly seven after ceph-02 expansion.
+For the two reviewed ceph-03 HDDs, the command was:
+
+```bash
+ansible-playbook playbooks/ceph-osds.yml \
+  --limit ceph-03 \
+  --private-key ~/.ssh/h0me_cloud_admin \
+  --extra-vars ceph_osd_approval=initialize-ceph-03-approved
+```
+
+Each disk is zapped individually. The role establishes the exact original baseline plus already registered approved devices, refuses unexpected OSD inventory, waits for the current device's own OSD metadata and up/in CRUSH node, and applies the reviewed media class. Existing OSD physical paths are skipped so a rerun cannot intentionally zap an active OSD again. A device zapped but not registered still requires the same explicit approval before retry. The final assertion requires exactly three OSDs for the ceph-01 inventory, exactly seven after ceph-02 expansion, and exactly nine after ceph-03 expansion.
 
 The ceph-02 SSD initially had an old LV mapped to a removed kernel device, causing `EIO` during Ceph's standard zap. Raw-disk reads passed, and only that explicitly approved stale old-cluster LV was removed before retrying the standard playbook. Do not repeat zaps blindly or automate `lvremove`; any similar failure requires fresh physical and LVM evidence.
 
@@ -138,7 +149,7 @@ Do not print, commit, copy into Git-ignored shared directories, or send private 
 
 ## Add a storage host
 
-The ceph-02 expansion is complete: installation, recovery access, common baseline, storage VLANs, cephadm registration, four OSDs, and device-class pools were validated. On 2026-12-17, ceph-03 passed the post-install verifier and received the common baseline, node exporter, VLANs 10/30/40, and non-admin cephadm registration. Its two attached HDDs remain unmounted and uninitialized; no OSD or failure-handling expansion is implied.
+The ceph-02 expansion is complete: installation, recovery access, common baseline, storage VLANs, cephadm registration, four OSDs, and device-class pools were validated. On 2026-12-17, ceph-03 passed the post-install verifier and received the common baseline, node exporter, VLANs 10/30/40, and non-admin cephadm registration. After a hardware replacement, the new adapter showed no Realtek H2C/power-mode errors. Both reviewed 500 GB HDDs passed SMART and short self-tests with zero CRC growth before explicit erasure approval, then became HDD-class OSDs 7 and 8. The role now supports SAT SMART access and preserves each existing device's actual hostname when validating multi-host baselines. Draining and re-adding ceph-03's crash-daemon-only, OSD-free host registration refreshed a stale device inventory before initialization; no automatic all-available-disks fallback was used. The final rerun skipped every destructive task and reported zero changes. No failure-handling expansion is implied.
 
 For a future host:
 

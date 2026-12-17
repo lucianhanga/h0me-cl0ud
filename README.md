@@ -41,7 +41,7 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [MikroTik switching](docs/mikrotik-switching.md) — CRS326 discovery, secure management bootstrap, recovery, and the direction for VLAN automation.
 - [Offline wired-network validation](docs/network-validation.md) — read-only host and RouterOS management, storage, isolation, and offline-route checks.
 - [Switch backup and recovery](docs/switch-backup-recovery.md) — private exports, encrypted backups, import dry-runs, retention, and restore limitations.
-- [Ceph cluster architecture and operations](docs/ceph-cluster.md) — three registered cephadm hosts with OSDs on two, guarded OSD initialization, device-class pools, health operations, and safe host expansion.
+- [Ceph cluster architecture and operations](docs/ceph-cluster.md) — three registered cephadm hosts running nine OSDs, guarded OSD initialization, device-class pools, health operations, and safe host expansion.
 - [Ceph storage discovery](docs/ceph-storage-discovery.md) — historical read-only assessment of the earlier, rejected two-disk set.
 - [Local development environment](docs/local-development-environment.md) — persistent private data, idempotent setup, autoinstall dongles, archive backup/restore, and deployment commands.
 - [Versioning and component lifecycle](docs/versioning.md) — component versions, immutable cloud releases, upgrade strategies, and retirement rules.

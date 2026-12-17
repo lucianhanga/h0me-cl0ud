@@ -62,7 +62,7 @@
   loop: "{{ ceph_osd_real_devices.results | zip(ceph_osd_devices) | list }}"
 
 - name: Read candidate disk identities
-  ansible.builtin.command: "timeout 20 smartctl --json=c -i {{ item.stdout | trim }}"
+  ansible.builtin.command: "timeout 20 smartctl -d {{ ceph_osd_smartctl_type }} --json=c -i {{ item.stdout | trim }}"
   register: ceph_osd_disk_identities
   changed_when: false
   no_log: true
@@ -101,14 +101,21 @@
   changed_when: false
   no_log: true
 
+- name: Build the existing OSD device inventory
+  ansible.builtin.set_fact:
+    ceph_osd_baseline_devices: >-
+      {{ ceph_osd_baseline_devices | default([]) +
+         (hostvars[item]['ceph_osd_devices'] | map('combine', {'hostname': item}) | list) }}
+  loop: "{{ groups['ceph'] | intersect(groups['current']) | difference([inventory_hostname]) | sort }}"
+  no_log: true
+
 - name: Validate exact original and approved OSD identities
   vars:
     ansible_become: false
     inventory_document:
       metadata: "{{ ceph_osd_existing_metadata.stdout | from_json }}"
-      baseline_hostname: ceph-01
       target_hostname: "{{ inventory_hostname }}"
-      baseline_devices: "{{ hostvars['ceph-01']['ceph_osd_devices'] }}"
+      baseline_devices: "{{ ceph_osd_baseline_devices }}"
       target_devices: "{{ ceph_osd_devices }}"
       baseline_osds: "{{ ceph_osd_baseline_osds }}"
       expected_cluster_osds: "{{ ceph_osd_expected_cluster_osds }}"
