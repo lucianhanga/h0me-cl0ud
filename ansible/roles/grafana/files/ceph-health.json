@@ -1,0 +1,196 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "Cloud health",
+      "type": "link",
+      "url": "/d/h0me-cloud-health"
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "description": "Active Ceph health errors. No data is not a healthy result.",
+      "fieldConfig": {"defaults": {"unit": "short", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}, "overrides": []},
+      "gridPos": {"h": 6, "w": 4, "x": 0, "y": 0},
+      "options": {"colorMode": "value", "textMode": "value"},
+      "targets": [{"editorMode": "code", "expr": "sum(ceph_health_detail{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\",severity=\"HEALTH_ERR\"} == 1)", "instant": true, "range": false, "refId": "A"}],
+      "title": "Cluster health errors",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"mappings": [{"options": {"0": {"color": "red", "text": "LOST"}, "1": {"color": "green", "text": "IN QUORUM"}}, "type": "value"}]}, "overrides": []},
+      "gridPos": {"h": 6, "w": 4, "x": 4, "y": 0},
+      "options": {"colorMode": "value", "textMode": "value"},
+      "targets": [{"editorMode": "code", "expr": "max(ceph_mon_quorum_status{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})", "instant": true, "range": false, "refId": "A"}],
+      "title": "MON quorum",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 6, "w": 4, "x": 8, "y": 0},
+      "options": {"colorMode": "value", "textMode": "value"},
+      "targets": [{"editorMode": "code", "expr": "count(ceph_osd_up{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1)", "instant": true, "range": false, "refId": "A"}],
+      "title": "OSDs up",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 6, "w": 4, "x": 12, "y": 0},
+      "options": {"colorMode": "value", "textMode": "value"},
+      "targets": [{"editorMode": "code", "expr": "count(ceph_osd_in{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1)", "instant": true, "range": false, "refId": "A"}],
+      "title": "OSDs in",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}, "overrides": []},
+      "gridPos": {"h": 6, "w": 4, "x": 16, "y": 0},
+      "options": {"colorMode": "value", "textMode": "value"},
+      "targets": [{"editorMode": "code", "expr": "count(ceph_osd_up{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 0)", "instant": true, "range": false, "refId": "A"}],
+      "title": "OSDs down",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}]}}, "overrides": []},
+      "gridPos": {"h": 6, "w": 4, "x": 20, "y": 0},
+      "options": {"colorMode": "value", "textMode": "value"},
+      "targets": [{"editorMode": "code", "expr": "count(ceph_osd_out{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1)", "instant": true, "range": false, "refId": "A"}],
+      "title": "OSDs out",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+      "gridPos": {"h": 6, "w": 8, "x": 0, "y": 6},
+      "options": {"colorMode": "value", "textMode": "value"},
+      "targets": [{"editorMode": "code", "expr": "max(ceph_cluster_total_bytes{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})", "instant": true, "range": false, "refId": "A"}],
+      "title": "Raw capacity",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+      "gridPos": {"h": 6, "w": 8, "x": 8, "y": 6},
+      "options": {"colorMode": "value", "textMode": "value"},
+      "targets": [{"editorMode": "code", "expr": "max(ceph_cluster_total_used_raw_bytes{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})", "instant": true, "range": false, "refId": "A"}],
+      "title": "Raw used",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "description": "Maximum available capacity reported for each Ceph pool.",
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 6},
+      "options": {"colorMode": "value", "textMode": "value"},
+      "targets": [{"editorMode": "code", "expr": "max by (name) (ceph_pool_max_avail{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} * on(pool_id) group_left(name) ceph_pool_metadata{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})", "instant": true, "range": false, "refId": "A"}],
+      "title": "Pool capacity",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "description": "Mean OSD read latency over the selected interval. No data means the exporter does not provide compatible counters.",
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 14},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "none"}},
+      "targets": [{"editorMode": "code", "expr": "sum(rate(ceph_osd_op_r_latency_sum{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[5m])) / sum(rate(ceph_osd_op_r_latency_count{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[5m]))", "legendFormat": "Read latency", "range": true, "refId": "A"}],
+      "title": "OSD read latency",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "description": "Mean OSD write latency over the selected interval. No data means the exporter does not provide compatible counters.",
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 14},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "none"}},
+      "targets": [{"editorMode": "code", "expr": "sum(rate(ceph_osd_op_w_latency_sum{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[5m])) / sum(rate(ceph_osd_op_w_latency_count{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}[5m]))", "legendFormat": "Write latency", "range": true, "refId": "A"}],
+      "title": "OSD write latency",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 22},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "none"}},
+      "targets": [{"editorMode": "code", "expr": "sum(ceph_pg_recovering{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})", "legendFormat": "Recovering PGs", "range": true, "refId": "A"}],
+      "title": "Recovering PGs",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "description": "Active and inactive health-check states reported by the MGR exporter.",
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 22},
+      "options": {"legend": {"displayMode": "table", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "none"}},
+      "targets": [{"editorMode": "code", "expr": "max by (name,severity) (ceph_health_detail{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})", "legendFormat": "{{name}} · {{severity}}", "range": true, "refId": "A"}],
+      "title": "Health check history",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 42,
+  "tags": ["cloud", "ceph", "health"],
+  "templating": {
+    "list": [
+      {
+        "current": {"selected": true, "text": ["All"], "value": ["$__all"]},
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "definition": "label_values(ceph_health_detail, hostname)",
+        "includeAll": true,
+        "label": "Host",
+        "multi": true,
+        "name": "hostname",
+        "options": [],
+        "query": {"query": "label_values(ceph_health_detail, hostname)", "refId": "StandardVariableQuery"},
+        "refresh": 1,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {"selected": true, "text": ["All"], "value": ["$__all"]},
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "definition": "label_values(ceph_health_detail, region)",
+        "includeAll": true,
+        "label": "Region",
+        "multi": true,
+        "name": "region",
+        "options": [],
+        "query": {"query": "label_values(ceph_health_detail, region)", "refId": "StandardVariableQuery"},
+        "refresh": 1,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {"selected": true, "text": ["All"], "value": ["$__all"]},
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "definition": "label_values(ceph_health_detail, availability_zone)",
+        "includeAll": true,
+        "label": "Availability zone",
+        "multi": true,
+        "name": "availability_zone",
+        "options": [],
+        "query": {"query": "label_values(ceph_health_detail, availability_zone)", "refId": "StandardVariableQuery"},
+        "refresh": 1,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {"from": "now-6h", "to": "now"},
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Ceph health",
+  "uid": "h0me-ceph-health",
+  "version": 1,
+  "weekStart": ""
+}
