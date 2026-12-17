@@ -191,6 +191,21 @@
     that: prometheus_expected_alerts | difference(prometheus_alert_rule_names) | length == 0
     fail_msg: "One or more baseline alert rules are not loaded"
 
+- name: Check that every Ceph alert rule is loaded
+  when: hostvars['ceph-01']['ceph_observability_enabled'] | bool
+  vars:
+    prometheus_expected_ceph_alerts:
+      - CephHealthDegraded
+      - CephMONQuorumLost
+      - CephOSDDown
+      - CephCapacityHigh
+      - CephScrapeFailing
+      - CephMetricsMissing
+      - CephUnexpectedDaemonVersion
+  ansible.builtin.assert:
+    that: prometheus_expected_ceph_alerts | difference(prometheus_alert_rule_names) | length == 0
+    fail_msg: "One or more Ceph alert rules are not loaded"
+
 - name: Check missing-series coverage for every current host
   ansible.builtin.assert:
     that:
@@ -264,6 +279,11 @@
 - name: Run the synthetic UPS alert tests during the audit
   ansible.builtin.command: promtool test rules /etc/prometheus/tests/ups-alerts.test.yml
   register: prometheus_audit_ups_rule_tests
+  changed_when: false
+
+- name: Run the synthetic Ceph alert tests during the audit
+  ansible.builtin.command: promtool test rules /etc/prometheus/tests/ceph-alerts.test.yml
+  register: prometheus_audit_ceph_rule_tests
   changed_when: false
 
 - name: Run the availability SLI tests during the audit

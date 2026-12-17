@@ -8,3 +8,4 @@ prometheus_test_files:
   - host-alerts.test.yml
   - backup-alerts.test.yml
   - ups-alerts.test.yml
+  - ceph-alerts.test.yml

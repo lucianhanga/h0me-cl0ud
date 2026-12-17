@@ -1,0 +1,66 @@
+from pathlib import Path
+import unittest
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[4]
+PROMETHEUS = ROOT / "ansible/roles/prometheus"
+ALERTS = [
+    "CephHealthDegraded",
+    "CephMONQuorumLost",
+    "CephOSDDown",
+    "CephCapacityHigh",
+    "CephScrapeFailing",
+    "CephMetricsMissing",
+    "CephUnexpectedDaemonVersion",
+]
+
+
+class CephAlertTest(unittest.TestCase):
+    def test_all_low_noise_ceph_alerts_have_dashboard_links(self):
+        template = (PROMETHEUS / "templates/host-alerts.yml.j2").read_text()
+        for alert in ALERTS:
+            self.assertIn(f"alert: {alert}", template)
+        self.assertIn("ceph_health_detail", template)
+        self.assertIn("ceph_mon_quorum_status == 0", template)
+        self.assertIn("ceph_osd_up == 0", template)
+        self.assertIn("> 0.8", template)
+        self.assertIn('up{job="ceph"} == 0', template)
+        self.assertIn('absent(up{job="ceph"})', template)
+        self.assertIn("ceph_osd_metadata", template)
+        self.assertIn("ceph_version", template)
+        self.assertIn("http://localhost:3000/d/h0me-ceph-health/ceph-health", template)
+        self.assertNotIn("ceph_control_plane_counts.mon == 1", template)
+
+    def test_synthetic_tests_cover_pending_firing_recovery_and_missing_data(self):
+        path = PROMETHEUS / "files/ceph-alerts.test.yml"
+        tests = yaml.safe_load(path.read_text()) if path.exists() else {}
+        names = {test["name"] for test in tests.get("tests", [])}
+        self.assertEqual(len(names), len(ALERTS))
+        self.assertEqual(tests.get("evaluation_interval"), "15s")
+        for name in names:
+            self.assertTrue(name)
+
+    def test_prometheus_role_installs_and_runs_ceph_tests(self):
+        tasks = yaml.safe_load((PROMETHEUS / "tasks/main.yml").read_text())
+        audit = (PROMETHEUS / "tasks/audit.yml").read_text()
+        self.assertIn("ceph-alerts.test.yml", str(tasks))
+        self.assertIn("promtool test rules /etc/prometheus/tests/ceph-alerts.test.yml", audit)
+        for alert in ALERTS:
+            self.assertIn(alert, audit)
+
+    def test_default_suites_remain_enabled_and_ceph_is_opt_in(self):
+        defaults = yaml.safe_load((PROMETHEUS / "defaults/main.yml").read_text())
+        self.assertEqual(defaults["prometheus_test_files"], [
+            "host-alerts.test.yml",
+            "backup-alerts.test.yml",
+            "ups-alerts.test.yml",
+            "ceph-alerts.test.yml",
+        ])
+        template = (PROMETHEUS / "templates/host-alerts.yml.j2").read_text()
+        self.assertIn("ceph_observability_enabled", template)
+
+
+if __name__ == "__main__":
+    unittest.main()

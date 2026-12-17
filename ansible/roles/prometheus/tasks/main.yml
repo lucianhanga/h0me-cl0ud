@@ -55,6 +55,14 @@
     group: prometheus
     mode: "0640"
 
+- name: Install the synthetic Ceph alert tests
+  ansible.builtin.copy:
+    src: ceph-alerts.test.yml
+    dest: /etc/prometheus/tests/ceph-alerts.test.yml
+    owner: root
+    group: prometheus
+    mode: "0640"
+
 - name: Install the availability SLI tests
   ansible.builtin.copy:
     src: availability-sli.test.yml
