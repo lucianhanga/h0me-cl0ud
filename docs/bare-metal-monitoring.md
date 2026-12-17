@@ -63,6 +63,8 @@ After a reviewed change to the inventory's `cloud_release`, first run `./h0me-ho
 ```bash
 curl -fsS http://192.168.1.202:9100/metrics >/dev/null
 curl -fsS http://192.168.1.204:9100/metrics >/dev/null
+curl -fsS http://192.168.1.205:9100/metrics >/dev/null
+curl -fsS http://192.168.1.207:9100/metrics >/dev/null
 curl -fsS http://192.168.1.208:9100/metrics >/dev/null
 ```
 

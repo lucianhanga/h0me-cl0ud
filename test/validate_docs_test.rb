@@ -144,6 +144,35 @@ class ValidateDocsTest < Minitest::Test
     assert_match(/invalid PNG screenshot/, stderr)
   end
 
+  def test_unreferenced_invalid_png_screenshot_is_rejected
+    write("images/grafana-unused-screenshot.png", "not a real image")
+
+    _stdout, stderr, status = validate
+
+    refute status.success?
+    assert_match(/images\/grafana-unused-screenshot.png:1: invalid PNG screenshot/, stderr)
+  end
+
+  def test_png_ui_screenshot_requires_ihdr_and_positive_dimensions
+    signature = "\x89PNG\r\n\x1a\n".b
+    cases = [
+      signature + [13].pack("N") + "XXXX" + [1600, 1000].pack("N2"),
+      signature + [13].pack("N") + "IHDR" + [0, 1000].pack("N2"),
+      signature + [13].pack("N") + "IHDR" + [1600, 0].pack("N2"),
+    ]
+
+    cases.each do |png|
+      reset_root
+      write("README.md", "# Guide\n\n![Grafana view](images/grafana-view-screenshot.png)\n")
+      write("images/grafana-view-screenshot.png", png)
+
+      _stdout, stderr, status = validate
+
+      refute status.success?
+      assert_match(/invalid PNG screenshot/, stderr)
+    end
+  end
+
   def test_html_image_and_source_targets_are_validated
     write("README.md", <<~MARKDOWN)
       # Guide

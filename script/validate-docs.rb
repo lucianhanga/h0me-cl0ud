@@ -19,6 +19,7 @@ class DocumentationValidator
     end
     validate_anchors
     svg_files.each { |path| validate_svg(path) }
+    png_files.each { |path| validate_png(path) }
     self
   end
 
@@ -145,13 +146,13 @@ class DocumentationValidator
         error(source, line_number, "local images must be SVG or named UI screenshots")
         return
       end
-      unless valid_png?(destination)
-        error(source, line_number, "invalid PNG screenshot")
-        return
-      end
     end
     @pending_anchors ||= []
     @pending_anchors << [source, line_number, destination, URI::DEFAULT_PARSER.unescape(fragment)] if fragment && !fragment.empty?
+  end
+
+  def validate_png(path)
+    error(path, 1, "invalid PNG screenshot") unless valid_png?(path)
   end
 
   def valid_png?(path)
