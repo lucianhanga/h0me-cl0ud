@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="880" viewBox="0 0 1400 880" role="img" aria-labelledby="monitoring-title monitoring-description">
   <title id="monitoring-title">Bare-metal monitoring architecture and data flow</title>
-  <desc id="monitoring-description">Node exporter on mgmt-01, cmp-01, and ceph-01 exposes host metrics on TCP port 9100. Prometheus on mgmt-01 scrapes all three every 15 seconds, sends alerts to Alertmanager on loopback port 9093, and answers Grafana queries on loopback port 9090. Grafana reads alert state from Alertmanager and listens on loopback port 3000. An operator reaches all three browser interfaces through SSH local forwarding; they are not exposed on the LAN.</desc>
+  <desc id="monitoring-description">Node exporter on mgmt-01, cmp-01, ceph-01, ceph-02, and ceph-03 exposes host metrics on TCP port 9100. Prometheus on mgmt-01 scrapes all five every 15 seconds, sends alerts to Alertmanager on loopback port 9093, and answers Grafana queries on loopback port 9090. Grafana reads alert state from Alertmanager and listens on loopback port 3000. An operator reaches all three browser interfaces through SSH local forwarding; they are not exposed on the LAN.</desc>
   <defs>
     <style>
       :root { color-scheme: light dark; }
@@ -62,7 +62,7 @@
   <text x="84" y="442" class="code">TCP :9100</text>
 
   <rect x="60" y="510" width="280" height="110" rx="16" class="card exporter"/>
-  <text x="84" y="546" class="heading">ceph-01</text>
+  <text x="84" y="546" class="heading">ceph-01 / 02 / 03</text>
   <text x="84" y="577" class="text">node exporter</text>
   <text x="84" y="602" class="code">TCP :9100</text>
 

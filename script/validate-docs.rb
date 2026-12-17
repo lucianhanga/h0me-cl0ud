@@ -29,7 +29,7 @@ class DocumentationValidator
   def report
     @errors.each { |error| warn error }
     if success?
-      puts "Valid documentation: #{markdown_files.length} Markdown files, #{@link_count} links, #{svg_files.length} SVG assets."
+      puts "Valid documentation: #{markdown_files.length} Markdown files, #{@link_count} links, #{svg_files.length} SVG assets, #{png_files.length} PNG screenshots."
     else
       warn "Documentation validation failed with #{@errors.length} error#{@errors.length == 1 ? "" : "s"}."
     end
@@ -43,6 +43,10 @@ class DocumentationValidator
 
   def svg_files
     @svg_files ||= discover("*.svg")
+  end
+
+  def png_files
+    @png_files ||= discover("*-screenshot.png")
   end
 
   def discover(extension)
@@ -137,11 +141,30 @@ class DocumentationValidator
       return
     end
     if image && File.extname(destination).downcase != ".svg"
-      error(source, line_number, "local images must be SVG")
-      return
+      unless destination.end_with?("-screenshot.png")
+        error(source, line_number, "local images must be SVG or named UI screenshots")
+        return
+      end
+      unless valid_png?(destination)
+        error(source, line_number, "invalid PNG screenshot")
+        return
+      end
     end
     @pending_anchors ||= []
     @pending_anchors << [source, line_number, destination, URI::DEFAULT_PARSER.unescape(fragment)] if fragment && !fragment.empty?
+  end
+
+  def valid_png?(path)
+    content = File.binread(path)
+    return false unless content.start_with?("\x89PNG\r\n\x1A\n".b)
+    return false unless content.byteslice(12, 4) == "IHDR"
+
+    dimensions = content.byteslice(16, 8)
+    return false unless dimensions
+
+    dimensions.unpack("N2").all?(&:positive?)
+  rescue EOFError
+    false
   end
 
   def validate_svg(path)

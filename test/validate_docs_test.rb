@@ -120,7 +120,28 @@ class ValidateDocsTest < Minitest::Test
     _stdout, stderr, status = validate
 
     refute status.success?
-    assert_match(/README\.md:3: local images must be SVG/, stderr)
+    assert_match(/README\.md:3: local images must be SVG or named UI screenshots/, stderr)
+  end
+
+  def test_valid_png_ui_screenshot_is_accepted
+    write("README.md", "# Guide\n\n![Grafana view](images/grafana-view-screenshot.png)\n")
+    png = "\x89PNG\r\n\x1a\n".b + [13].pack("N") + "IHDR" + [1600, 1000].pack("N2") + "\x08\x06\x00\x00\x00".b
+    write("images/grafana-view-screenshot.png", png)
+
+    stdout, stderr, status = validate
+
+    assert status.success?, stderr
+    assert_match(/1 PNG screenshot/, stdout)
+  end
+
+  def test_invalid_png_ui_screenshot_is_rejected
+    write("README.md", "# Guide\n\n![Grafana view](images/grafana-view-screenshot.png)\n")
+    write("images/grafana-view-screenshot.png", "not a real image")
+
+    _stdout, stderr, status = validate
+
+    refute status.success?
+    assert_match(/invalid PNG screenshot/, stderr)
   end
 
   def test_html_image_and_source_targets_are_validated
@@ -137,7 +158,7 @@ class ValidateDocsTest < Minitest::Test
 
     refute status.success?
     assert_match(/README\.md:3: missing local target/, stderr)
-    assert_match(/README\.md:4: local images must be SVG/, stderr)
+    assert_match(/README\.md:4: local images must be SVG or named UI screenshots/, stderr)
   end
 
   def test_invalid_svg_xml_fails_without_echoing_content
