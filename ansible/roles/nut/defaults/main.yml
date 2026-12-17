@@ -1,0 +1,9 @@
+---
+nut_ups_name: eaton
+nut_ups_model: Eaton 5E700UD
+nut_ups_driver: usbhid-ups
+nut_ups_vendor_id: "0463"
+nut_ups_product_id: ffff
+nut_ups_port: auto
+nut_ups_listen_address: 127.0.0.1
+nut_ups_listen_port: 3493

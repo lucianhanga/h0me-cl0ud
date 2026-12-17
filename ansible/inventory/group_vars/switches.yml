@@ -44,6 +44,10 @@ routeros_bridge_ports:
     pvid: 1
     frame-types: admit-only-vlan-tagged
     comment: h0me-cl0ud ceph-02 trunk
+  - interface: ether19
+    pvid: 1
+    frame-types: admit-only-vlan-tagged
+    comment: h0me-cl0ud ceph-03 trunk
   - interface: ether24
     pvid: 10
     frame-types: admit-only-untagged-and-priority-tagged
@@ -62,7 +66,6 @@ routeros_disabled_interfaces:
   - ether14
   - ether15
   - ether16
-  - ether19
   - ether20
   - ether21
   - ether22

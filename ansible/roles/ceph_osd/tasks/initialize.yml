@@ -6,7 +6,7 @@
   no_log: true
 
 - name: Read the current disk identity immediately before initialization
-  ansible.builtin.command: "timeout 20 smartctl --json=c -i {{ ceph_osd_current_real_device.stdout | trim }}"
+  ansible.builtin.command: "timeout 20 smartctl -d {{ ceph_osd_smartctl_type }} --json=c -i {{ ceph_osd_current_real_device.stdout | trim }}"
   register: ceph_osd_current_identity
   changed_when: false
   no_log: true

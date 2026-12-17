@@ -80,14 +80,14 @@ The wrapper defaults to `mgmt-01`, reads its address from inventory, and opens f
 
 ### 4. Check every Prometheus scrape target
 
-Open **http://localhost:9090/classic/targets** and confirm that all three `node` targets are `UP`. The installed Prometheus 2.45 package returns 404 at `/targets`; use the classic UI path or the API.
+Open **http://localhost:9090/classic/targets** and confirm that all five current `node` targets are `UP`. The installed Prometheus 2.45 package returns 404 at `/targets`; use the classic UI path or the API.
 
 ```bash
 curl -fsS http://localhost:9090/api/v1/targets |
   jq -r '.data.activeTargets[] | select(.labels.job == "node") | "\(.labels.hostname) \(.labels.role) \(.labels.region) \(.labels.availability_zone) \(.health)"'
 ```
 
-The output must contain `mgmt-01`, `cmp-01`, and `ceph-01` with their inventory roles, regions, and zones, each marked `up`. No planned hostname should appear.
+The output must contain `mgmt-01`, `cmp-01`, `ceph-01`, `ceph-02`, and `ceph-03` with their inventory roles, regions, and zones, each marked `up`. No planned hostname should appear.
 
 For a PromQL check, this query returns one current `up` value per scrape target:
 
