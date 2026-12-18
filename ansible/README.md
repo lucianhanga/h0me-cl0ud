@@ -15,9 +15,10 @@ The role never runs `sensors-detect`, changes firewall rules, or installs comput
 The deployed monitoring baseline also:
 
 - installs Ubuntu's `prometheus-node-exporter` package on every current inventory host and enables it on TCP port `9100`;
-- installs Prometheus on current management hosts to scrape every current inventory host every 15 seconds with host, role, region, and zone labels, plus ceph-01's read-only MGR metrics through the `ceph` job;
+- installs Prometheus on current management hosts to scrape every current inventory host every 15 seconds with host, role, region, and zone labels, plus read-only MGR metrics from all three Ceph hosts through the `ceph` job;
 - installs Alertmanager on current management hosts and routes alerts to an internal `null` receiver without external notifications;
-- installs Grafana OSS on current management hosts with provisioned Prometheus/Alertmanager data sources and seven linked dashboards covering cloud, host, backup, UPS, Ceph, and individual-node health; and
+- installs Grafana OSS on current management hosts with provisioned Prometheus/Alertmanager data sources and seven linked dashboards covering cloud, host, backup, UPS, Ceph, and individual-node health;
+- configures the native Ceph dashboard on all three MGRs with management-only HTTPS listeners and per-host SSH forwarding, without deploying a second monitoring stack; and
 - creates verified root-only local and encrypted Azure recovery points, exports event-driven health metrics, and evaluates low-noise failed/stale/missing-metric alerts.
 
 Node exporter also enables aggregate process metrics for the individual-host view; process arguments and command lines are not collected. See the monitoring guide for dashboard navigation and current template compatibility.
@@ -26,7 +27,7 @@ Prometheus retention is explicitly set to 15 days through `prometheus_tsdb_reten
 
 Prometheus, Grafana, and Alertmanager listen only on loopback and are accessed through SSH forwarding. See [Bare-metal host monitoring](../docs/bare-metal-monitoring.md) for the architecture, dashboard access, end-to-end verification, and operational limitations.
 
-The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, `ceph-01`, `ceph-02`, and `ceph-03`. Planned Munich hosts are `mgmt-02` and `cmp-02`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Current wired VLANs and the CRS326 are configured and validated. `ceph-01` runs the initial Ceph control plane and read-only MGR metrics endpoint; all three Ceph hosts run nine OSDs with separate SSD/HDD device-class pools, while `ceph-03` remains without `_admin`. RBD client integration, full recovery operations, and OpenStack remain later work.
+The inventory distinguishes current and planned hosts with `deployment_status`. Current hosts are `mgmt-01`, `cmp-01`, `ceph-01`, `ceph-02`, and `ceph-03`. Planned Munich hosts are `mgmt-02` and `cmp-02`. Playbooks and Prometheus scraping target only the `current` group; planned hosts retain their addresses and topology without requiring them to be online. Current wired VLANs and the CRS326 are configured and validated. All three Ceph hosts run MONs, MGRs, read-only MGR metrics endpoints, and native dashboard listeners; one MGR is active and two are standbys. They also run nine OSDs with separate SSD/HDD device-class pools. Only ceph-01 retains the `_admin` administrative path. RBD client integration, full recovery operations, and OpenStack remain later work.
 
 ## Prerequisites
 
@@ -117,17 +118,19 @@ ansible-playbook playbooks/storage-network.yml --limit ceph-01 --private-key ~/.
 
 The role validates all three addresses and the preserved Wi-Fi default route, then verifies switch management at `192.168.10.2` through `enp2s0.10`.
 
-## Ceph cluster and device-class pools
+## Ceph cluster, dashboard, and device-class pools
 
-Prepare the pinned cephadm prerequisites, idempotent ceph-01 control plane, and its declared SSD/HDD pools:
+Prepare the pinned cephadm prerequisites, explicit three-host MON/MGR control plane, native dashboard, and declared SSD/HDD pools through the existing administrative host:
 
 ```bash
 ansible-playbook playbooks/ceph.yml --limit ceph-01 --private-key ~/.ssh/h0me_cloud_admin
 ```
 
-`ceph_bootstrap` and `ceph_manage_pools` default to `false`; only `ceph-01` opts in. Apply `ceph.yml` to ceph-02 or ceph-03 to authorize ceph-01's public cephadm key and register the host through its declared VLAN 30 address without creating another cluster. The control plane uses VLANs 30/40 and disables the Ceph dashboard and duplicate monitoring stack.
+`ceph_bootstrap` and `ceph_manage_pools` default to `false`; only `ceph-01` opts in. Apply `ceph.yml` to ceph-02 or ceph-03 to authorize ceph-01's public cephadm key and register the host through its declared VLAN 30 address without creating another cluster or distributing the administrator keyring. Explicit placement requires one MON/MGR on each current Ceph host, three MONs in quorum, and one active/two standby MGRs. The control plane uses VLANs 30/40; the duplicate cephadm monitoring stack remains disabled.
 
-`ceph_observability_enabled` also defaults to `false` and is enabled only on ceph-01. The role enables the supported MGR `prometheus` module, binds its read-only HTTP metrics endpoint to `192.168.10.13:9283`, and verifies the effective settings and local response. Apply `./h0me-host site mgmt-01` afterward to add the `ceph` scrape job, seven synthetic-tested Ceph alerts, and the **Ceph health** dashboard. The MGR endpoint uses HTTP on the trusted management VLAN like node exporter; it exposes no administrative API or keyring. Response caching is disabled and the stale-cache policy is `fail`, so collection failures become scrape failures. The dashboard gates current-state panels on fresh scrapes and displays `NO FRESH CEPH DATA` instead of replaying a stale healthy value. If ceph-01 is unavailable, no other host supplies fresh cluster-level telemetry.
+`ceph_observability_enabled` defaults to `false` and is enabled on all three current Ceph hosts. The role enables the supported MGR `prometheus` module and binds read-only HTTP metrics to `192.168.10.13:9283`, `192.168.10.14:9283`, and `192.168.10.15:9283` through per-daemon settings. Apply `./h0me-host site mgmt-01` afterward to configure all three targets in one `ceph` scrape job, seven synthetic-tested Ceph alerts, and the **Ceph health** dashboard. Only the active MGR supplies cluster metrics; standby responses are empty. The endpoints expose no administrative API or keyring. Response caching is disabled and the stale-cache policy is `fail`, so collection failures become scrape failures. Grafana gates current-state panels on fresh scrapes and displays `NO FRESH CEPH DATA` instead of replaying a stale healthy value.
+
+`ceph_dashboard_enabled` defaults to `false` and opts in only through ceph-01's administrative apply, which configures all three MGRs. Native HTTPS listeners are exactly `192.168.10.13:8443`, `192.168.10.14:8443`, and `192.168.10.15:8443`; none binds Wi-Fi/OOB or a wildcard address. Use `./h0me-host dashboard ceph-01` and **https://localhost:8443**, selecting another current Ceph host manually after failure or standby HTTP 503. The admin password persists in `~/private/h0me-cl0ud/credentials/ceph-dashboard-admin-password` with a protected root-only input copy under `/etc/ceph` on ceph-01. Routine applies do not reset an existing account. The generated certificate is self-signed and lacks a `localhost` SAN. Non-GET API auditing is enabled and payload logging is disabled. See [Native Ceph dashboard](../docs/ceph-cluster.md#native-ceph-dashboard) for login, credential, certificate, and alternate-host instructions. Configuration and active-host login are verified; deliberate failover is not.
 
 The separately approved `ceph-osds.yml` playbook permanently erases explicitly reviewed disks. It requires `ceph_osd_approval=initialize-<hostname>-approved`, exact physical-port/model/byte-capacity matches, unmounted devices, fresh health, and an unmanaged OSD service. Ceph administration delegates to ceph-01, existing OSD paths are skipped, and the exact final cluster count is required. Do not run it against changed hardware or use all-available-device discovery. See [Ceph cluster architecture and operations](../docs/ceph-cluster.md) for destructive commands, health checks, pool placement, secrets, media classes, and safe expansion.
 
@@ -163,13 +166,14 @@ The `h0me-host` wrapper removes the repeated playbook, limit, and private-key pa
 ./h0me-host site cmp-01
 ./h0me-host health cmp-01
 ./h0me-host tunnel
+./h0me-host dashboard ceph-01
 ./h0me-host offsite-setup mgmt-01
 ./h0me-host recovery-test mgmt-01
 ./h0me-host recover mgmt-01 --approve
 ./h0me-host verify cmp-01 --reset-host-key
 ```
 
-Use `all` instead of a hostname to target every current host with `check`, `apply`, or `site`; `health` and `verify` require one hostname. Offsite setup and recovery actions require one current management host; controlled recovery additionally requires `--approve`. Unknown and planned hosts are rejected. The verify action uses the same `.env` private-key override as every other wrapper action.
+Use `all` instead of a hostname to target every current host with `check`, `apply`, or `site`; `health` and `verify` require one hostname. `tunnel` and offsite/recovery actions require one current management host; controlled recovery additionally requires `--approve`. `dashboard` defaults to ceph-01 and otherwise requires one current Ceph host; repeat it with another current Ceph host after failure or standby HTTP 503. Unknown and planned hosts are rejected before SSH. The verify action uses the same `.env` private-key override as every other wrapper action.
 
 By default the wrapper uses `~/.ssh/h0me_cloud_admin`. To override it, copy `.env.example` to `.env`, set `H0ME_CLOUD_SSH_PRIVATE_KEY` to the private key's absolute path, and restrict the file to your account:
 
@@ -189,7 +193,7 @@ Use the read-only audit action after applying `common.yml` and `site.yml`:
 ./h0me-host audit all
 ```
 
-The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, the HTTP metrics endpoint, host-health timer, generated metric file, and textfile export. On current management hosts it also checks local Prometheus readiness, configured and runtime retention, configuration reload and storage health, disabled admin/lifecycle APIs, node and Ceph target health and labels, baseline and seven Ceph alert rules and synthetic tests, Alertmanager health and null-only routing, local Grafana health and authentication, exact loopback listeners, all seven provisioned dashboards, and queries through Grafana to Prometheus. The monitoring-backup audit checks the timer, last service result, directory and archive permissions, freshness and size, and verifies the latest archive and SQLite integrity. The offsite audit additionally checks protected SAS/recipient modes, the 02:37 timer, transfer results and freshness, pinned age v1.4.0, and encrypted Azure readback without exposing credentials. It also verifies local/offsite textfile and node-exporter samples, healthy Prometheus backup series, a quiet backup-alert path, synthetic backup alert tests, normalized availability recording rules and samples for every current host, availability SLI state tests, and the provisioned Backup health dashboard. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, stale backup, or failed security assertion fails the audit and exits nonzero.
+The audit checks common packages and services, the executable health command, assigned cloud release, persistent journal storage, disabled automatic reboots, node-exporter installation and service state, the HTTP metrics endpoint, host-health timer, generated metric file, and textfile export. On current management hosts it also checks local Prometheus readiness, configured and runtime retention, configuration reload and storage health, disabled admin/lifecycle APIs, node and all configured Ceph target health and labels, at least one fresh active Ceph core-health sample, baseline and seven Ceph alert rules and synthetic tests, Alertmanager health and null-only routing, local Grafana health and authentication, exact loopback listeners, all seven provisioned dashboards, and queries through Grafana to Prometheus. The monitoring-backup audit checks the timer, last service result, directory and archive permissions, freshness and size, and verifies the latest archive and SQLite integrity. The offsite audit additionally checks protected SAS/recipient modes, the 02:37 timer, transfer results and freshness, pinned age v1.4.0, and encrypted Azure readback without exposing credentials. It also verifies local/offsite textfile and node-exporter samples, healthy Prometheus backup series, a quiet backup-alert path, synthetic backup alert tests, normalized availability recording rules and samples for every current host, availability SLI state tests, and the provisioned Backup health dashboard. It changes nothing. A missing package, stopped service, absent file, incorrect release, unreachable endpoint, stale backup, or failed security assertion fails the audit and exits nonzero.
 
 `all` means every current host. Planned hosts are rejected. If node exporter is missing, the error tells you to run `h0me-host site HOSTNAME`; after applying it, rerun the audit.
 

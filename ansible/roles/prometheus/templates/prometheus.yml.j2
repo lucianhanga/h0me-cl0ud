@@ -41,15 +41,23 @@ scrape_configs:
           region: "{{ region }}"
           availability_zone: "{{ availability_zone }}"
 
-{% if hostvars['ceph-01']['ceph_observability_enabled'] and 'ceph-01' in groups['current'] %}
+{% set ceph_scrape_hosts = [] %}
+{% for host in groups['ceph'] | default([]) | sort %}
+{% if host in groups['current'] and hostvars[host]['ceph_observability_enabled'] | default(false) | bool %}
+{% set _ = ceph_scrape_hosts.append(host) %}
+{% endif %}
+{% endfor %}
+{% if ceph_scrape_hosts | length > 0 %}
   - job_name: ceph
     honor_labels: true
     static_configs:
+{% for host in ceph_scrape_hosts %}
       - targets:
-          - "{{ hostvars['ceph-01']['ceph_observability_address'] }}:{{ hostvars['ceph-01']['ceph_observability_port'] }}"
+          - "{{ hostvars[host]['ceph_observability_address'] }}:{{ hostvars[host]['ceph_observability_port'] }}"
         labels:
-          hostname: "ceph-01"
+          hostname: "{{ host }}"
           role: ceph
-          region: "{{ hostvars['ceph-01']['region'] }}"
-          availability_zone: "{{ hostvars['ceph-01']['availability_zone'] }}"
+          region: "{{ hostvars[host]['region'] }}"
+          availability_zone: "{{ hostvars[host]['availability_zone'] }}"
+{% endfor %}
 {% endif %}

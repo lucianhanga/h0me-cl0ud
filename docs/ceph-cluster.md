@@ -2,17 +2,18 @@
 
 ## Current verified state
 
-Verified on 2026-12-17: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, one MON, one active MGR, and nine up/in OSDs. The cluster has approximately 5.0 TiB of aggregate raw OSD capacity. Its three pools are the internal `.mgr` pool plus the `h0me-ssd` and `h0me-hdd` workload pools; all 17 PGs were active+clean after reconciliation. The RBD application labels do not provide an RBD client, image, snapshot, or backup by themselves. The MGR `prometheus` module supplies read-only metrics to the existing monitoring stack; CephFS, object gateway, Ceph dashboard, and duplicate cephadm monitoring stack remain undeployed.
+Verified on 2026-12-18: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, three MONs in quorum, three MGRs (one active and two standbys), and nine up/in OSDs. The cluster has approximately 5.0 TiB of aggregate raw OSD capacity. Its three pools are the internal `.mgr` pool plus the `h0me-ssd` and `h0me-hdd` workload pools; all 17 PGs were active+clean after reconciliation. The RBD application labels do not provide an RBD client, image, snapshot, or backup by themselves. The MGR `prometheus` modules supply read-only metrics to the existing monitoring stack, and the native Ceph dashboard provides a separate SSH-forwarded management interface. CephFS, object gateway, and the duplicate cephadm monitoring stack remain undeployed.
 
 | Component | Current implementation |
 | --- | --- |
-| Control host | `ceph-01` only |
+| Administrative control host | `ceph-01` only; joining hosts receive no `_admin` label or administrator keyring |
 | Registered hosts | `ceph-01` with `_admin`; `ceph-02` and `ceph-03` without `_admin` |
-| MON/MGR | One of each on `ceph-01`; no redundant quorum |
-| Metrics endpoint | MGR `prometheus` module at `192.168.10.13:9283`; read-only HTTP on management VLAN 10 |
+| MON/MGR | One MON and one MGR on each current Ceph host; three MONs in quorum and one active/two standby MGRs |
+| Metrics endpoints | MGR `prometheus` modules at `192.168.10.13:9283`, `192.168.10.14:9283`, and `192.168.10.15:9283`; read-only HTTP on management VLAN 10 |
+| Dashboard endpoints | Native HTTPS dashboard at `192.168.10.13:8443`, `192.168.10.14:8443`, and `192.168.10.15:8443`; SSH-forwarded access only |
 | Public/client network | `192.168.30.0/24`; MON `192.168.30.212`, ceph-02 `192.168.30.213`, ceph-03 `192.168.30.214` |
 | Cluster network | `192.168.40.0/24`; OSDs use `192.168.40.212`, `192.168.40.213`, and `192.168.40.214` |
-| Recovery/default route | Wi-Fi through `192.168.1.1`; not a Ceph data path |
+| Recovery/default route | Wi-Fi through `192.168.1.1`; not a Ceph data or dashboard-listener path |
 | OSD service | `osd.default` is unmanaged to prevent automatic future disk consumption |
 
 ### OSD and media inventory
@@ -42,7 +43,7 @@ Ceph reported maximum available capacities of 664 GiB for `h0me-ssd` and 1.7 TiB
 
 Ceph's `create-replicated ... default host CLASS` command creates the class-specific shadow roots shown above. Read-only `ceph osd map` probes confirmed that `h0me-ssd` placed an object on OSDs 2 and 3, while `h0me-hdd` used OSDs 0 and 6, with replicas on different hosts. These empty-pool placement checks do not constitute workload, failure, or recovery testing.
 
-This is a constrained learning deployment. ceph-01 and ceph-02 external OSDs share ASMedia enclosures/hubs using USB 2 high-speed (480 Mb/s); ceph-03's two HDDs share a USB 3 enclosure path negotiated at 5 Gb/s. One MON has no quorum redundancy, host failure domains do not remove shared host/USB dependencies, and Ceph replication is not a backup. OSD memory autotuning is disabled and the target remains 2 GiB per OSD; this target is not a hard memory limit or proof of compliance with hardware guidance. At the seven-OSD verification on 2026-12-16, ceph-02 reported approximately 7.5 GiB total RAM and 4 GiB swap, with 6.7 GiB available memory.
+This is a constrained learning deployment. ceph-01 and ceph-02 external OSDs share ASMedia enclosures/hubs using USB 2 high-speed (480 Mb/s); ceph-03's two HDDs share a USB 3 enclosure path negotiated at 5 Gb/s. Three MONs provide quorum across the current hosts, but host failure domains do not remove shared host/USB dependencies, pool size 2/min-size 1 remains a lab choice, and Ceph replication is not a backup. OSD memory autotuning is disabled and the target remains 2 GiB per OSD; this target is not a hard memory limit or proof of compliance with hardware guidance. At the seven-OSD verification on 2026-12-16, ceph-02 reported approximately 7.5 GiB total RAM and 4 GiB swap, with 6.7 GiB available memory.
 
 ## Ansible operations
 
@@ -72,10 +73,12 @@ The role:
 - requires fresh `HEALTH_OK` and an unmanaged `osd.default` before joining;
 - adds a reviewed host through its declared VLAN 30 address only when absent, with no `_admin` label;
 - bootstraps only ceph-01 and only when its cluster configuration is absent;
-- applies reviewed network, pool, placement, and memory settings only when their current values differ; and
-- enables and verifies only the MGR `prometheus` module on ceph-01, with its reviewed management address, port, and scrape interval.
+- applies reviewed network, pool, control-plane placement, and memory settings only when their current values differ;
+- requires the explicit three-host MON/MGR placement, three MONs in quorum, and one active/two standby MGRs before continuing;
+- configures and verifies the MGR `prometheus` module on all three current Ceph hosts with per-daemon management addresses, port 9283, and a 15-second scrape interval; and
+- configures the native HTTPS dashboard on all three MGRs, including protected admin credentials, self-signed TLS, management-only per-daemon listeners, standby HTTP 503 behavior, and non-GET API auditing without payload logging.
 
-Repeated applies reported zero changes after each expansion, including ceph-03 registration on 2026-12-17. No second cluster, second MON, standby MGR, or automatic OSD specification was created.
+Repeated applies reported zero changes after each expansion and again after dashboard deployment on 2026-12-18. No second cluster, unreviewed MON/MGR placement, or automatic OSD specification was created. Deliberate node, MON, or MGR failover was not tested.
 
 ### Read-only health and pool checks
 
@@ -91,11 +94,11 @@ sudo /usr/local/sbin/cephadm shell -- ceph osd map h0me-ssd probe
 sudo /usr/local/sbin/cephadm shell -- ceph osd map h0me-hdd probe
 ```
 
-Expect `HEALTH_OK`, all three registered hosts, one MON, one active MGR, and nine up/in OSDs after ceph-03 disk initialization. `HEALTH_WARN` with missing/down OSDs, failed host checks, USB resets, or reduced capacity is not a healthy result. During an intentional PG change, wait for the declared count and return to `HEALTH_OK`; do not disable warnings to hide a real registration or placement problem.
+Expect `HEALTH_OK`, all three registered hosts, three MONs in quorum, one active/two standby MGRs, nine up/in OSDs, and 17 active+clean PGs. `HEALTH_WARN` with missing/down OSDs, failed host checks, USB resets, or reduced capacity is not a healthy result. During an intentional PG change, wait for the declared count and return to `HEALTH_OK`; do not disable warnings to hide a real registration or placement problem.
 
 ### Prometheus and Grafana observability
 
-Ceph observability uses the existing monitoring stack rather than the Ceph dashboard or a second cephadm-managed Prometheus/Grafana deployment. Only ceph-01 opts in with `ceph_observability_enabled: true`. Its MGR `prometheus` module listens on `192.168.10.13:9283` with a 15-second scrape interval. The endpoint is read-only HTTP on management VLAN 10, exposes no CephX keyring or administrative API, and has the same unauthenticated transport boundary as node exporter. Do not expose it to Wi-Fi/LAN administration or the internet. The role writes the endpoint before initial enablement, disables response caching, and sets `stale_cache_strategy=fail`; a failed collection must fail the scrape rather than replay cached HEALTH_OK data.
+Ceph observability uses the existing monitoring stack rather than a second cephadm-managed Prometheus/Grafana deployment. All three current Ceph hosts opt in with `ceph_observability_enabled: true`. Their MGR `prometheus` modules listen on `192.168.10.13:9283`, `192.168.10.14:9283`, and `192.168.10.15:9283` with a 15-second scrape interval. These endpoints are read-only HTTP on management VLAN 10, expose no CephX keyring or administrative API, and have the same unauthenticated transport boundary as node exporter. Do not expose them to Wi-Fi/LAN administration or the internet. The role writes per-daemon endpoints, disables response caching, and sets `stale_cache_strategy=fail`; a failed collection must fail the scrape rather than replay cached HEALTH_OK data.
 
 Apply the reviewed scopes in order:
 
@@ -104,9 +107,35 @@ ansible-playbook playbooks/ceph.yml --limit ceph-01 --private-key ~/.ssh/h0me_cl
 ./h0me-host site mgmt-01
 ```
 
-Prometheus on mgmt-01 scrapes the endpoint as its single `ceph` target with `honor_labels: true`. Open **Ceph health** at **http://localhost:3000/d/h0me-ceph-health/ceph-health** while `./h0me-host tunnel` is running. It covers overall health, scrape freshness, MON quorum, OSD up/in/down/out counts, raw and pool capacity, per-OSD apply/commit latency, recovering PGs, and active health-check history. Every current-state query requires a successful scrape sample less than 60 seconds old; stat panels otherwise show `NO FRESH CEPH DATA`. Seven synthetic-tested alerts cover degraded health, MON quorum loss, down OSDs, raw capacity above 80%, failed scrapes, missing scrape/core-health series, and unexpected OSD daemon versions. See [Bare-metal host monitoring](bare-metal-monitoring.md#alert-rules-and-delivery) for exact thresholds and timing.
+Prometheus on mgmt-01 scrapes all three endpoints as labeled targets in one `ceph` job with `honor_labels: true`. Only the active MGR supplies cluster metrics; standbys return successful empty responses. Open **Ceph health** at **http://localhost:3000/d/h0me-ceph-health/ceph-health** while `./h0me-host tunnel` is running. It covers overall health, scrape freshness, MON quorum, OSD up/in/down/out counts, raw and pool capacity, per-OSD apply/commit latency, recovering PGs, and active health-check history. Every current-state query requires a successful scrape sample less than 60 seconds old; stat panels otherwise show `NO FRESH CEPH DATA`. Seven synthetic-tested alerts cover degraded health, MON quorum loss, down OSDs, raw capacity above 80%, failed scrapes, missing scrape/core-health series, and unexpected OSD daemon versions. See [Bare-metal host monitoring](bare-metal-monitoring.md#alert-rules-and-delivery) for exact thresholds and timing.
 
-Only ceph-01 currently provides cluster-level telemetry. If that host or its MGR is down, no other host takes over metric collection: `CephScrapeFailing` or `CephMetricsMissing` reports the monitoring loss, while host-level telemetry fails independently. The documented one-MON/one-MGR layout does not itself trigger an alert. No RBD client, image, pool, failure-handling, OSD-stop, power, or destructive test is part of this integration.
+`CephScrapeFailing` identifies an unavailable manager endpoint, while `CephMetricsMissing` fires only when no active manager supplies core health. All three targets and at least one fresh active core-health sample were verified on 2026-12-18. This configuration is intended to preserve telemetry when Ceph selects another active MGR, but deliberate failover was not tested. Host-level telemetry remains independent. No RBD client, image, pool, failure-handling, OSD-stop, power, or destructive test is part of this integration.
+
+### Native Ceph dashboard
+
+The native Ceph dashboard and Grafana's **Ceph health** dashboard are two web interfaces with different purposes, not two independent monitoring stacks. The native dashboard is the Ceph management interface; Grafana visualizes metrics from the existing MGR/Prometheus path. There is no embedded Grafana iframe, duplicate cephadm monitoring stack, public load balancer, or direct Wi-Fi/OOB dashboard listener.
+
+From `ansible/`, start a forwarding-only SSH session to the currently active MGR host (ceph-01 is the default):
+
+```bash
+./h0me-host dashboard ceph-01
+```
+
+Keep that session open and open **https://localhost:8443**. Sign in as `admin` with the password in the operator laptop's protected file `~/private/h0me-cl0ud/credentials/ceph-dashboard-admin-password`. The credentials directory is mode 0700 and the password file is mode 0600. A root-only mode-0600 copy at `/etc/ceph/ceph-dashboard-admin-password` on ceph-01 supplies the initial account setup; routine applies do not reset an existing password. Never print or commit either file, and do not place the password in `.env`, command arguments, tickets, logs, or chat. Rotation requires a separate reviewed operation.
+
+The generated certificate is self-signed with CN `ceph-dashboard` and no `localhost` subject alternative name. A browser opening the local URL can therefore warn about both an untrusted certificate and a hostname mismatch. This is an explicit lab limitation, not a reason to disable TLS verification or SSH host-key checking. A trusted internal CA or replacement certificate with an appropriate SAN requires separate reviewed work.
+
+A standby MGR is configured with `standby_behaviour=error` and HTTP **503**, rather than redirecting the browser to an unreachable management address. If the selected host fails or returns 503, press Ctrl+C and repeat the command manually with another current Ceph host:
+
+```bash
+./h0me-host dashboard ceph-02
+# or
+./h0me-host dashboard ceph-03
+```
+
+Use read-only Ceph status to identify the active manager when the administrative control host is available; never force a manager transition to make a selected endpoint work. The exact dashboard destinations are `192.168.10.13:8443` for ceph-01, `192.168.10.14:8443` for ceph-02, and `192.168.10.15:8443` for ceph-03. The wrapper binds the laptop listener to `127.0.0.1`, uses strict SSH host-key checking and the configured private key, rejects non-Ceph/unknown/planned hosts, and changes neither routes nor trust.
+
+The deployed topology, active-host SSH forwarding and HTTPS login, authenticated read-only health inspection, exact management listeners, current standby HTTP 503 responses, and zero-change applies were verified on 2026-12-18. Wrapper tests with fake SSH cover alternate-host argument and endpoint selection; they do not establish a real alternate-host session or outage recovery. Deliberate MGR/host failover was not tested; alternate-host recovery is manual and operator-visible, not transparent application failover. Non-GET management API auditing is enabled and payload logging is disabled.
 
 ### Destructive disk initialization
 
@@ -161,8 +190,10 @@ Do not change pool size/min-size, failure domain, or PG policy to hide a hardwar
 - `/etc/ceph/cephadm.id_ed25519`: root-only cephadm SSH private key on each host.
 - `/etc/ceph/cephadm.id_ed25519.pub`: public key; ceph-01's public key is authorized for ceph-02 and ceph-03 through delegated Ansible reads.
 - `/etc/ceph/ceph.conf`: non-secret client configuration; treat its cluster identity as private operational metadata.
+- `~/private/h0me-cl0ud/credentials/ceph-dashboard-admin-password`: initial native-dashboard admin password on the operator laptop, in a mode-0700 directory with file mode 0600.
+- `/etc/ceph/ceph-dashboard-admin-password`: root-only mode-0600 initial-password input on ceph-01; the dashboard private key remains inside Ceph's protected configuration.
 
-Do not print, commit, copy into Git-ignored shared directories, or send private keys/CephX keyrings through chat. Do not give a new storage host the `_admin` label unless it specifically needs the Ceph CLI and its protected admin-keyring path.
+Do not print, commit, copy into Git-ignored shared directories, or send private keys/CephX keyrings/dashboard passwords through chat. Do not give a new storage host the `_admin` label unless it specifically needs the Ceph CLI and its protected admin-keyring path.
 
 ## Add a storage host
 
@@ -177,7 +208,7 @@ For a future host:
 5. Apply `ceph.yml` for only that host and verify registration before any disk operation.
 6. Initialize only separately approved devices with the per-host approval phrase and health gates.
 
-One MON remains a single point of failure. With ceph-03 now registered and healthy, review three MONs, host failure domains, and pool size 3/min-size 2 as a separate migration with health gates and failure tests. Do not claim availability from logical host labels alone.
+Three MONs and three MGRs now span the current Ceph hosts, but deliberate control-plane or host failover remains untested. Host failure domains and the three-host control plane do not remove shared USB dependencies or prove application availability; the workload pools retain size 2/min-size 1. Review any pool-policy migration separately with health gates and approved failure tests. Do not claim availability from logical host labels alone.
 
 RBD client integration (#96) and complete backup/recovery operations (#98) remain unfinished. Ceph observability (#97) supplies metrics, dashboards, and alerts but does not complete those workstreams. The pool labels and placement probes do not provide clients or recovery evidence.
 

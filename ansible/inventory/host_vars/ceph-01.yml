@@ -11,6 +11,7 @@ storage_vlans:
 
 ceph_mon_ip: 192.168.30.212
 ceph_bootstrap: true
+ceph_dashboard_enabled: true
 ceph_osd_baseline_osds: 0
 ceph_osd_expected_cluster_osds: 3
 ceph_manage_pools: true

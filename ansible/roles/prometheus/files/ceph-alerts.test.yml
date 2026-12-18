@@ -23,7 +23,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "Ceph health check OSD_DOWN is active"
-              description: "Ceph has reported a warning or error health check on ceph-01 for more than one minute. Inspect the active check and run ceph health detail from an administrative host."
+              description: "Ceph has reported a warning or error health check for more than one minute. Inspect the active check and run ceph health detail from an administrative host."
               dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
       - eval_time: 3m
         alertname: CephHealthDegraded
@@ -123,7 +123,7 @@ tests:
               severity: critical
             exp_annotations:
               summary: "Ceph MGR scraping is failing on ceph-01"
-              description: "Prometheus has been unable to scrape the Ceph MGR endpoint on ceph-01 for more than two minutes. Check the MGR module and management-VLAN endpoint; cluster telemetry is unavailable while this persists."
+              description: "Prometheus has been unable to scrape the Ceph MGR endpoint on ceph-01 for more than two minutes. Check that MGR's module and management-VLAN endpoint; another active manager can continue supplying cluster telemetry."
               dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
       - eval_time: 4m
         alertname: CephScrapeFailing
@@ -144,12 +144,11 @@ tests:
         alertname: CephMetricsMissing
         exp_alerts:
           - exp_labels:
-              hostname: ceph-01
               job: ceph
               severity: critical
             exp_annotations:
-              summary: "Ceph metrics are missing on ceph-01"
-              description: "Prometheus has had no Ceph scrape or core health series for more than five minutes. Check the ceph job and MGR module; ceph-01 provides no monitoring failover."
+              summary: "Ceph core health metrics are missing"
+              description: "No manager has supplied Ceph core health telemetry for more than five minutes. Check the ceph job and active MGR module."
               dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
       - eval_time: 8m
         alertname: CephMetricsMissing
@@ -198,12 +197,11 @@ tests:
         alertname: CephMetricsMissing
         exp_alerts:
           - exp_labels:
-              hostname: ceph-01
               job: ceph
               severity: critical
             exp_annotations:
-              summary: "Ceph metrics are missing on ceph-01"
-              description: "Prometheus has had no Ceph scrape or core health series for more than five minutes. Check the ceph job and MGR module; ceph-01 provides no monitoring failover."
+              summary: "Ceph core health metrics are missing"
+              description: "No manager has supplied Ceph core health telemetry for more than five minutes. Check the ceph job and active MGR module."
               dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
       - eval_time: 8m
         alertname: CephMetricsMissing
@@ -249,3 +247,53 @@ tests:
         exp_samples:
           - labels: '{hostname="ceph-01",region="de-muc-1",availability_zone="de-muc-1a"}'
             value: 0
+
+  - name: Ceph manager failover keeps core metrics while identifying a failed target
+    interval: 1m
+    input_series:
+      - series: 'up{job="ceph",hostname="ceph-02",instance="192.168.10.14:9283"}'
+        values: '1 0x9'
+      - series: 'up{job="ceph",hostname="ceph-03",instance="192.168.10.15:9283"}'
+        values: '1x10'
+      - series: 'ceph_health_status{job="ceph",hostname="ceph-03",instance="192.168.10.15:9283"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: CephScrapeFailing
+        exp_alerts:
+          - exp_labels:
+              job: ceph
+              hostname: ceph-02
+              instance: 192.168.10.14:9283
+              severity: critical
+            exp_annotations:
+              summary: "Ceph MGR scraping is failing on ceph-02"
+              description: "Prometheus has been unable to scrape the Ceph MGR endpoint on ceph-02 for more than two minutes. Check that MGR's module and management-VLAN endpoint; another active manager can continue supplying cluster telemetry."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 8m
+        alertname: CephMetricsMissing
+        exp_alerts: []
+
+  - name: CephMetricsMissing fires when no manager supplies core health
+    interval: 1m
+    input_series:
+      - series: 'up{job="ceph",hostname="ceph-01",instance="192.168.10.13:9283"}'
+        values: '1x10'
+      - series: 'up{job="ceph",hostname="ceph-02",instance="192.168.10.14:9283"}'
+        values: '1x10'
+      - series: 'up{job="ceph",hostname="ceph-03",instance="192.168.10.15:9283"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CephMetricsMissing
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: CephMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              job: ceph
+              severity: critical
+            exp_annotations:
+              summary: "Ceph core health metrics are missing"
+              description: "No manager has supplied Ceph core health telemetry for more than five minutes. Check the ceph job and active MGR module."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"

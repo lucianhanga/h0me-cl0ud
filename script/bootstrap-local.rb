@@ -6,7 +6,7 @@ require_relative "local_environment"
 class BootstrapLocal
   PRIVATE_DIRECTORIES = %w[
     autoinstall/hosts autoinstall/images autoinstall/installer autoinstall/logs
-    switch-backups known-hosts certificates recovery hardware-mappings monitoring-backup
+    switch-backups known-hosts certificates credentials recovery hardware-mappings monitoring-backup
   ].freeze
 
   def initialize(repo_root:, environment: ENV, command_runner: nil)

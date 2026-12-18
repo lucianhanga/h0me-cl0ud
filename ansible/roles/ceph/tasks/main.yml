@@ -141,3 +141,9 @@
   when:
     - ceph_observability_enabled | bool
     - inventory_hostname == "ceph-01"
+
+- name: Configure Ceph dashboard
+  ansible.builtin.include_tasks: dashboard.yml
+  when:
+    - ceph_dashboard_enabled | bool
+    - inventory_hostname == "ceph-01"

@@ -44,7 +44,8 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertTrue(defaults["ceph_skip_monitoring_stack"])
         self.assertEqual(defaults["ceph_osd_memory_target"], 2147483648)
         self.assertFalse(defaults["ceph_osd_memory_autotune"])
-        self.assertEqual(defaults["ceph_control_plane_counts"], {"mon": 1, "mgr": 1})
+        self.assertEqual(defaults.get("ceph_control_plane_hosts"), ["ceph-01", "ceph-02", "ceph-03"])
+        self.assertEqual(defaults["ceph_control_plane_counts"], {"mon": 3, "mgr": 3})
         networks = yaml.safe_load((ANSIBLE / "inventory/group_vars/ceph.yml").read_text())
         self.assertEqual(networks["ceph_expected_default_route"], "default via 192.168.1.1 dev wlp3s0")
 
@@ -116,16 +117,60 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("ceph_osd_memory_autotune", desired)
         self.assertIn("ceph status --format json", bootstrap)
         self.assertIn("ceph mon dump --format json", bootstrap)
-        self.assertIn("ceph orch apply {{ item.item }} {{ ceph_control_plane_counts[item.item] }}", bootstrap)
+        self.assertIn("ceph orch apply {{ item.item }} --placement '{{ ceph_control_plane_hosts | join(' ') }}'", bootstrap)
+        self.assertNotIn("ceph orch apply {{ item.item }} {{ ceph_control_plane_counts[item.item] }}", bootstrap)
         self.assertIn("- mon\n    - mgr", bootstrap)
         self.assertIn("ceph version", bootstrap)
         self.assertIn("ceph_version", bootstrap)
         self.assertIn("ceph_control_plane_counts.mon", bootstrap)
         self.assertIn("ceph_control_plane_counts[item.item]", bootstrap)
         self.assertIn("ceph_control_placements", bootstrap)
-        self.assertIn("placement.count", bootstrap)
-        self.assertIn("json_query('[0].status_desc') == 'running'", bootstrap)
+        self.assertIn("ceph_control_placement_readback", bootstrap)
+        self.assertIn("placement.hosts", bootstrap)
+        self.assertIn("ceph mgr dump --format json", bootstrap)
+        self.assertIn("json_query('health.status') == 'HEALTH_OK'", bootstrap)
+        self.assertIn("json_query('quorum') | length == ceph_control_plane_counts.mon", bootstrap)
+        self.assertIn("json_query('active_name')", bootstrap)
+        self.assertIn("json_query('standbys') | length == 2", bootstrap)
+        self.assertIn("json_query('[].status_desc') | unique | list == ['running']", bootstrap)
         self.assertIn("item.value | string | lower", bootstrap)
+
+    def test_control_plane_uses_exact_reviewed_current_hosts(self):
+        defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
+        inventory = yaml.safe_load((ANSIBLE / "inventory/hosts.yml").read_text())["all"]["children"]
+        reviewed = ["ceph-01", "ceph-02", "ceph-03"]
+        current_ceph = set(inventory["ceph"]["hosts"]) & set(inventory["current"]["hosts"])
+        self.assertEqual(defaults.get("ceph_control_plane_hosts"), reviewed)
+        self.assertEqual(current_ceph, set(reviewed))
+
+        join = (ANSIBLE / "roles/ceph/tasks/join.yml").read_text()
+        self.assertNotIn("_admin", join)
+        bootstrap = yaml.safe_load((ANSIBLE / "roles/ceph/tasks/bootstrap.yml").read_text())
+        apply_tasks = [
+            task for task in bootstrap
+            if "ceph orch apply" in str(task.get("ansible.builtin.command", ""))
+        ]
+        self.assertEqual(len(apply_tasks), 1)
+        command = apply_tasks[0]["ansible.builtin.command"]
+        self.assertIn("{{ ceph_control_plane_hosts | join(' ') }}", command)
+        self.assertNotIn("*", command)
+        self.assertNotIn("all-available-host", command)
+
+        assertions = str([
+            task["ansible.builtin.assert"]["that"]
+            for task in bootstrap if "ansible.builtin.assert" in task
+        ])
+        self.assertIn("groups['ceph'] | intersect(groups['current']) | sort", assertions)
+        self.assertIn("json_query('mons[].name') | sort", assertions)
+        self.assertIn("json_query('[].hostname') | sort", assertions)
+        self.assertIn("json_query('active_name') | length > 0", assertions)
+        self.assertIn("json_query('standbys') | length == 2", assertions)
+
+        daemon_read = next(task for task in bootstrap if task["name"] == "Read MON and MGR daemons")
+        self.assertIn("ceph_control_daemons.stdout", daemon_read["until"])
+        self.assertIn("ceph_control_plane_counts[item]", daemon_read["until"])
+        self.assertNotIn("item.stdout", daemon_read["until"])
+        self.assertNotIn("item.item", daemon_read["until"])
 
     def test_device_class_pool_policy(self):
         defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())

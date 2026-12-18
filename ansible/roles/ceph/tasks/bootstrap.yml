@@ -43,11 +43,25 @@
 - name: Apply desired Ceph settings
   when: item.value | string | lower != ceph_current_settings.results[setting_index].stdout | trim | lower
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config set {{ item.who }} {{ item.name }} {{ item.value }}"
+  register: ceph_applied_settings
   changed_when: true
   loop: "{{ ceph_desired_settings }}"
   loop_control:
     index_var: setting_index
     label: "{{ item.who }} {{ item.name }}"
+
+- name: Read Ceph cluster status before control-plane reconciliation
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph status --format json"
+  register: ceph_initial_status
+  changed_when: false
+  no_log: true
+
+- name: Require a healthy cluster and exact current-host membership
+  ansible.builtin.assert:
+    that:
+      - "ceph_initial_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK'"
+      - "(groups['ceph'] | intersect(groups['current']) | sort) == (ceph_control_plane_hosts | sort)"
+      - "ceph_control_plane_hosts | length == 3"
 
 - name: Read current MON and MGR placements
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch ls --service_name {{ item }} --format json"
@@ -57,9 +71,11 @@
     - mon
     - mgr
 
-- name: Constrain the control plane to the single host
-  when: (item.stdout | from_json | json_query('[0].placement.count') | default(0) | int) != ceph_control_plane_counts[item.item]
-  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch apply {{ item.item }} {{ ceph_control_plane_counts[item.item] }}"
+- name: Reconcile MON and MGR placement on reviewed hosts
+  when: >-
+    (item.stdout | from_json | json_query('[0].placement.hosts') | default([], true) | sort)
+    != (ceph_control_plane_hosts | sort)
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch apply {{ item.item }} --placement '{{ ceph_control_plane_hosts | join(' ') }}'"
   changed_when: true
   loop: "{{ ceph_control_placements.results }}"
 
@@ -78,6 +94,12 @@
   register: ceph_status
   changed_when: false
   no_log: true
+  until: >-
+    (ceph_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK') and
+    (ceph_status.stdout | from_json | json_query('monmap.num_mons') == ceph_control_plane_counts.mon) and
+    (ceph_status.stdout | from_json | json_query('quorum') | length == ceph_control_plane_counts.mon)
+  retries: 30
+  delay: 10
 
 - name: Read the MON address map
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mon dump --format json"
@@ -85,24 +107,64 @@
   changed_when: false
   no_log: true
 
-- name: Require a single MON and the storage-client address
+- name: Read the MGR daemon map
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr dump --format json"
+  register: ceph_mgr_dump
+  changed_when: false
+  no_log: true
+  until: >-
+    (ceph_mgr_dump.stdout | from_json | json_query('active_name') | length > 0) and
+    (ceph_mgr_dump.stdout | from_json | json_query('standbys') | length == 2)
+  retries: 30
+  delay: 10
+
+- name: Require three MONs in quorum and a healthy cluster
   ansible.builtin.assert:
     that:
       - "ceph_status.stdout | from_json | json_query('monmap.num_mons') == ceph_control_plane_counts.mon"
+      - "ceph_status.stdout | from_json | json_query('quorum') | length == ceph_control_plane_counts.mon"
+      - "(ceph_mon_dump.stdout | from_json | json_query('mons[].name') | sort) == (ceph_control_plane_hosts | sort)"
       - "ceph_mon_ip in ceph_mon_dump.stdout"
-      - "ceph_status.stdout | from_json | json_query('health.status') in ['HEALTH_OK', 'HEALTH_WARN']"
+      - "ceph_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK'"
+
+- name: Require one active and two standby MGRs
+  ansible.builtin.assert:
+    that:
+      - "ceph_mgr_dump.stdout | from_json | json_query('active_name') | length > 0"
+      - "ceph_mgr_dump.stdout | from_json | json_query('standbys') | length == 2"
 
 - name: Read MON and MGR daemons
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch ps --daemon-type {{ item }} --format json"
   register: ceph_control_daemons
   changed_when: false
+  until: >-
+    (ceph_control_daemons.stdout | from_json | length == ceph_control_plane_counts[item]) and
+    ((ceph_control_daemons.stdout | from_json | json_query('[].hostname') | sort) == (ceph_control_plane_hosts | sort)) and
+    (ceph_control_daemons.stdout | from_json | json_query('[].status_desc') | unique | list == ['running'])
+  retries: 30
+  delay: 10
   loop:
     - mon
     - mgr
 
-- name: Require exactly one MON and one MGR
+- name: Require three running MON and MGR daemons on reviewed hosts
   ansible.builtin.assert:
     that:
       - "item.stdout | from_json | length == ceph_control_plane_counts[item.item]"
-      - "item.stdout | from_json | json_query('[0].status_desc') == 'running'"
+      - "(item.stdout | from_json | json_query('[].hostname') | sort) == (ceph_control_plane_hosts | sort)"
+      - "item.stdout | from_json | json_query('[].status_desc') | unique | list == ['running']"
   loop: "{{ ceph_control_daemons.results }}"
+
+- name: Read back MON and MGR placements
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch ls --service_name {{ item }} --format json"
+  register: ceph_control_placement_readback
+  changed_when: false
+  loop:
+    - mon
+    - mgr
+
+- name: Require explicit MON and MGR placement on reviewed hosts
+  ansible.builtin.assert:
+    that:
+      - "(item.stdout | from_json | json_query('[0].placement.hosts') | sort) == (ceph_control_plane_hosts | sort)"
+  loop: "{{ ceph_control_placement_readback.results }}"
