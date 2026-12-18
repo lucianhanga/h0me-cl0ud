@@ -173,9 +173,6 @@ groups:
   - name: ceph-cluster
     rules:
 {% raw %}
-      - record: h0me_ceph:telemetry_fresh
-        expr: max by(hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))
-
       - alert: CephHealthDegraded
         expr: ceph_health_detail{severity=~"HEALTH_WARN|HEALTH_ERR"} == 1
         for: 1m

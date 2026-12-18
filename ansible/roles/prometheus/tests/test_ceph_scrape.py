@@ -69,7 +69,7 @@ class CephScrapeTest(unittest.TestCase):
         self.assertIn("prometheus_node_targets | length == groups['current'] | length", self.audit)
         self.assertIn("Check that every current host has one healthy target", self.audit)
         self.assertIn("ceph_health_status%7Bjob%3D%22ceph%22%7D", self.audit)
-        self.assertIn("h0me_ceph%3Atelemetry_fresh", self.audit)
+        self.assertIn("timestamp(up{job=", self.audit)
 
 
 if __name__ == "__main__":

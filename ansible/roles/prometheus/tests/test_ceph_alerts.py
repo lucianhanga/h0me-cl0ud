@@ -30,8 +30,6 @@ class CephAlertTest(unittest.TestCase):
         self.assertIn('up{job="ceph"} == 0', template)
         self.assertIn('absent(up{job="ceph"})', template)
         self.assertIn('absent(ceph_health_status{job="ceph"})', template)
-        self.assertIn("record: h0me_ceph:telemetry_fresh", template)
-        self.assertIn('timestamp(up{job="ceph"})', template)
         self.assertIn("ceph_osd_metadata", template)
         self.assertIn("ceph_version", template)
         self.assertIn("http://localhost:3000/d/h0me-ceph-health/ceph-health", template)

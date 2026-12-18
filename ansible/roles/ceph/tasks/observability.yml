@@ -8,6 +8,7 @@
 
 - name: Apply changed MGR Prometheus settings
   when: >-
+    (item[0].rc | int != 0) or (item[0].stdout | trim == "") or
     (item[1].value is boolean and (item[1].value | bool) != (item[0].stdout | trim | bool)) or
     (item[1].value is not boolean and item[1].value is number and (item[1].value | float) != (item[0].stdout | trim | float)) or
     (item[1].value is not boolean and item[1].value is not number and (item[1].value | string) != (item[0].stdout | trim))
@@ -52,6 +53,8 @@
 - name: Require the effective MGR metrics settings
   ansible.builtin.assert:
     that:
+      - item[0].rc | int == 0
+      - item[0].stdout | trim | length > 0
       - >-
         (item[1].value is boolean and (item[1].value | bool) == (item[0].stdout | trim | bool)) or
         (item[1].value is not boolean and item[1].value is number and (item[1].value | float) == (item[0].stdout | trim | float)) or

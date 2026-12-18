@@ -174,8 +174,10 @@
   when:
     - hostvars['ceph-01']['ceph_observability_enabled'] | bool
     - "'ceph-01' in groups['current']"
+  vars:
+    prometheus_ceph_freshness_query: 'up{job="ceph"} == 1 and time() - timestamp(up{job="ceph"}) < 60'
   ansible.builtin.uri:
-    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/query?query=h0me_ceph%3Atelemetry_fresh"
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/query?query={{ prometheus_ceph_freshness_query | urlencode }}"
     method: GET
     status_code: 200
     timeout: 10

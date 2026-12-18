@@ -59,7 +59,7 @@ class CephDashboardTest(unittest.TestCase):
                 self.assertIn('hostname=~"$hostname"', target["expr"])
                 self.assertIn('region=~"$region"', target["expr"])
                 self.assertIn('availability_zone=~"$availability_zone"', target["expr"])
-                self.assertIn("h0me_ceph:telemetry_fresh", target["expr"])
+                self.assertIn("time() - timestamp(up{job=", target["expr"])
 
     def test_dashboard_is_provisioned_and_audited(self):
         tasks = (ROOT / "ansible/roles/grafana/tasks/main.yml").read_text()

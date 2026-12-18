@@ -214,25 +214,38 @@ tests:
     input_series:
       - series: 'up{job="ceph",hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
         values: '1 0 1 _x3 1'
+      - series: 'ceph_health_status{job="ceph",hostname="ceph-01",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '0 0 0 _x3 0'
     promql_expr_test:
-      - expr: 'h0me_ceph:telemetry_fresh{hostname="ceph-01"}'
+      - expr: 'max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
         eval_time: 0m
         exp_samples:
-          - labels: 'h0me_ceph:telemetry_fresh{hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
+          - labels: '{hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
             value: 1
-      - expr: 'h0me_ceph:telemetry_fresh{hostname="ceph-01"}'
+      - expr: 'max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
         eval_time: 1m
         exp_samples: []
-      - expr: 'h0me_ceph:telemetry_fresh{hostname="ceph-01"}'
-        eval_time: 2m
-        exp_samples:
-          - labels: 'h0me_ceph:telemetry_fresh{hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
-            value: 1
-      - expr: 'h0me_ceph:telemetry_fresh{hostname="ceph-01"}'
+      - expr: 'max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
         eval_time: 4m
         exp_samples: []
-      - expr: 'h0me_ceph:telemetry_fresh{hostname="ceph-01"}'
+      - expr: 'max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
         eval_time: 6m
         exp_samples:
-          - labels: 'h0me_ceph:telemetry_fresh{hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
+          - labels: '{hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
             value: 1
+      - expr: 'max by (hostname,region,availability_zone) (ceph_health_status{job="ceph",hostname="ceph-01"}) and on(hostname,region,availability_zone) max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 0m
+        exp_samples:
+          - labels: '{hostname="ceph-01",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 0
+      - expr: 'max by (hostname,region,availability_zone) (ceph_health_status{job="ceph",hostname="ceph-01"}) and on(hostname,region,availability_zone) max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 1m
+        exp_samples: []
+      - expr: 'max by (hostname,region,availability_zone) (ceph_health_status{job="ceph",hostname="ceph-01"}) and on(hostname,region,availability_zone) max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 4m
+        exp_samples: []
+      - expr: 'max by (hostname,region,availability_zone) (ceph_health_status{job="ceph",hostname="ceph-01"}) and on(hostname,region,availability_zone) max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 6m
+        exp_samples:
+          - labels: '{hostname="ceph-01",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 0

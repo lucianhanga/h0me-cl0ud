@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Enable the exporter only on reviewed `ceph-01`; default `ceph_observability_enabled: false`.
-- Use `192.168.10.13:9283`, a 15-second scrape/cache interval, and `honor_labels: true`.
+- Use `192.168.10.13:9283`, a 15-second scrape interval, and `honor_labels: true`. Disable MGR response caching and set `stale_cache_strategy=fail`.
 - Do not enable the Ceph dashboard or cephadm's monitoring stack.
 - No RBD, disk, OSD, pool-policy, firewall, power, or shutdown changes.
 - No credentials, keyrings, serials, or other hardware identifiers in metrics, tests, screenshots, or documentation.
@@ -46,7 +46,7 @@
 Create `test_observability.py` and assert:
 - defaults are `false`, port `9283`, and interval `15`;
 - ceph-01 opts in with address `192.168.10.13`;
-- the task list reads `ceph mgr module ls --format json`, enables only `prometheus`, reads/writes `mgr/prometheus/server_addr`, `server_port`, and `scrape_interval`, and restarts the module only after a configuration/module change;
+- the task list writes `mgr/prometheus/server_addr`, `server_port`, `scrape_interval`, `cache`, and `stale_cache_strategy` before initial enablement, enables only `prometheus`, and restarts an already-enabled module only after a configuration change;
 - no dashboard/monitoring-stack enablement or host reboot exists;
 - the observability include is conditional on `ceph_observability_enabled` and `inventory_hostname == "ceph-01"`.
 
@@ -57,7 +57,7 @@ Expected: FAIL because the defaults and task file are absent.
 
 - [ ] **Step 3: Implement the guarded MGR configuration**
 
-Add the defaults and ceph-01 host values. Include `observability.yml` only for the opted-in ceph-01. In that file, read enabled modules and current settings, enable `prometheus` when absent, apply differing settings, and restart only the MGR module when enabling or changing non-runtime-updatable settings. Read back the effective settings and require exact values. No other MGR module or service is changed.
+Add the defaults and ceph-01 host values. Include `observability.yml` only for the opted-in ceph-01. Read and apply current settings before enabling `prometheus`; force a write when a setting read fails or is empty. Enable the module when absent, and restart only the MGR module when an already-enabled module has changed settings. Read back effective settings and require exact values. No other MGR module or service is changed.
 
 - [ ] **Step 4: Run the test and verify it passes**
 
