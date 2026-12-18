@@ -22,7 +22,7 @@ class CommonServiceTest(unittest.TestCase):
     def test_openipmi_management_is_disabled_only_by_explicit_host_opt_out(self):
         self.assertIs(self.defaults.get("common_openipmi_supported"), True)
 
-        for hostname in ["mgmt-01", "cmp-01", "ceph-01", "ceph-02"]:
+        for hostname in ["mgmt-01", "cmp-01", "ceph-01", "ceph-02", "ceph-03"]:
             with self.subTest(hostname=hostname):
                 variables = yaml.safe_load((ANSIBLE / f"inventory/host_vars/{hostname}.yml").read_text())
                 self.assertIs(variables.get("common_openipmi_supported"), False)
