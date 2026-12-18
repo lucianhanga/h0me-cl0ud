@@ -1,0 +1,207 @@
+---
+- name: Read MGR daemons for dashboard listeners
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch ps --daemon-type mgr --format json"
+  register: ceph_dashboard_mgr_daemons
+  changed_when: false
+
+- name: Require exact running MGRs for dashboard listeners
+  ansible.builtin.assert:
+    that:
+      - "ceph_dashboard_mgr_daemons.stdout | from_json | length == ceph_control_plane_counts.mgr"
+      - "(ceph_dashboard_mgr_daemons.stdout | from_json | json_query('[].hostname') | sort) == (ceph_control_plane_hosts | sort)"
+      - "ceph_dashboard_mgr_daemons.stdout | from_json | json_query('[].daemon_id') | unique | length == ceph_control_plane_counts.mgr"
+      - "ceph_dashboard_mgr_daemons.stdout | from_json | json_query('[].status_desc') | unique | list == ['running']"
+    fail_msg: "The running MGR set does not match the reviewed current control plane"
+
+- name: Require reviewed management addresses for dashboard listeners
+  ansible.builtin.assert:
+    that:
+      - "item.daemon_id | default('') | length > 0"
+      - "item.hostname in ceph_control_plane_hosts"
+      - "item.hostname in groups['current']"
+      - "hostvars[item.hostname]['storage_vlans'][10] | default('') | length > 0"
+    fail_msg: "An MGR daemon lacks an exact reviewed current VLAN 10 address"
+  loop: "{{ ceph_dashboard_mgr_daemons.stdout | from_json }}"
+
+- name: Build per-daemon MGR dashboard listener settings
+  ansible.builtin.set_fact:
+    ceph_dashboard_mgr_daemon_settings: >-
+      {{ ceph_dashboard_mgr_daemon_settings | default([]) +
+         [{'name': 'mgr/dashboard/' + item.daemon_id + '/server_addr',
+           'value': hostvars[item.hostname]['storage_vlans'][10] | split('/') | first,
+           'hostname': item.hostname}] }}
+  loop: "{{ ceph_dashboard_mgr_daemons.stdout | from_json }}"
+
+- name: Read current MGR dashboard settings
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config get mgr mgr/dashboard/{{ item.name }}"
+  register: ceph_dashboard_current_settings
+  changed_when: false
+  failed_when: false
+  loop: "{{ ceph_dashboard_desired_settings }}"
+
+- name: Apply changed MGR dashboard settings
+  when: >-
+    (item[0].rc | int != 0) or (item[0].stdout | trim == "") or
+    (item[1].value is boolean and (item[1].value | bool) != (item[0].stdout | trim | bool)) or
+    (item[1].value is not boolean and item[1].value is number and (item[1].value | float) != (item[0].stdout | trim | float)) or
+    (item[1].value is not boolean and item[1].value is not number and (item[1].value | string) != (item[0].stdout | trim))
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config set mgr mgr/dashboard/{{ item[1].name }} {{ item[1].value }}"
+  register: ceph_dashboard_settings
+  changed_when: true
+  loop: "{{ ceph_dashboard_current_settings.results | zip(ceph_dashboard_desired_settings) | list }}"
+
+- name: Read current per-daemon MGR dashboard listener addresses
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config get mgr {{ item.name }}"
+  register: ceph_dashboard_current_listeners
+  changed_when: false
+  failed_when: false
+  loop: "{{ ceph_dashboard_mgr_daemon_settings }}"
+
+- name: Apply changed per-daemon MGR dashboard listener addresses
+  when: >-
+    (item[0].rc | int != 0) or
+    (item[0].stdout | trim == "") or
+    (item[0].stdout | trim != item[1].value)
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config set mgr {{ item[1].name }} {{ item[1].value }}"
+  register: ceph_dashboard_listener_settings
+  changed_when: true
+  loop: "{{ ceph_dashboard_current_listeners.results | zip(ceph_dashboard_mgr_daemon_settings) | list }}"
+
+- name: Read dashboard TLS certificate
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config-key get mgr/dashboard/crt"
+  register: ceph_dashboard_certificate
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Read dashboard TLS private key
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config-key get mgr/dashboard/key"
+  register: ceph_dashboard_private_key
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Create self-signed dashboard certificate
+  when: >-
+    (ceph_dashboard_certificate.rc | int != 0) or
+    (ceph_dashboard_certificate.stdout | trim == "") or
+    (ceph_dashboard_private_key.rc | int != 0) or
+    (ceph_dashboard_private_key.stdout | trim == "")
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph dashboard create-self-signed-cert"
+  register: ceph_dashboard_certificate_create
+  changed_when: true
+  no_log: true
+
+- name: Read current dashboard audit settings
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph dashboard {{ item.get }}"
+  register: ceph_dashboard_current_audit
+  changed_when: false
+  failed_when: false
+  loop: "{{ ceph_dashboard_desired_audit_settings }}"
+
+- name: Apply changed dashboard audit settings
+  when: >-
+    (item[0].rc | int != 0) or
+    (item[0].stdout | trim == "") or
+    ((item[1].value | bool) != (item[0].stdout | trim | bool))
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- ceph dashboard {{ item[1].set }} {{ item[1].value | string | lower }}
+  register: ceph_dashboard_audit_changes
+  changed_when: true
+  loop: "{{ ceph_dashboard_current_audit.results | zip(ceph_dashboard_desired_audit_settings) | list }}"
+
+- name: Read enabled MGR modules for dashboard
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module ls --format json"
+  register: ceph_dashboard_modules
+  changed_when: false
+
+- name: Enable the MGR dashboard module
+  when: "'dashboard' not in (ceph_dashboard_modules.stdout | from_json | json_query('enabled_modules'))"
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module enable dashboard"
+  register: ceph_dashboard_module_enable
+  changed_when: true
+
+- name: Record whether the dashboard module needs a restart
+  ansible.builtin.set_fact:
+    ceph_dashboard_restart: >-
+      {{ (ceph_dashboard_module_enable.skipped | default(false)) and
+         ((ceph_dashboard_settings.results | default([]) | selectattr('changed', 'equalto', true) | list | length > 0) or
+          (ceph_dashboard_listener_settings.results | default([]) | selectattr('changed', 'equalto', true) | list | length > 0) or
+          (ceph_dashboard_audit_changes.results | default([]) | selectattr('changed', 'equalto', true) | list | length > 0) or
+          (ceph_dashboard_certificate_create.changed | default(false))) }}
+
+- name: Disable the MGR dashboard module for reconfiguration
+  when: ceph_dashboard_restart | bool
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module disable dashboard"
+  changed_when: true
+
+- name: Enable the reconfigured MGR dashboard module
+  when: ceph_dashboard_restart | bool
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module enable dashboard"
+  changed_when: true
+
+- name: Read back effective MGR dashboard settings
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config get mgr mgr/dashboard/{{ item.name }}"
+  register: ceph_dashboard_effective_settings
+  changed_when: false
+  loop: "{{ ceph_dashboard_desired_settings }}"
+
+- name: Require effective MGR dashboard settings
+  ansible.builtin.assert:
+    that:
+      - item[0].rc | int == 0
+      - item[0].stdout | trim | length > 0
+      - >-
+        (item[1].value is boolean and (item[1].value | bool) == (item[0].stdout | trim | bool)) or
+        (item[1].value is not boolean and item[1].value is number and (item[1].value | float) == (item[0].stdout | trim | float)) or
+        (item[1].value is not boolean and item[1].value is not number and (item[1].value | string) == (item[0].stdout | trim))
+    fail_msg: "The effective MGR dashboard settings do not match the reviewed configuration"
+  loop: "{{ ceph_dashboard_effective_settings.results | zip(ceph_dashboard_desired_settings) | list }}"
+
+- name: Read back effective per-daemon MGR dashboard listener addresses
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config get mgr {{ item.name }}"
+  register: ceph_dashboard_effective_listeners
+  changed_when: false
+  loop: "{{ ceph_dashboard_mgr_daemon_settings }}"
+
+- name: Require effective per-daemon MGR dashboard listener addresses
+  ansible.builtin.assert:
+    that:
+      - item[0].rc | int == 0
+      - item[0].stdout | trim | length > 0
+      - item[0].stdout | trim == item[1].value
+    fail_msg: "A per-daemon MGR dashboard listener does not match its reviewed VLAN 10 address"
+  loop: "{{ ceph_dashboard_effective_listeners.results | zip(ceph_dashboard_mgr_daemon_settings) | list }}"
+
+- name: Read back dashboard TLS certificate and key
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config-key get mgr/dashboard/{{ item }}"
+  register: ceph_dashboard_effective_tls
+  changed_when: false
+  loop:
+    - crt
+    - key
+  no_log: true
+
+- name: Require dashboard TLS certificate and key
+  ansible.builtin.assert:
+    that:
+      - item.rc | int == 0
+      - item.stdout | trim | length > 0
+    fail_msg: "The dashboard TLS certificate or private key is absent"
+  loop: "{{ ceph_dashboard_effective_tls.results }}"
+  no_log: true
+
+- name: Read back effective dashboard audit settings
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph dashboard {{ item.get }}"
+  register: ceph_dashboard_effective_audit
+  changed_when: false
+  loop: "{{ ceph_dashboard_desired_audit_settings }}"
+
+- name: Require effective dashboard audit settings
+  ansible.builtin.assert:
+    that:
+      - item[0].rc | int == 0
+      - item[0].stdout | trim | length > 0
+      - (item[1].value | bool) == (item[0].stdout | trim | bool)
+    fail_msg: "The effective dashboard audit settings do not match the reviewed configuration"
+  loop: "{{ ceph_dashboard_effective_audit.results | zip(ceph_dashboard_desired_audit_settings) | list }}"
