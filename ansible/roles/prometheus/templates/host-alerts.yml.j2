@@ -169,6 +169,88 @@ groups:
           description: "The UPS on {{ $labels.hostname }} has reported RB for more than 15 minutes. Schedule battery inspection or replacement."
           dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
 {% endraw %}
+{% if hostvars['ceph-01']['ceph_observability_enabled'] | bool and 'ceph-01' in groups['current'] %}
+  - name: ceph-cluster
+    rules:
+{% raw %}
+      - alert: CephHealthDegraded
+        expr: ceph_health_detail{severity=~"HEALTH_WARN|HEALTH_ERR"} == 1
+        for: 1m
+        labels:
+          severity: warning
+          hostname: ceph-01
+        annotations:
+          summary: "Ceph health check {{ $labels.name }} is active"
+          description: "Ceph has reported a warning or error health check on ceph-01 for more than one minute. Inspect the active check and run ceph health detail from an administrative host."
+          dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+
+      - alert: CephMONQuorumLost
+        expr: ceph_mon_quorum_status == 0
+        for: 1m
+        labels:
+          severity: critical
+          hostname: ceph-01
+        annotations:
+          summary: "Ceph {{ $labels.ceph_daemon }} is outside quorum"
+          description: "Ceph {{ $labels.ceph_daemon }} has reported quorum status zero for more than one minute. Check MON health and storage-network connectivity before changing the cluster."
+          dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+
+      - alert: CephOSDDown
+        expr: ceph_osd_up == 0
+        for: 5m
+        labels:
+          severity: critical
+          hostname: ceph-01
+        annotations:
+          summary: "Ceph {{ $labels.ceph_daemon }} is down"
+          description: "Ceph {{ $labels.ceph_daemon }} has been down for more than five minutes. Check its host, disk, and OSD service; do not stop additional OSDs to test this alert."
+          dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+
+      - alert: CephCapacityHigh
+        expr: sum(ceph_cluster_total_used_raw_bytes) / sum(ceph_cluster_total_bytes) > 0.8
+        for: 15m
+        labels:
+          severity: warning
+          hostname: ceph-01
+        annotations:
+          summary: "Ceph raw capacity exceeds 80%"
+          description: "Raw Ceph capacity utilization has exceeded 80% for more than 15 minutes. Review pool growth and free capacity before adding data."
+          dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+
+      - alert: CephScrapeFailing
+        expr: up{job="ceph"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          hostname: ceph-01
+        annotations:
+          summary: "Ceph MGR scraping is failing on ceph-01"
+          description: "Prometheus has been unable to scrape the Ceph MGR endpoint on ceph-01 for more than two minutes. Check the MGR module and management-VLAN endpoint; cluster telemetry is unavailable while this persists."
+          dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+
+      - alert: CephMetricsMissing
+        expr: absent(up{job="ceph"}) or absent(ceph_health_status{job="ceph"})
+        for: 5m
+        labels:
+          severity: critical
+          hostname: ceph-01
+        annotations:
+          summary: "Ceph metrics are missing on ceph-01"
+          description: "Prometheus has had no Ceph scrape or core health series for more than five minutes. Check the ceph job and MGR module; ceph-01 provides no monitoring failover."
+          dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+
+      - alert: CephUnexpectedDaemonVersion
+        expr: ceph_osd_metadata{ceph_version!~".*{% endraw %}{{ ceph_version | replace('.', '[.]') }}{% raw %}.*"}
+        for: 15m
+        labels:
+          severity: warning
+          hostname: ceph-01
+        annotations:
+          summary: "Unexpected Ceph version on {{ $labels.ceph_daemon }}"
+          description: "Ceph {{ $labels.ceph_daemon }} is running {{ $labels.ceph_version }} instead of the declared release for more than 15 minutes. Reconcile the daemon version during a reviewed maintenance window."
+          dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+{% endraw %}
+{% endif %}
 {% for host in groups['current'] | sort %}
 {% if host in groups['management'] %}
 {% set host_role = 'management' %}

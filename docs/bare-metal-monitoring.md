@@ -12,6 +12,7 @@ The verified deployment uses node exporter `1.7.0-1ubuntu0.3`, Prometheus `2.45.
 
 - The `node_exporter` Ansible role installs Ubuntu's `prometheus-node-exporter` package on every host in the inventory's `current` group. The exporter listens on TCP port `9100` and exposes host metrics over HTTP.
 - The `prometheus` Ansible role installs Prometheus on hosts in `management:&current`. Currently that is only `mgmt-01`. Prometheus scrapes every current host under the `node` job every 15 seconds and adds `hostname`, `role`, `region`, and `availability_zone` labels from inventory.
+- The `ceph` role enables only Ceph's supported MGR `prometheus` module on `ceph-01`. It exposes read-only cluster metrics at `192.168.10.13:9283` on the management VLAN. Prometheus scrapes that endpoint under the `ceph` job every 15 seconds with `honor_labels: true`; no Ceph dashboard, administrative API, keyring, or duplicate cephadm monitoring stack is exposed.
 - The `alertmanager` role installs Alertmanager on current management hosts. Prometheus sends grouped alerts to `http://127.0.0.1:9093`; the `null` receiver intentionally sends no external notifications.
 - The `grafana` role installs Grafana OSS on `management:&current` after Prometheus and Alertmanager. Grafana queries Prometheus at `http://127.0.0.1:9090` and Alertmanager at `http://127.0.0.1:9093` and visualizes the same inventory labels.
 - Prometheus listens on `127.0.0.1:9090`, Grafana on `127.0.0.1:3000`, and Alertmanager on `127.0.0.1:9093`. Their browser interfaces are not exposed on the LAN; operators reach them through SSH local port forwarding.
@@ -31,7 +32,7 @@ The monitoring tools complement each other:
 | `sysstat` | Local historical system-activity collection |
 | `journald` | Local persistent service and system logs |
 
-The baseline does not yet add Ceph, OpenStack, application, or virtual-machine-specific exporters.
+The baseline does not yet add OpenStack, application, or virtual-machine-specific exporters. Ceph cluster telemetry comes from the MGR module described above rather than a custom privileged collector.
 
 ## Apply or update monitoring
 
@@ -54,7 +55,7 @@ The wrapper targets only current inventory hosts. See the [Ansible operations gu
 ./h0me-host audit all
 ```
 
-Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, assigned cloud release, health-metrics timer, generated metric file, and textfile export. On `mgmt-01` it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, host-health freshness, local Grafana health and authentication, loopback listeners, all six provisioned dashboards, and Grafana-to-Prometheus queries. It does not change host configuration.
+Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, assigned cloud release, health-metrics timer, generated metric file, and textfile export. On `mgmt-01` it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, host-health freshness, local Grafana health and authentication, loopback listeners, all seven provisioned dashboards, and Grafana-to-Prometheus queries. When Ceph observability is enabled, it requires one healthy `ceph` target and all seven Ceph alert rules. It does not change host configuration.
 
 After a reviewed change to the inventory's `cloud_release`, first run `./h0me-host apply all` to update the host release records. The audit intentionally reports a stale record until the hosts have converged.
 
@@ -144,7 +145,7 @@ The dashboards and data source are owned by Ansible file provisioning. UI edits 
 
 ## Current Grafana coverage
 
-All six provisioned dashboards are in the **Bare metal** folder and are managed from version-controlled JSON. The current coverage is:
+All seven provisioned dashboards are in the **Bare metal** folder and are managed from version-controlled JSON. The current coverage is:
 
 | Dashboard | What it shows |
 | --- | --- |
@@ -153,9 +154,10 @@ All six provisioned dashboards are in the **Bare metal** folder and are managed 
 | **Bare-metal resources** | Load, pressure stalls, swap, disk utilization/latency/IOPS, network errors/drops, hardware temperatures, clock synchronization, service health, SMART, reboot/update state, and health-collector age |
 | **Backup health** | Local and Azure recovery-point age, attempt state, recovery-point size, attempt duration, firing backup alerts, and age/result history |
 | **UPS power health** | Utility/battery/low-battery state, charge, estimated runtime, load, supported real power, collection age, and voltage/frequency/power-state history |
+| **Ceph health** | Overall cluster health, scrape freshness, MON quorum, OSD up/in/down/out state, raw and pool capacity, per-OSD apply/commit latency, recovering PGs, and active health-check history |
 | **Node Exporter Full** | Pinned revision 42 with deep single-host CPU, memory, process, timing, systemd, filesystem, storage, network, socket, and node-exporter diagnostics |
 
-**Cloud health** is the executive starting point. Its **Active alerts** panel shows current firing and pending instances with evaluated hostnames and summaries, rather than raw annotation templates from the rule-management screen. Open **Bare-metal hosts** for availability and utilization, **Bare-metal resources** for hardware and collector diagnosis, **Backup health** for recovery-point freshness, and **Node Exporter Full** for deep single-host troubleshooting.
+**Cloud health** is the executive starting point. Its **Active alerts** panel shows current firing and pending instances with evaluated hostnames and summaries, rather than raw annotation templates from the rule-management screen. Open **Bare-metal hosts** for availability and utilization, **Bare-metal resources** for hardware and collector diagnosis, **Backup health** for recovery-point freshness, **Ceph health** at **http://localhost:3000/d/h0me-ceph-health/ceph-health** for cluster state, and **Node Exporter Full** for deep single-host troubleshooting.
 
 ### Live dashboard examples
 
@@ -185,7 +187,11 @@ Expanding an alert rule and then an instance exposes its current state, host lab
 
 ![UPS power health dashboard showing online utility power, battery state and charge, estimated runtime, load, collection age, real power, and voltage, frequency, and power-state history.](images/grafana-ups-health-screenshot.png)
 
-Ceph-specific exporter integration remains follow-up work in #97; the current host metrics do not by themselves provide Ceph OSD, pool, or cluster-health telemetry. Dashboards also do not provide centralized logs, external notifications, or backup recovery by themselves.
+**Ceph health** uses the supported MGR exporter on ceph-01 to show cluster, OSD, capacity, latency, and recovery state.
+
+![Ceph health dashboard showing HEALTH_OK, fresh telemetry, MON quorum, nine up/in OSDs, zero down/out OSDs, neutral-blue capacity values, and per-OSD apply/commit latency.](images/grafana-ceph-health-screenshot.png)
+
+Only ceph-01 supplies this telemetry. Its loss means no fresh cluster-level metrics until it recovers; `CephScrapeFailing` and `CephMetricsMissing` make that monitoring outage visible rather than showing stale data as healthy. Dashboards do not provide centralized logs, external notifications, or backup recovery by themselves.
 
 ## Dashboard hierarchy and executive cloud health
 
@@ -284,6 +290,13 @@ Prometheus loads `ansible/roles/prometheus/templates/host-alerts.yml.j2` into `/
 | `ClockNotSynchronized` | The kernel clock is not synchronized | 2 minutes | Critical |
 | `HostServiceFailed` | A systemd unit reports failed state | 2 minutes | Critical |
 | `PrometheusScrapeFailing` | Prometheus cannot scrape its own local metrics | 2 minutes | Critical |
+| `CephHealthDegraded` | A Ceph warning/error health check is active | 1 minute | Warning |
+| `CephMONQuorumLost` | A MON reports quorum status zero | 1 minute | Critical |
+| `CephOSDDown` | An OSD reports up state zero | 5 minutes | Critical |
+| `CephCapacityHigh` | Raw Ceph utilization exceeds 80% | 15 minutes | Warning |
+| `CephScrapeFailing` | The ceph-01 MGR scrape is failing | 2 minutes | Critical |
+| `CephMetricsMissing` | No Ceph `up` or core `ceph_health_status` series exists | 5 minutes | Critical |
+| `CephUnexpectedDaemonVersion` | An OSD version does not contain the declared Ceph release | 15 minutes | Warning |
 | `MonitoringBackupFailed` | A local/offsite backup attempt is unsuccessful | 15 minutes | Warning |
 | `MonitoringBackupStale` | A local/offsite last success exceeds 25 hours | 30 minutes beyond the threshold | Critical |
 | `MonitoringBackupMetricsMissing` | A management target has no backup samples | 30 minutes | Warning |
@@ -309,6 +322,7 @@ cd ansible
 - **Grafana Cloud health:** http://localhost:3000/d/h0me-cloud-health/cloud-health
 - **Grafana Backup health:** http://localhost:3000/d/h0me-backup-health/backup-health
 - **Grafana UPS power health:** http://localhost:3000/d/h0me-ups-health/ups-power-health
+- **Grafana Ceph health:** http://localhost:3000/d/h0me-ceph-health/ceph-health
 
 The **Active alerts** panel in Cloud health lists firing and pending alert instances with their evaluated hostnames, labels, and annotation summaries. It hides rules with zero instances and sorts active alerts by importance. Grafana's rule-management view displays raw annotation templates such as `{{ $labels.hostname }}`; use the Active alerts panel or expand an alert instance to see the evaluated value.
 
@@ -333,10 +347,10 @@ No host or service state is changed.
 
    ```bash
    ssh -i ~/.ssh/h0me_cloud_admin cloudadmin@192.168.1.208 \
-     'sudo promtool test rules /etc/prometheus/tests/host-alerts.test.yml'
+     'sudo promtool test rules /etc/prometheus/tests/host-alerts.test.yml && sudo promtool test rules /etc/prometheus/tests/ceph-alerts.test.yml'
    ```
 
-   Expected: `SUCCESS`. The tests cover pending/firing timing and labels for host downtime, clock synchronization, filesystem pressure, and failed services.
+   Expected: `SUCCESS` for both suites. The tests cover pending/firing timing and labels for host downtime, clock synchronization, filesystem pressure, failed services, and all seven Ceph alerts, including missing telemetry and recovery. No OSD, host, or power interruption is required.
 
 3. Validate the deployed Prometheus and Alertmanager configuration without restarting anything:
 
@@ -416,6 +430,7 @@ Level 3 is a manual operator-approved test. It is not run by the normal audit or
 - Prometheus, Alertmanager, and Grafana run only on `mgmt-01`. Losing that host interrupts central collection, dashboards, alert evaluation, and alert inspection; this is not a highly available deployment.
 - Prometheus, Grafana, and Alertmanager listen only on loopback and require SSH forwarding for browser access. Grafana rejects anonymous access and self-registration, and its generated admin password and encryption key remain in its protected host configuration. No credential is stored in Git.
 - Node exporters listen without authentication or TLS on the trusted laboratory network. Their endpoints reveal detailed host information. Do not expose them to the internet; restrict them to the management host when the firewall design is implemented.
+- The Ceph MGR metrics endpoint likewise uses unauthenticated HTTP, but only on ceph-01's management-VLAN address. It is read-only and exposes no administrative API or keyring. There is no MGR monitoring failover: ceph-01 loss interrupts fresh cluster-level telemetry, and scrape/missing-data alerts are the detection mechanism rather than a recovery mechanism.
 - Backup retention, encrypted Azure storage, recovery verification, and backup-health monitoring are operational through epic #56. Full hardware-replacement RTO remains unmeasured, and long-term historical metrics are intentionally excluded from disaster backups. See [Monitoring backup and recovery](monitoring-backup-recovery.md) for implemented targets, security boundaries, and recovery procedures.
 - Metrics and dashboards do not replace logs, backups, security monitoring, or recovery testing.
 - The `null` receiver provides no external notification. Adding one requires an explicit channel choice and secret handling. A stopped monitoring host cannot notify about its own failure; external black-box monitoring remains future work.

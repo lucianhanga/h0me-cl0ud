@@ -185,6 +185,15 @@
     mode: "0640"
   notify: Restart Grafana
 
+- name: Install the Ceph health dashboard
+  ansible.builtin.copy:
+    src: ceph-health.json
+    dest: /var/lib/grafana/dashboards/h0me-cl0ud/ceph-health.json
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
 - name: Install the Node Exporter Full dashboard
   ansible.builtin.copy:
     src: node-exporter-full.json

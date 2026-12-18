@@ -40,3 +40,16 @@ scrape_configs:
           role: management
           region: "{{ region }}"
           availability_zone: "{{ availability_zone }}"
+
+{% if hostvars['ceph-01']['ceph_observability_enabled'] and 'ceph-01' in groups['current'] %}
+  - job_name: ceph
+    honor_labels: true
+    static_configs:
+      - targets:
+          - "{{ hostvars['ceph-01']['ceph_observability_address'] }}:{{ hostvars['ceph-01']['ceph_observability_port'] }}"
+        labels:
+          hostname: "ceph-01"
+          role: ceph
+          region: "{{ hostvars['ceph-01']['region'] }}"
+          availability_zone: "{{ hostvars['ceph-01']['availability_zone'] }}"
+{% endif %}

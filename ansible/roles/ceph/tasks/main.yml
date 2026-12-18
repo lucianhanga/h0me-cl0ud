@@ -135,3 +135,9 @@
     - ceph_manage_pools | bool
     - not ansible_check_mode
   ansible.builtin.include_tasks: pools.yml
+
+- name: Configure Ceph MGR metrics
+  ansible.builtin.include_tasks: observability.yml
+  when:
+    - ceph_observability_enabled | bool
+    - inventory_hostname == "ceph-01"

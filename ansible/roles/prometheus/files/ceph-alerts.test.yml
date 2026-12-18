@@ -1,0 +1,251 @@
+rule_files:
+  - /etc/prometheus/rules/host.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: CephHealthDegraded waits one minute and recovers
+    interval: 1m
+    input_series:
+      - series: 'ceph_health_detail{job="ceph",hostname="ceph-01",name="OSD_DOWN",severity="HEALTH_WARN"}'
+        values: '0 1 1 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CephHealthDegraded
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: CephHealthDegraded
+        exp_alerts:
+          - exp_labels:
+              job: ceph
+              hostname: ceph-01
+              name: OSD_DOWN
+              severity: warning
+            exp_annotations:
+              summary: "Ceph health check OSD_DOWN is active"
+              description: "Ceph has reported a warning or error health check on ceph-01 for more than one minute. Inspect the active check and run ceph health detail from an administrative host."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 3m
+        alertname: CephHealthDegraded
+        exp_alerts: []
+
+  - name: CephMONQuorumLost waits one minute and recovers
+    interval: 1m
+    input_series:
+      - series: 'ceph_mon_quorum_status{job="ceph",hostname="ceph-01",ceph_daemon="mon.ceph-01"}'
+        values: '1 0 0 1'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CephMONQuorumLost
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: CephMONQuorumLost
+        exp_alerts:
+          - exp_labels:
+              job: ceph
+              hostname: ceph-01
+              ceph_daemon: mon.ceph-01
+              severity: critical
+            exp_annotations:
+              summary: "Ceph mon.ceph-01 is outside quorum"
+              description: "Ceph mon.ceph-01 has reported quorum status zero for more than one minute. Check MON health and storage-network connectivity before changing the cluster."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 3m
+        alertname: CephMONQuorumLost
+        exp_alerts: []
+
+  - name: CephOSDDown waits five minutes and recovers
+    interval: 1m
+    input_series:
+      - series: 'ceph_osd_up{job="ceph",hostname="ceph-01",ceph_daemon="osd.0"}'
+        values: '1 0 0 0 0 0 0 1'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: CephOSDDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: CephOSDDown
+        exp_alerts:
+          - exp_labels:
+              job: ceph
+              hostname: ceph-01
+              ceph_daemon: osd.0
+              severity: critical
+            exp_annotations:
+              summary: "Ceph osd.0 is down"
+              description: "Ceph osd.0 has been down for more than five minutes. Check its host, disk, and OSD service; do not stop additional OSDs to test this alert."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 7m
+        alertname: CephOSDDown
+        exp_alerts: []
+
+  - name: CephCapacityHigh waits fifteen minutes and recovers
+    interval: 1m
+    input_series:
+      - series: 'ceph_cluster_total_used_raw_bytes{job="ceph",hostname="ceph-01"}'
+        values: '70 85x15 70 70'
+      - series: 'ceph_cluster_total_bytes{job="ceph",hostname="ceph-01"}'
+        values: '100x18'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CephCapacityHigh
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: CephCapacityHigh
+        exp_alerts:
+          - exp_labels:
+              hostname: ceph-01
+              severity: warning
+            exp_annotations:
+              summary: "Ceph raw capacity exceeds 80%"
+              description: "Raw Ceph capacity utilization has exceeded 80% for more than 15 minutes. Review pool growth and free capacity before adding data."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 17m
+        alertname: CephCapacityHigh
+        exp_alerts: []
+
+  - name: CephScrapeFailing waits two minutes and recovers
+    interval: 1m
+    input_series:
+      - series: 'up{job="ceph",hostname="ceph-01",instance="192.168.10.13:9283"}'
+        values: '1 0 0 0 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: CephScrapeFailing
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: CephScrapeFailing
+        exp_alerts:
+          - exp_labels:
+              job: ceph
+              hostname: ceph-01
+              instance: 192.168.10.13:9283
+              severity: critical
+            exp_annotations:
+              summary: "Ceph MGR scraping is failing on ceph-01"
+              description: "Prometheus has been unable to scrape the Ceph MGR endpoint on ceph-01 for more than two minutes. Check the MGR module and management-VLAN endpoint; cluster telemetry is unavailable while this persists."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 4m
+        alertname: CephScrapeFailing
+        exp_alerts: []
+
+  - name: CephMetricsMissing detects absent and restored telemetry
+    interval: 1m
+    input_series:
+      - series: 'up{job="ceph",hostname="ceph-01",instance="192.168.10.13:9283"}'
+        values: '_x7 1 1'
+      - series: 'ceph_health_status{job="ceph",hostname="ceph-01"}'
+        values: '_x7 0 0'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CephMetricsMissing
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: CephMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              hostname: ceph-01
+              job: ceph
+              severity: critical
+            exp_annotations:
+              summary: "Ceph metrics are missing on ceph-01"
+              description: "Prometheus has had no Ceph scrape or core health series for more than five minutes. Check the ceph job and MGR module; ceph-01 provides no monitoring failover."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 8m
+        alertname: CephMetricsMissing
+        exp_alerts: []
+
+  - name: CephUnexpectedDaemonVersion waits fifteen minutes and recovers
+    interval: 1m
+    input_series:
+      - series: 'ceph_osd_metadata{job="ceph",hostname="ceph-01",ceph_daemon="osd.0",ceph_version="ceph version 20.2.5 squid stable"}'
+        values: '1 _x16 1x7'
+      - series: 'ceph_osd_metadata{job="ceph",hostname="ceph-01",ceph_daemon="osd.0",ceph_version="ceph version 19.2.0 reef stable"}'
+        values: '_ 1x16 _x7'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CephUnexpectedDaemonVersion
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: CephUnexpectedDaemonVersion
+        exp_alerts:
+          - exp_labels:
+              job: ceph
+              hostname: ceph-01
+              ceph_daemon: osd.0
+              ceph_version: ceph version 19.2.0 reef stable
+              severity: warning
+            exp_annotations:
+              summary: "Unexpected Ceph version on osd.0"
+              description: "Ceph osd.0 is running ceph version 19.2.0 reef stable instead of the declared release for more than 15 minutes. Reconcile the daemon version during a reviewed maintenance window."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 23m
+        alertname: CephUnexpectedDaemonVersion
+        exp_alerts: []
+
+  - name: CephMetricsMissing detects an empty successful scrape
+    interval: 1m
+    input_series:
+      - series: 'up{job="ceph",hostname="ceph-01",instance="192.168.10.13:9283"}'
+        values: '1x10'
+      - series: 'ceph_health_status{job="ceph",hostname="ceph-01"}'
+        values: '_x8 0 0'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CephMetricsMissing
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: CephMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              hostname: ceph-01
+              job: ceph
+              severity: critical
+            exp_annotations:
+              summary: "Ceph metrics are missing on ceph-01"
+              description: "Prometheus has had no Ceph scrape or core health series for more than five minutes. Check the ceph job and MGR module; ceph-01 provides no monitoring failover."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 8m
+        alertname: CephMetricsMissing
+        exp_alerts: []
+
+  - name: Ceph telemetry freshness rejects failed and stale scrapes
+    interval: 1m
+    input_series:
+      - series: 'up{job="ceph",hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '1 0 1 _x3 1'
+      - series: 'ceph_health_status{job="ceph",hostname="ceph-01",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '0 0 0 _x3 0'
+    promql_expr_test:
+      - expr: 'max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 0m
+        exp_samples:
+          - labels: '{hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 1
+      - expr: 'max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 1m
+        exp_samples: []
+      - expr: 'max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 4m
+        exp_samples: []
+      - expr: 'max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 6m
+        exp_samples:
+          - labels: '{hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 1
+      - expr: 'max by (hostname,region,availability_zone) (ceph_health_status{job="ceph",hostname="ceph-01"}) and on(hostname,region,availability_zone) max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 0m
+        exp_samples:
+          - labels: '{hostname="ceph-01",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 0
+      - expr: 'max by (hostname,region,availability_zone) (ceph_health_status{job="ceph",hostname="ceph-01"}) and on(hostname,region,availability_zone) max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 1m
+        exp_samples: []
+      - expr: 'max by (hostname,region,availability_zone) (ceph_health_status{job="ceph",hostname="ceph-01"}) and on(hostname,region,availability_zone) max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 4m
+        exp_samples: []
+      - expr: 'max by (hostname,region,availability_zone) (ceph_health_status{job="ceph",hostname="ceph-01"}) and on(hostname,region,availability_zone) max by (hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 6m
+        exp_samples:
+          - labels: '{hostname="ceph-01",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 0
