@@ -78,7 +78,7 @@ The role:
 - configures and verifies the MGR `prometheus` module on all three current Ceph hosts with per-daemon management addresses, port 9283, and a 15-second scrape interval; and
 - configures the native HTTPS dashboard on all three MGRs, including protected admin credentials, self-signed TLS, management-only per-daemon listeners, standby HTTP 503 behavior, and non-GET API auditing without payload logging.
 
-Repeated applies reported zero changes after each expansion and again after dashboard deployment on 2026-12-18. No second cluster, unreviewed MON/MGR placement, or automatic OSD specification was created. Deliberate node, MON, or MGR failover was not tested.
+Repeated applies reported zero changes after each expansion and again after dashboard deployment on 2026-12-18. No second cluster, unreviewed MON/MGR placement, or automatic OSD specification was created. Deliberate node or MON outage was not tested; the supervised MGR failover evidence is recorded below.
 
 ### Read-only health and pool checks
 
@@ -109,7 +109,7 @@ ansible-playbook playbooks/ceph.yml --limit ceph-01 --private-key ~/.ssh/h0me_cl
 
 Prometheus on mgmt-01 scrapes all three endpoints as labeled targets in one `ceph` job with `honor_labels: true`. Only the active MGR supplies cluster metrics; standbys return successful empty responses. Open **Ceph health** at **http://localhost:3000/d/h0me-ceph-health/ceph-health** while `./h0me-host tunnel` is running. It covers overall health, scrape freshness, MON quorum, OSD up/in/down/out counts, raw and pool capacity, per-OSD apply/commit latency, recovering PGs, and active health-check history. Every current-state query requires a successful scrape sample less than 60 seconds old; stat panels otherwise show `NO FRESH CEPH DATA`. Seven synthetic-tested alerts cover degraded health, MON quorum loss, down OSDs, raw capacity above 80%, failed scrapes, missing scrape/core-health series, and unexpected OSD daemon versions. See [Bare-metal host monitoring](bare-metal-monitoring.md#alert-rules-and-delivery) for exact thresholds and timing.
 
-`CephScrapeFailing` identifies an unavailable manager endpoint, while `CephMetricsMissing` fires only when no active manager supplies core health. All three targets and at least one fresh active core-health sample were verified on 2026-12-18. This configuration is intended to preserve telemetry when Ceph selects another active MGR, but deliberate failover was not tested. Host-level telemetry remains independent. No RBD client, image, pool, failure-handling, OSD-stop, power, or destructive test is part of this integration.
+`CephScrapeFailing` identifies an unavailable manager endpoint, while `CephMetricsMissing` fires only when no active manager supplies core health. All three targets and at least one fresh active core-health sample were verified on 2026-12-18. After the supervised MGR failover described below, Prometheus returned fresh core health from the new active ceph-03 manager and no Ceph alert fired. Host-level telemetry remains independent. No RBD client, image, pool, OSD-stop, power, or destructive test is part of this integration.
 
 ### Native Ceph dashboard
 
@@ -135,7 +135,15 @@ A standby MGR is configured with `standby_behaviour=error` and HTTP **503**, rat
 
 Use read-only Ceph status to identify the active manager when the administrative control host is available; never force a manager transition to make a selected endpoint work. The exact dashboard destinations are `192.168.10.13:8443` for ceph-01, `192.168.10.14:8443` for ceph-02, and `192.168.10.15:8443` for ceph-03. The wrapper binds the laptop listener to `127.0.0.1`, uses strict SSH host-key checking and the configured private key, rejects non-Ceph/unknown/planned hosts, and changes neither routes nor trust.
 
-The deployed topology, active-host SSH forwarding and HTTPS login, authenticated read-only health inspection, exact management listeners, current standby HTTP 503 responses, and zero-change applies were verified on 2026-12-18. Wrapper tests with fake SSH cover alternate-host argument and endpoint selection; they do not establish a real alternate-host session or outage recovery. Deliberate MGR/host failover was not tested; alternate-host recovery is manual and operator-visible, not transparent application failover. Non-GET management API auditing is enabled and payload logging is disabled.
+The deployed topology, active-host SSH forwarding and HTTPS login, authenticated read-only health inspection, exact management listeners, current standby HTTP 503 responses, and zero-change applies were verified on 2026-12-18. After the supervised MGR failover, a real `h0me-host dashboard ceph-03` session returned HTTPS 200 with TLS verification. Wrapper tests with fake SSH also cover alternate-host argument and endpoint selection. No host outage was induced; alternate-host recovery is manual and operator-visible, not transparent application failover. Non-GET management API auditing is enabled and payload logging is disabled.
+
+### Supervised MGR failover evidence
+
+On 2026-12-18, with an initially healthy cluster, three MONs in quorum, nine up/in OSDs, and three healthy MGR scrape targets, the operator-approved test issued `ceph mgr fail ceph-01.brblpu`. This intentionally failed only the active manager; no host, MON, OSD, disk, or power operation was performed.
+
+Ceph changed the active manager from ceph-01 to ceph-03 at `2026-12-18T16:40:01.872954+0000`, approximately 3.9 seconds after the command. ceph-01 and ceph-02 remained as standbys. The cluster stayed `HEALTH_OK` with nine up/in OSDs and 17 active+clean PGs. Prometheus returned a fresh `ceph_health_status=0` sample from ceph-03, and no Ceph alert fired. A real `h0me-host dashboard ceph-03` tunnel then returned HTTPS 200 from the dashboard with TLS verification result 0 using the exported public certificate. The tunnel was closed after the check.
+
+This proves manager active/standby switching, fresh telemetry from the new active manager, and operator-selected dashboard access through another current Ceph host. It does **not** prove host failure, MON quorum loss, OSD recovery, transparent tunnel failover, or application availability under those untested conditions. The test required explicit approval; do not repeat it as a routine health check.
 
 ### Destructive disk initialization
 
@@ -208,7 +216,7 @@ For a future host:
 5. Apply `ceph.yml` for only that host and verify registration before any disk operation.
 6. Initialize only separately approved devices with the per-host approval phrase and health gates.
 
-Three MONs and three MGRs now span the current Ceph hosts, but deliberate control-plane or host failover remains untested. Host failure domains and the three-host control plane do not remove shared USB dependencies or prove application availability; the workload pools retain size 2/min-size 1. Review any pool-policy migration separately with health gates and approved failure tests. Do not claim availability from logical host labels alone.
+Three MONs and three MGRs now span the current Ceph hosts, and the supervised MGR failover above verified manager switching and alternate-host dashboard access. Deliberate MON quorum loss, host failure, and OSD recovery remain untested. Host failure domains and the three-host control plane do not remove shared USB dependencies or prove application availability; the workload pools retain size 2/min-size 1. Review any pool-policy migration separately with health gates and approved failure tests. Do not claim availability from logical host labels alone.
 
 RBD client integration (#96) and complete backup/recovery operations (#98) remain unfinished. Ceph observability (#97) supplies metrics, dashboards, and alerts but does not complete those workstreams. The pool labels and placement probes do not provide clients or recovery evidence.
 
