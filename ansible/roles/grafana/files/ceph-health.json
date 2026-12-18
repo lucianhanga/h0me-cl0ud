@@ -102,8 +102,8 @@
       "description": "Maximum available capacity reported for each Ceph pool.",
       "fieldConfig": {"defaults": {"unit": "bytes", "color": {"mode": "fixed", "fixedColor": "blue"}}, "overrides": []},
       "gridPos": {"h": 8, "w": 8, "x": 16, "y": 6},
-      "options": {"colorMode": "value", "textMode": "value", "noValue": "NO FRESH CEPH DATA"},
-      "targets": [{"editorMode": "code", "expr": "max by (name,hostname,region,availability_zone) (ceph_pool_max_avail{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} * on(pool_id) group_left(name) ceph_pool_metadata{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) and on(hostname,region,availability_zone) max by (hostname,role,region,availability_zone) ((up{job=\"ceph\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1) and (time() - timestamp(up{job=\"ceph\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) < 60))", "instant": true, "range": false, "refId": "A"}],
+      "options": {"colorMode": "value", "textMode": "value_and_name", "noValue": "NO FRESH CEPH DATA"},
+      "targets": [{"editorMode": "code", "expr": "max by (name,hostname,region,availability_zone) (ceph_pool_max_avail{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} * on(pool_id) group_left(name) ceph_pool_metadata{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) and on(hostname,region,availability_zone) max by (hostname,role,region,availability_zone) ((up{job=\"ceph\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1) and (time() - timestamp(up{job=\"ceph\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
       "title": "Pool capacity",
       "type": "stat"
     },
