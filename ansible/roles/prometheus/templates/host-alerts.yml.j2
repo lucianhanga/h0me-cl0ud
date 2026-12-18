@@ -169,10 +169,13 @@ groups:
           description: "The UPS on {{ $labels.hostname }} has reported RB for more than 15 minutes. Schedule battery inspection or replacement."
           dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
 {% endraw %}
-{% if hostvars['ceph-01']['ceph_observability_enabled'] | bool %}
+{% if hostvars['ceph-01']['ceph_observability_enabled'] | bool and 'ceph-01' in groups['current'] %}
   - name: ceph-cluster
     rules:
 {% raw %}
+      - record: h0me_ceph:telemetry_fresh
+        expr: max by(hostname,role,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))
+
       - alert: CephHealthDegraded
         expr: ceph_health_detail{severity=~"HEALTH_WARN|HEALTH_ERR"} == 1
         for: 1m
@@ -229,14 +232,14 @@ groups:
           dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
 
       - alert: CephMetricsMissing
-        expr: absent(up{job="ceph"})
+        expr: absent(up{job="ceph"}) or absent(ceph_health_status{job="ceph"})
         for: 5m
         labels:
           severity: critical
           hostname: ceph-01
         annotations:
           summary: "Ceph metrics are missing on ceph-01"
-          description: "Prometheus has had no Ceph scrape series for more than five minutes. Check the ceph job and MGR module; ceph-01 provides no monitoring failover."
+          description: "Prometheus has had no Ceph scrape or core health series for more than five minutes. Check the ceph job and MGR module; ceph-01 provides no monitoring failover."
           dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
 
       - alert: CephUnexpectedDaemonVersion

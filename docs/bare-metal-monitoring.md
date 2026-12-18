@@ -154,7 +154,7 @@ All seven provisioned dashboards are in the **Bare metal** folder and are manage
 | **Bare-metal resources** | Load, pressure stalls, swap, disk utilization/latency/IOPS, network errors/drops, hardware temperatures, clock synchronization, service health, SMART, reboot/update state, and health-collector age |
 | **Backup health** | Local and Azure recovery-point age, attempt state, recovery-point size, attempt duration, firing backup alerts, and age/result history |
 | **UPS power health** | Utility/battery/low-battery state, charge, estimated runtime, load, supported real power, collection age, and voltage/frequency/power-state history |
-| **Ceph health** | Overall cluster health, MON quorum, OSD up/in/down/out state, raw and pool capacity, per-OSD apply/commit latency, recovering PGs, and active health-check history |
+| **Ceph health** | Overall cluster health, scrape freshness, MON quorum, OSD up/in/down/out state, raw and pool capacity, per-OSD apply/commit latency, recovering PGs, and active health-check history |
 | **Node Exporter Full** | Pinned revision 42 with deep single-host CPU, memory, process, timing, systemd, filesystem, storage, network, socket, and node-exporter diagnostics |
 
 **Cloud health** is the executive starting point. Its **Active alerts** panel shows current firing and pending instances with evaluated hostnames and summaries, rather than raw annotation templates from the rule-management screen. Open **Bare-metal hosts** for availability and utilization, **Bare-metal resources** for hardware and collector diagnosis, **Backup health** for recovery-point freshness, **Ceph health** at **http://localhost:3000/d/h0me-ceph-health/ceph-health** for cluster state, and **Node Exporter Full** for deep single-host troubleshooting.
@@ -189,7 +189,7 @@ Expanding an alert rule and then an instance exposes its current state, host lab
 
 **Ceph health** uses the supported MGR exporter on ceph-01 to show cluster, OSD, capacity, latency, and recovery state.
 
-![Ceph health dashboard showing HEALTH_OK, MON quorum, nine up/in OSDs, zero down/out OSDs, raw and pool capacity, and per-OSD apply/commit latency.](images/grafana-ceph-health-screenshot.png)
+![Ceph health dashboard showing HEALTH_OK, fresh telemetry, MON quorum, nine up/in OSDs, zero down/out OSDs, neutral-blue capacity values, and per-OSD apply/commit latency.](images/grafana-ceph-health-screenshot.png)
 
 Only ceph-01 supplies this telemetry. Its loss means no fresh cluster-level metrics until it recovers; `CephScrapeFailing` and `CephMetricsMissing` make that monitoring outage visible rather than showing stale data as healthy. Dashboards do not provide centralized logs, external notifications, or backup recovery by themselves.
 
@@ -295,7 +295,7 @@ Prometheus loads `ansible/roles/prometheus/templates/host-alerts.yml.j2` into `/
 | `CephOSDDown` | An OSD reports up state zero | 5 minutes | Critical |
 | `CephCapacityHigh` | Raw Ceph utilization exceeds 80% | 15 minutes | Warning |
 | `CephScrapeFailing` | The ceph-01 MGR scrape is failing | 2 minutes | Critical |
-| `CephMetricsMissing` | No `up` series exists for the Ceph job | 5 minutes | Critical |
+| `CephMetricsMissing` | No Ceph `up` or core `ceph_health_status` series exists | 5 minutes | Critical |
 | `CephUnexpectedDaemonVersion` | An OSD version does not contain the declared Ceph release | 15 minutes | Warning |
 | `MonitoringBackupFailed` | A local/offsite backup attempt is unsuccessful | 15 minutes | Warning |
 | `MonitoringBackupStale` | A local/offsite last success exceeds 25 hours | 30 minutes beyond the threshold | Critical |

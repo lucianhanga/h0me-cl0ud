@@ -134,6 +134,8 @@ tests:
     input_series:
       - series: 'up{job="ceph",hostname="ceph-01",instance="192.168.10.13:9283"}'
         values: '_x7 1 1'
+      - series: 'ceph_health_status{job="ceph",hostname="ceph-01"}'
+        values: '_x7 0 0'
     alert_rule_test:
       - eval_time: 4m
         alertname: CephMetricsMissing
@@ -147,7 +149,7 @@ tests:
               severity: critical
             exp_annotations:
               summary: "Ceph metrics are missing on ceph-01"
-              description: "Prometheus has had no Ceph scrape series for more than five minutes. Check the ceph job and MGR module; ceph-01 provides no monitoring failover."
+              description: "Prometheus has had no Ceph scrape or core health series for more than five minutes. Check the ceph job and MGR module; ceph-01 provides no monitoring failover."
               dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
       - eval_time: 8m
         alertname: CephMetricsMissing
@@ -180,3 +182,57 @@ tests:
       - eval_time: 23m
         alertname: CephUnexpectedDaemonVersion
         exp_alerts: []
+
+  - name: CephMetricsMissing detects an empty successful scrape
+    interval: 1m
+    input_series:
+      - series: 'up{job="ceph",hostname="ceph-01",instance="192.168.10.13:9283"}'
+        values: '1x10'
+      - series: 'ceph_health_status{job="ceph",hostname="ceph-01"}'
+        values: '_x8 0 0'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CephMetricsMissing
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: CephMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              hostname: ceph-01
+              job: ceph
+              severity: critical
+            exp_annotations:
+              summary: "Ceph metrics are missing on ceph-01"
+              description: "Prometheus has had no Ceph scrape or core health series for more than five minutes. Check the ceph job and MGR module; ceph-01 provides no monitoring failover."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 8m
+        alertname: CephMetricsMissing
+        exp_alerts: []
+
+  - name: Ceph telemetry freshness rejects failed and stale scrapes
+    interval: 1m
+    input_series:
+      - series: 'up{job="ceph",hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '1 0 1 _x3 1'
+    promql_expr_test:
+      - expr: 'h0me_ceph:telemetry_fresh{hostname="ceph-01"}'
+        eval_time: 0m
+        exp_samples:
+          - labels: 'h0me_ceph:telemetry_fresh{hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 1
+      - expr: 'h0me_ceph:telemetry_fresh{hostname="ceph-01"}'
+        eval_time: 1m
+        exp_samples: []
+      - expr: 'h0me_ceph:telemetry_fresh{hostname="ceph-01"}'
+        eval_time: 2m
+        exp_samples:
+          - labels: 'h0me_ceph:telemetry_fresh{hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 1
+      - expr: 'h0me_ceph:telemetry_fresh{hostname="ceph-01"}'
+        eval_time: 4m
+        exp_samples: []
+      - expr: 'h0me_ceph:telemetry_fresh{hostname="ceph-01"}'
+        eval_time: 6m
+        exp_samples:
+          - labels: 'h0me_ceph:telemetry_fresh{hostname="ceph-01",role="ceph",region="de-muc-1",availability_zone="de-muc-1a"}'
+            value: 1

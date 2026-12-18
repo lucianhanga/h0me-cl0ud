@@ -18,8 +18,10 @@ class CephObservabilityTest(unittest.TestCase):
 
     def test_exporter_is_disabled_by_default_and_opted_in_only_on_ceph01(self):
         self.assertIs(self.defaults.get("ceph_observability_enabled"), False)
-        self.assertNotIn("ceph_observability_port", self.defaults)
+        self.assertEqual(self.defaults.get("ceph_observability_port"), 9283)
         self.assertEqual(self.defaults.get("ceph_observability_scrape_interval"), 15)
+        self.assertIs(self.defaults.get("ceph_observability_cache"), False)
+        self.assertEqual(self.defaults.get("ceph_observability_stale_cache_strategy"), "fail")
 
         host = yaml.safe_load((ROOT / "ansible/inventory/host_vars/ceph-01.yml").read_text())
         self.assertIs(host.get("ceph_observability_enabled"), True)
@@ -39,7 +41,7 @@ class CephObservabilityTest(unittest.TestCase):
         self.assertIn("ceph mgr module enable prometheus", text)
         self.assertIn("ceph config get mgr", text)
         self.assertIn("ceph config set mgr", text)
-        for setting in ["server_addr", "server_port", "scrape_interval"]:
+        for setting in ["server_addr", "server_port", "scrape_interval", "cache", "stale_cache_strategy"]:
             self.assertIn(setting, str(self.defaults["ceph_observability_desired_settings"]))
         self.assertIn("mgr/prometheus/{{ item.name }}", text)
         self.assertLess(text.index("ceph config get mgr"), text.index("ceph config set mgr"))
@@ -47,6 +49,9 @@ class CephObservabilityTest(unittest.TestCase):
         self.assertIn("ceph mgr module disable prometheus", text)
         self.assertIn("ceph_observability_restart | bool", text)
         self.assertIn("Require the effective MGR metrics settings", text)
+        self.assertLess(text.index("ceph config set mgr"), text.index("ceph mgr module enable prometheus"))
+        self.assertIn("ceph_observability_module_enable.skipped", text)
+        self.assertNotIn("not ceph_observability_module_enable.skipped", text)
 
     def test_zipped_settings_use_desired_values_and_normalize_numbers(self):
         apply_task = next(task for task in self.observability if task.get("name") == "Apply changed MGR Prometheus settings")
@@ -54,7 +59,9 @@ class CephObservabilityTest(unittest.TestCase):
         self.assertIn("item[1].value", apply_condition)
         self.assertIn("item[0].stdout", apply_condition)
         self.assertIn("is number", apply_condition)
+        self.assertIn("is boolean", apply_condition)
         self.assertIn("| float", apply_condition)
+        self.assertIn("| bool", apply_condition)
         self.assertNotIn("item.value", apply_condition)
         self.assertIn("item[1].name", apply_task["ansible.builtin.command"])
         self.assertIn("item[1].value", apply_task["ansible.builtin.command"])
@@ -64,7 +71,9 @@ class CephObservabilityTest(unittest.TestCase):
         self.assertIn("item[1].value", readback_condition)
         self.assertIn("item[0].stdout", readback_condition)
         self.assertIn("is number", readback_condition)
+        self.assertIn("is boolean", readback_condition)
         self.assertIn("| float", readback_condition)
+        self.assertIn("| bool", readback_condition)
         self.assertNotIn("ceph_observability_effective_settings.results[item.0]", readback_condition)
 
     def test_no_duplicate_monitoring_or_host_restart_is_used(self):

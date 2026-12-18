@@ -2,6 +2,7 @@ from pathlib import Path
 import unittest
 
 import yaml
+from jinja2 import Environment
 
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -28,6 +29,9 @@ class CephAlertTest(unittest.TestCase):
         self.assertIn("> 0.8", template)
         self.assertIn('up{job="ceph"} == 0', template)
         self.assertIn('absent(up{job="ceph"})', template)
+        self.assertIn('absent(ceph_health_status{job="ceph"})', template)
+        self.assertIn("record: h0me_ceph:telemetry_fresh", template)
+        self.assertIn('timestamp(up{job="ceph"})', template)
         self.assertIn("ceph_osd_metadata", template)
         self.assertIn("ceph_version", template)
         self.assertIn("http://localhost:3000/d/h0me-ceph-health/ceph-health", template)
@@ -37,7 +41,9 @@ class CephAlertTest(unittest.TestCase):
         path = PROMETHEUS / "files/ceph-alerts.test.yml"
         tests = yaml.safe_load(path.read_text()) if path.exists() else {}
         names = {test["name"] for test in tests.get("tests", [])}
-        self.assertEqual(len(names), len(ALERTS))
+        self.assertEqual(len(names), len(ALERTS) + 2)
+        self.assertIn("CephMetricsMissing detects an empty successful scrape", names)
+        self.assertIn("Ceph telemetry freshness rejects failed and stale scrapes", names)
         self.assertEqual(tests.get("evaluation_interval"), "15s")
         for name in names:
             self.assertTrue(name)
@@ -57,6 +63,24 @@ class CephAlertTest(unittest.TestCase):
         self.assertEqual(group_vars.get("ceph_version"), "20.2.5")
         self.assertNotIn("ceph_version", defaults)
         self.assertIn("{{ ceph_version | replace('.', '[.]') }}", (PROMETHEUS / "templates/host-alerts.yml.j2").read_text())
+
+    def test_rules_render_only_for_enabled_current_ceph01(self):
+        template = (PROMETHEUS / "templates/host-alerts.yml.j2").read_text()
+        for enabled, current, expected in [(True, True, 7), (False, True, 0), (True, False, 0)]:
+            with self.subTest(enabled=enabled, current=current):
+                environment = Environment()
+                environment.filters["bool"] = lambda value: value
+                rendered = environment.from_string(template).render(
+                    ceph_version="20.2.5",
+                    groups={"current": ["ceph-01"] if current else [], "management": [], "compute": []},
+                    hostvars={"ceph-01": {
+                        "ceph_observability_enabled": enabled,
+                        "region": "de-muc-1",
+                        "availability_zone": "de-muc-1a",
+                    }},
+                )
+                self.assertEqual(rendered.count("- alert: Ceph"), expected)
+                yaml.safe_load(rendered)
 
     def test_default_suites_remain_enabled_and_ceph_is_opt_in(self):
         defaults = yaml.safe_load((PROMETHEUS / "defaults/main.yml").read_text())

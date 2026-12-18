@@ -41,7 +41,7 @@ scrape_configs:
           region: "{{ region }}"
           availability_zone: "{{ availability_zone }}"
 
-{% if hostvars['ceph-01']['ceph_observability_enabled'] %}
+{% if hostvars['ceph-01']['ceph_observability_enabled'] and 'ceph-01' in groups['current'] %}
   - job_name: ceph
     honor_labels: true
     static_configs:

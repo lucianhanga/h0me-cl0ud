@@ -95,7 +95,7 @@ Expect `HEALTH_OK`, all three registered hosts, one MON, one active MGR, and nin
 
 ### Prometheus and Grafana observability
 
-Ceph observability uses the existing monitoring stack rather than the Ceph dashboard or a second cephadm-managed Prometheus/Grafana deployment. Only ceph-01 opts in with `ceph_observability_enabled: true`. Its MGR `prometheus` module listens on `192.168.10.13:9283` with a 15-second scrape interval. The endpoint is read-only HTTP on management VLAN 10, exposes no CephX keyring or administrative API, and has the same unauthenticated transport boundary as node exporter. Do not expose it to Wi-Fi/LAN administration or the internet.
+Ceph observability uses the existing monitoring stack rather than the Ceph dashboard or a second cephadm-managed Prometheus/Grafana deployment. Only ceph-01 opts in with `ceph_observability_enabled: true`. Its MGR `prometheus` module listens on `192.168.10.13:9283` with a 15-second scrape interval. The endpoint is read-only HTTP on management VLAN 10, exposes no CephX keyring or administrative API, and has the same unauthenticated transport boundary as node exporter. Do not expose it to Wi-Fi/LAN administration or the internet. The role writes the endpoint before initial enablement, disables response caching, and sets `stale_cache_strategy=fail`; a failed collection must fail the scrape rather than replay cached HEALTH_OK data.
 
 Apply the reviewed scopes in order:
 
@@ -104,7 +104,7 @@ ansible-playbook playbooks/ceph.yml --limit ceph-01 --private-key ~/.ssh/h0me_cl
 ./h0me-host site mgmt-01
 ```
 
-Prometheus on mgmt-01 scrapes the endpoint as its single `ceph` target with `honor_labels: true`. Open **Ceph health** at **http://localhost:3000/d/h0me-ceph-health/ceph-health** while `./h0me-host tunnel` is running. It covers overall health, MON quorum, OSD up/in/down/out counts, raw and pool capacity, per-OSD apply/commit latency, recovering PGs, and active health-check history. Seven synthetic-tested alerts cover degraded health, MON quorum loss, down OSDs, raw capacity above 80%, failed or missing Ceph scrapes, and unexpected OSD daemon versions. See [Bare-metal host monitoring](bare-metal-monitoring.md#alert-rules-and-delivery) for exact thresholds and timing.
+Prometheus on mgmt-01 scrapes the endpoint as its single `ceph` target with `honor_labels: true`. Open **Ceph health** at **http://localhost:3000/d/h0me-ceph-health/ceph-health** while `./h0me-host tunnel` is running. It covers overall health, scrape freshness, MON quorum, OSD up/in/down/out counts, raw and pool capacity, per-OSD apply/commit latency, recovering PGs, and active health-check history. Every current-state query requires a successful scrape sample less than 60 seconds old; stat panels otherwise show `NO FRESH CEPH DATA`. Seven synthetic-tested alerts cover degraded health, MON quorum loss, down OSDs, raw capacity above 80%, failed scrapes, missing scrape/core-health series, and unexpected OSD daemon versions. See [Bare-metal host monitoring](bare-metal-monitoring.md#alert-rules-and-delivery) for exact thresholds and timing.
 
 Only ceph-01 currently provides cluster-level telemetry. If that host or its MGR is down, no other host takes over metric collection: `CephScrapeFailing` or `CephMetricsMissing` reports the monitoring loss, while host-level telemetry fails independently. The documented one-MON/one-MGR layout does not itself trigger an alert. No RBD client, image, pool, failure-handling, OSD-stop, power, or destructive test is part of this integration.
 

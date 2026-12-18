@@ -111,14 +111,18 @@
   loop: "{{ prometheus_node_targets }}"
 
 - name: Select the Ceph target
-  when: hostvars['ceph-01']['ceph_observability_enabled'] | bool
+  when:
+    - hostvars['ceph-01']['ceph_observability_enabled'] | bool
+    - "'ceph-01' in groups['current']"
   ansible.builtin.set_fact:
     prometheus_ceph_targets: >-
       {{ prometheus_targets.json.data.activeTargets | default([]) |
          selectattr('labels.job', 'equalto', 'ceph') | list }}
 
 - name: Require one healthy Ceph target
-  when: hostvars['ceph-01']['ceph_observability_enabled'] | bool
+  when:
+    - hostvars['ceph-01']['ceph_observability_enabled'] | bool
+    - "'ceph-01' in groups['current']"
   ansible.builtin.assert:
     that:
       - prometheus_ceph_targets | length == 1
@@ -126,7 +130,9 @@
     fail_msg: "The Ceph MGR target is missing or unhealthy"
 
 - name: Query live Ceph scrape health
-  when: hostvars['ceph-01']['ceph_observability_enabled'] | bool
+  when:
+    - hostvars['ceph-01']['ceph_observability_enabled'] | bool
+    - "'ceph-01' in groups['current']"
   ansible.builtin.uri:
     url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/query?query=up%7Bjob%3D%22ceph%22%7D"
     method: GET
@@ -135,12 +141,55 @@
   register: prometheus_ceph_samples
 
 - name: Require a healthy live Ceph scrape
-  when: hostvars['ceph-01']['ceph_observability_enabled'] | bool
+  when:
+    - hostvars['ceph-01']['ceph_observability_enabled'] | bool
+    - "'ceph-01' in groups['current']"
   ansible.builtin.assert:
     that:
       - prometheus_ceph_samples.json.data.result | length == 1
       - prometheus_ceph_samples.json.data.result[0].value[1] == "1"
     fail_msg: "Prometheus does not report a healthy live Ceph scrape"
+
+- name: Query live Ceph core health
+  when:
+    - hostvars['ceph-01']['ceph_observability_enabled'] | bool
+    - "'ceph-01' in groups['current']"
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/query?query=ceph_health_status%7Bjob%3D%22ceph%22%7D"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_ceph_core_health
+
+- name: Require current core Ceph health data
+  when:
+    - hostvars['ceph-01']['ceph_observability_enabled'] | bool
+    - "'ceph-01' in groups['current']"
+  ansible.builtin.assert:
+    that:
+      - prometheus_ceph_core_health.json.data.result | length == 1
+    fail_msg: "Prometheus has a Ceph scrape but no core ceph_health_status series"
+
+- name: Query live Ceph telemetry freshness
+  when:
+    - hostvars['ceph-01']['ceph_observability_enabled'] | bool
+    - "'ceph-01' in groups['current']"
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/query?query=h0me_ceph%3Atelemetry_fresh"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_ceph_freshness
+
+- name: Require fresh Ceph telemetry
+  when:
+    - hostvars['ceph-01']['ceph_observability_enabled'] | bool
+    - "'ceph-01' in groups['current']"
+  ansible.builtin.assert:
+    that:
+      - prometheus_ceph_freshness.json.data.result | length == 1
+      - prometheus_ceph_freshness.json.data.result[0].value[1] == "1"
+    fail_msg: "Ceph telemetry is absent, stale, or from a failed scrape"
 
 - name: Validate the effective Prometheus configuration
   ansible.builtin.command: promtool check config /etc/prometheus/prometheus.yml
@@ -192,7 +241,9 @@
     fail_msg: "One or more baseline alert rules are not loaded"
 
 - name: Check that every Ceph alert rule is loaded
-  when: hostvars['ceph-01']['ceph_observability_enabled'] | bool
+  when:
+    - hostvars['ceph-01']['ceph_observability_enabled'] | bool
+    - "'ceph-01' in groups['current']"
   vars:
     prometheus_expected_ceph_alerts:
       - CephHealthDegraded

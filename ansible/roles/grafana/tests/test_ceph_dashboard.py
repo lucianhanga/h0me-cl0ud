@@ -21,6 +21,7 @@ class CephDashboardTest(unittest.TestCase):
     def test_dashboard_covers_health_quorum_osds_capacity_latency_and_recovery(self):
         expected = {
             "Cluster health",
+            "Telemetry freshness",
             "MON quorum",
             "OSDs up",
             "OSDs in",
@@ -46,13 +47,19 @@ class CephDashboardTest(unittest.TestCase):
         for prohibited in ["serial_number", "keyring", "credential", "wwn", "mac_address"]:
             self.assertNotIn(prohibited, serialized.lower())
 
+        self.assertIn("min by (hostname,region,availability_zone) (ceph_mon_quorum_status", serialized)
         for panel in self.dashboard.get("panels", []):
+            if panel["type"] == "stat":
+                self.assertEqual(panel["options"].get("noValue"), "NO FRESH CEPH DATA")
+            if panel["title"] in {"Raw capacity", "Raw used", "Pool capacity"}:
+                self.assertEqual(panel["fieldConfig"]["defaults"]["color"], {"mode": "fixed", "fixedColor": "blue"})
             for target in panel.get("targets", []):
                 datasource = target.get("datasource", panel["datasource"])
                 self.assertEqual(datasource["uid"], "prometheus")
                 self.assertIn('hostname=~"$hostname"', target["expr"])
                 self.assertIn('region=~"$region"', target["expr"])
                 self.assertIn('availability_zone=~"$availability_zone"', target["expr"])
+                self.assertIn("h0me_ceph:telemetry_fresh", target["expr"])
 
     def test_dashboard_is_provisioned_and_audited(self):
         tasks = (ROOT / "ansible/roles/grafana/tasks/main.yml").read_text()
