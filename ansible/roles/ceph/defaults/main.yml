@@ -2,9 +2,13 @@
 ceph_bootstrap: false
 ceph_join_existing: false
 ceph_manage_pools: false
+ceph_control_plane_hosts:
+  - ceph-01
+  - ceph-02
+  - ceph-03
 ceph_control_plane_counts:
-  mon: 1
-  mgr: 1
+  mon: 3
+  mgr: 3
 ceph_release_name: tentacle
 ceph_cephadm_url: "https://download.ceph.com/rpm-{{ ceph_release_name }}/el9/noarch/cephadm"
 ceph_cephadm_checksum: sha256:4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55
