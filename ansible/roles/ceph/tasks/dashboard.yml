@@ -67,6 +67,27 @@
   changed_when: true
   loop: "{{ ceph_dashboard_current_listeners.results | zip(ceph_dashboard_mgr_daemon_settings) | list }}"
 
+- name: Prepare protected dashboard credentials
+  ansible.builtin.include_tasks: dashboard_credentials.yml
+  vars:
+    ceph_dashboard_credentials_prepare: true
+
+- name: Read enabled MGR modules for dashboard
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module ls --format json"
+  register: ceph_dashboard_modules
+  changed_when: false
+
+- name: Enable the MGR dashboard module
+  when: "'dashboard' not in (ceph_dashboard_modules.stdout | from_json | json_query('enabled_modules'))"
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module enable dashboard"
+  register: ceph_dashboard_module_enable
+  changed_when: true
+
+- name: Finalize protected dashboard credentials
+  ansible.builtin.include_tasks: dashboard_credentials.yml
+  vars:
+    ceph_dashboard_credentials_prepare: false
+
 - name: Read dashboard TLS certificate
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config-key get mgr/dashboard/crt"
   register: ceph_dashboard_certificate
@@ -93,7 +114,7 @@
   no_log: true
 
 - name: Read current dashboard audit settings
-  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph dashboard {{ item.get }}"
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph dashboard {{ item['get'] }}"
   register: ceph_dashboard_current_audit
   changed_when: false
   failed_when: false
@@ -109,17 +130,6 @@
   register: ceph_dashboard_audit_changes
   changed_when: true
   loop: "{{ ceph_dashboard_current_audit.results | zip(ceph_dashboard_desired_audit_settings) | list }}"
-
-- name: Read enabled MGR modules for dashboard
-  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module ls --format json"
-  register: ceph_dashboard_modules
-  changed_when: false
-
-- name: Enable the MGR dashboard module
-  when: "'dashboard' not in (ceph_dashboard_modules.stdout | from_json | json_query('enabled_modules'))"
-  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph mgr module enable dashboard"
-  register: ceph_dashboard_module_enable
-  changed_when: true
 
 - name: Record whether the dashboard module needs a restart
   ansible.builtin.set_fact:
@@ -192,7 +202,7 @@
   no_log: true
 
 - name: Read back effective dashboard audit settings
-  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph dashboard {{ item.get }}"
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph dashboard {{ item['get'] }}"
   register: ceph_dashboard_effective_audit
   changed_when: false
   loop: "{{ ceph_dashboard_desired_audit_settings }}"

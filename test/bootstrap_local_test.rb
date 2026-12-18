@@ -37,6 +37,16 @@ class BootstrapLocalTest < Minitest::Test
     assert_equal "H0ME_CLOUD_PRIVATE_ROOT=/custom/preserved\n", File.read(env_path)
   end
 
+  def test_credentials_directory_is_private_and_idempotent
+    credentials = File.join(@private_root, "credentials")
+    bootstrap.run
+    assert File.directory?(credentials)
+    assert_equal "0700", format("%04o", File.stat(credentials).mode & 0o777)
+    FileUtils.chmod(0o755, credentials)
+    bootstrap.run
+    assert_equal "0700", format("%04o", File.stat(credentials).mode & 0o777)
+  end
+
   def test_host_templates_are_created_once_and_unknown_hosts_are_rejected
     bootstrap.run(host: "ceph-02")
     host_file = File.join(@private_root, "autoinstall/hosts/ceph-02/user-data")

@@ -16,15 +16,25 @@ class CephDashboardTest(unittest.TestCase):
         path = ROLE / "tasks/dashboard.yml"
         self.dashboard = yaml.safe_load(path.read_text()) if path.exists() else []
         self.dashboard_text = path.read_text() if path.exists() else ""
+        credentials_path = ROLE / "tasks/dashboard_credentials.yml"
+        self.credentials = yaml.safe_load(credentials_path.read_text()) if credentials_path.exists() else []
+        self.credentials_text = credentials_path.read_text() if credentials_path.exists() else ""
 
     def dashboard_task(self, name):
         task = next((task for task in self.dashboard if task.get("name") == name), None)
         self.assertIsNotNone(task, f"Missing dashboard task: {name}")
         return task
 
+    def credential_task(self, name):
+        task = next((task for task in self.credentials if task.get("name") == name), None)
+        self.assertIsNotNone(task, f"Missing dashboard credential task: {name}")
+        return task
+
     def render_condition(self, condition, **variables):
         environment = Environment()
         environment.filters["bool"] = lambda value: value if isinstance(value, bool) else str(value).lower() in {"true", "yes", "on", "1"}
+        if isinstance(condition, list):
+            condition = " and ".join(f"({entry})" for entry in condition)
         template = environment.from_string("{% if " + condition + " %}write{% else %}skip{% endif %}")
         return template.render(**variables)
 
@@ -133,12 +143,12 @@ class CephDashboardTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(self.render_condition(listener_apply["when"], item=[current, desired]), expected)
 
-    def test_settings_certificate_and_audit_reads_precede_initial_enablement(self):
+    def test_settings_precede_enablement_and_module_commands_follow_it(self):
         text = self.dashboard_text
         self.assertIn("ceph mgr module enable dashboard", text)
         enable = text.index("ceph mgr module enable dashboard")
+        self.assertLess(text.index("ceph config set mgr"), enable)
         for required in [
-            "ceph config set mgr",
             "ceph dashboard create-self-signed-cert",
             "ceph config-key get mgr/dashboard/crt",
             "ceph config-key get mgr/dashboard/key",
@@ -151,10 +161,9 @@ class CephDashboardTest(unittest.TestCase):
                 source = str(self.defaults) + text
                 self.assertIn(required, source)
                 if required in text:
-                    self.assertLess(text.index(required), enable)
+                    self.assertGreater(text.index(required), enable)
         self.assertLess(text.index("Read current MGR dashboard settings"), text.index("Apply changed MGR dashboard settings"))
         self.assertLess(text.index("Read current dashboard audit settings"), text.index("Apply changed dashboard audit settings"))
-        self.assertLess(text.index("Apply changed dashboard audit settings"), enable)
 
     def test_certificate_is_generated_only_when_certificate_or_key_is_absent(self):
         certificate = self.dashboard_task("Read dashboard TLS certificate")
@@ -180,6 +189,10 @@ class CephDashboardTest(unittest.TestCase):
 
     def test_audit_failed_empty_and_false_reads_are_handled_and_read_back(self):
         read = self.dashboard_task("Read current dashboard audit settings")
+        readback_command = self.dashboard_task("Read back effective dashboard audit settings")["ansible.builtin.command"]
+        for command in [read["ansible.builtin.command"], readback_command]:
+            self.assertIn("item['get']", command)
+            self.assertNotIn("item.get", command)
         self.assertIs(read["failed_when"], False)
         apply = self.dashboard_task("Apply changed dashboard audit settings")
         desired = {"name": "log_payload", "set": "set-audit-api-log-payload", "value": False}
@@ -232,6 +245,112 @@ class CephDashboardTest(unittest.TestCase):
         ]:
             self.dashboard_task(name)
 
+    def test_password_is_generated_once_in_the_persistent_private_archive(self):
+        self.assertEqual(self.defaults.get("ceph_dashboard_admin_user"), "admin")
+        self.assertEqual(
+            self.defaults.get("ceph_dashboard_admin_password_file"),
+            "{{ h0me_cloud_private_root }}/credentials/ceph-dashboard-admin-password",
+        )
+        self.assertEqual(
+            self.defaults.get("ceph_dashboard_remote_admin_password_file"),
+            "{{ ceph_config_directory }}/ceph-dashboard-admin-password",
+        )
+
+        directory = self.credential_task("Create the private dashboard credentials directory")
+        self.assertEqual(directory["ansible.builtin.file"]["path"], "{{ ceph_dashboard_admin_password_file | dirname }}")
+        self.assertEqual(directory["ansible.builtin.file"]["mode"], "0700")
+        self.assertEqual(directory["delegate_to"], "localhost")
+        self.assertIs(directory["become"], False)
+        self.assertIs(directory.get("vars", {}).get("ansible_become"), False)
+
+        generate = self.credential_task("Generate and protect the dashboard admin password")
+        copy = generate["ansible.builtin.copy"]
+        self.assertEqual(copy["dest"], "{{ ceph_dashboard_admin_password_file }}")
+        self.assertEqual(copy["mode"], "0600")
+        self.assertIn("lookup('ansible.builtin.password', ceph_dashboard_admin_password_file, length=32)", copy["content"])
+        self.assertNotIn("'length=32'", copy["content"])
+        self.assertEqual(generate["delegate_to"], "localhost")
+        self.assertIs(generate["become"], False)
+        self.assertIs(generate.get("vars", {}).get("ansible_become"), False)
+        self.assertIs(generate["no_log"], True)
+
+        remote = self.credential_task("Copy the protected dashboard admin password to ceph-01")
+        self.assertEqual(remote["ansible.builtin.copy"]["src"], "{{ ceph_dashboard_admin_password_file }}")
+        self.assertEqual(remote["ansible.builtin.copy"]["dest"], "{{ ceph_dashboard_remote_admin_password_file }}")
+        self.assertEqual(remote["ansible.builtin.copy"]["owner"], "root")
+        self.assertEqual(remote["ansible.builtin.copy"]["group"], "root")
+        self.assertEqual(remote["ansible.builtin.copy"]["mode"], "0600")
+        self.assertIs(remote["no_log"], True)
+
+    def test_admin_is_created_only_when_absent_and_never_reset_on_read_errors(self):
+        show = self.credential_task("Read the dashboard admin account")
+        self.assertEqual(
+            show["ansible.builtin.command"],
+            "{{ ceph_cephadm_path }} shell -- ceph dashboard ac-user-show {{ ceph_dashboard_admin_user }}",
+        )
+        self.assertIs(show["changed_when"], False)
+        self.assertIs(show["failed_when"], False)
+        self.assertIs(show["no_log"], True)
+
+        create = self.credential_task("Create the dashboard admin account when absent")
+        self.assertEqual(
+            create["ansible.builtin.command"],
+            "{{ ceph_cephadm_path }} shell --mount {{ ceph_dashboard_remote_admin_password_file }}:{{ ceph_dashboard_remote_admin_password_file }} -- ceph dashboard set-login-credentials {{ ceph_dashboard_admin_user }} -i {{ ceph_dashboard_remote_admin_password_file }}",
+        )
+        self.assertIs(create["no_log"], True)
+        for name, account, expected in [
+            ("absent", {"rc": 1, "stdout": "", "stderr": "Error ENOENT: User 'admin' does not exist"}, "write"),
+            ("existing", {"rc": 0, "stdout": "{}", "stderr": ""}, "skip"),
+            ("read failure", {"rc": 2, "stdout": "", "stderr": "connection refused"}, "skip"),
+        ]:
+            with self.subTest(name=name):
+                self.assertEqual(self.render_condition(create["when"], ceph_dashboard_admin_account=account), expected)
+        self.assertLess(self.credentials_text.index("ac-user-show"), self.credentials_text.index("set-login-credentials"))
+        for prohibited in ["ac-user-set-password", "ac-user-update", "set-password"]:
+            self.assertNotIn(prohibited, self.credentials_text)
+
+    def test_password_precedes_enablement_and_account_is_finalized_after(self):
+        prepare = self.dashboard_task("Prepare protected dashboard credentials")
+        finalize = self.dashboard_task("Finalize protected dashboard credentials")
+        self.assertEqual(prepare["ansible.builtin.include_tasks"], "dashboard_credentials.yml")
+        self.assertEqual(finalize["ansible.builtin.include_tasks"], "dashboard_credentials.yml")
+        self.assertIs(prepare["vars"]["ceph_dashboard_credentials_prepare"], True)
+        self.assertIs(finalize["vars"]["ceph_dashboard_credentials_prepare"], False)
+        enable = self.dashboard_text.index("ceph mgr module enable dashboard")
+        self.assertLess(self.dashboard_text.index("Prepare protected dashboard credentials"), enable)
+        self.assertGreater(self.dashboard_text.index("Finalize protected dashboard credentials"), enable)
+        for name in [
+            "Create the private dashboard credentials directory",
+            "Generate and protect the dashboard admin password",
+            "Copy the protected dashboard admin password to ceph-01",
+        ]:
+            self.assertEqual(self.credential_task(name)["when"], "ceph_dashboard_credentials_prepare | bool")
+        for name in [
+            "Read the dashboard admin account",
+            "Create the dashboard admin account when absent",
+            "Read back the dashboard admin account",
+            "Require the dashboard admin account",
+        ]:
+            condition = self.credential_task(name)["when"]
+            self.assertIn("not ceph_dashboard_credentials_prepare | bool", condition if isinstance(condition, list) else [condition])
+
+        readback = self.credential_task("Read back the dashboard admin account")
+        self.assertIn("ac-user-show {{ ceph_dashboard_admin_user }}", readback["ansible.builtin.command"])
+        self.assertIs(readback["changed_when"], False)
+        self.assertIs(readback["no_log"], True)
+        require = self.credential_task("Require the dashboard admin account")
+        self.assertIn("ceph_dashboard_admin_account_readback.rc | int == 0", require["ansible.builtin.assert"]["that"])
+
+    def test_credentials_are_never_printed_or_copied_into_the_repository(self):
+        self.assertNotIn(str(ROOT), self.credentials_text)
+        for task in self.credentials:
+            command = str(task.get("ansible.builtin.command", ""))
+            for prohibited in ["cat ", "echo ", "printf ", "lookup('ansible.builtin.password'"]:
+                self.assertNotIn(prohibited, command)
+        source = str(self.defaults) + self.dashboard_text + self.credentials_text
+        for prohibited in ["ceph orch apply prometheus", "systemctl reboot", "shutdown", "firewall", "rbd ", "osd pool"]:
+            self.assertNotIn(prohibited, source)
+
     def test_no_unreviewed_listener_credentials_monitoring_or_destructive_operation(self):
         source = str(self.defaults) + self.dashboard_text
         for prohibited in [
@@ -239,7 +358,6 @@ class CephDashboardTest(unittest.TestCase):
             "192.168.1.",
             "set-login-credentials",
             "ac-user-",
-            "password",
             "ceph orch apply prometheus",
             "systemctl reboot",
             "shutdown",

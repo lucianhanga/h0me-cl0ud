@@ -40,6 +40,9 @@ ceph_observability_desired_settings:
 ceph_dashboard_enabled: false
 ceph_dashboard_address: 192.168.10.13
 ceph_dashboard_port: 8443
+ceph_dashboard_admin_user: admin
+ceph_dashboard_admin_password_file: "{{ h0me_cloud_private_root }}/credentials/ceph-dashboard-admin-password"
+ceph_dashboard_remote_admin_password_file: "{{ ceph_config_directory }}/ceph-dashboard-admin-password"
 ceph_dashboard_desired_settings:
   - name: server_addr
     value: "{{ ceph_dashboard_address }}"
