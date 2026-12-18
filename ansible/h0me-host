@@ -108,9 +108,10 @@ if action == "dashboard"
   host_vars = YAML.safe_load(File.read("inventory/host_vars/#{hostname}.yml"), aliases: true)
   dashboard_address = host_vars.dig("storage_vlans", 10)&.split("/", 2)&.first
   abort "No VLAN 10 dashboard address for #{hostname}" if dashboard_address.nil? || dashboard_address.empty?
+  alternate_hostname = (current_hosts & children.dig("ceph", "hosts").keys).find { |candidate| candidate != hostname }
   puts "Dashboard: https://localhost:8443"
   puts "Press Ctrl+C to close the tunnel."
-  puts "If the dashboard fails or returns standby HTTP 503, repeat with another current Ceph host, for example: h0me-host dashboard ceph-02"
+  puts "If the dashboard fails or returns standby HTTP 503, repeat with another current Ceph host, for example: h0me-host dashboard #{alternate_hostname}"
   $stdout.flush
   exec "ssh", "-N", "-i", key_path,
     "-o", "BatchMode=yes",
@@ -119,7 +120,7 @@ if action == "dashboard"
     "-o", "StrictHostKeyChecking=yes",
     "-o", "ServerAliveInterval=5",
     "-o", "ServerAliveCountMax=2",
-    "-L", "8443:#{dashboard_address}:8443",
+    "-L", "127.0.0.1:8443:#{dashboard_address}:8443",
     "cloudadmin@#{address}"
 end
 

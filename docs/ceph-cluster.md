@@ -133,9 +133,9 @@ A standby MGR is configured with `standby_behaviour=error` and HTTP **503**, rat
 ./h0me-host dashboard ceph-03
 ```
 
-Use read-only Ceph status to identify the active manager when the administrative control host is available; never force a manager transition to make a selected endpoint work. The exact dashboard destinations are `192.168.10.13:8443` for ceph-01, `192.168.10.14:8443` for ceph-02, and `192.168.10.15:8443` for ceph-03. The wrapper uses strict SSH host-key checking and the configured private key, rejects non-Ceph/unknown/planned hosts, and changes neither routes nor trust.
+Use read-only Ceph status to identify the active manager when the administrative control host is available; never force a manager transition to make a selected endpoint work. The exact dashboard destinations are `192.168.10.13:8443` for ceph-01, `192.168.10.14:8443` for ceph-02, and `192.168.10.15:8443` for ceph-03. The wrapper binds the laptop listener to `127.0.0.1`, uses strict SSH host-key checking and the configured private key, rejects non-Ceph/unknown/planned hosts, and changes neither routes nor trust.
 
-The deployed topology, active-host HTTPS login, authenticated read-only health inspection, exact management listeners, current standby HTTP 503 responses, manual alternate-host tunnel selection, and zero-change applies were verified on 2026-12-18. Deliberate MGR/host failover was not tested; alternate-host recovery is manual and operator-visible, not transparent application failover. Non-GET management API auditing is enabled and payload logging is disabled.
+The deployed topology, active-host SSH forwarding and HTTPS login, authenticated read-only health inspection, exact management listeners, current standby HTTP 503 responses, and zero-change applies were verified on 2026-12-18. Wrapper tests with fake SSH cover alternate-host argument and endpoint selection; they do not establish a real alternate-host session or outage recovery. Deliberate MGR/host failover was not tested; alternate-host recovery is manual and operator-visible, not transparent application failover. Non-GET management API auditing is enabled and payload logging is disabled.
 
 ### Destructive disk initialization
 

@@ -49,7 +49,7 @@ class H0meHostDashboardTest < Minitest::Test
       "-o", "StrictHostKeyChecking=yes",
       "-o", "ServerAliveInterval=5",
       "-o", "ServerAliveCountMax=2",
-      "-L", "8443:192.168.10.13:8443",
+      "-L", "127.0.0.1:8443:192.168.10.13:8443",
       "cloudadmin@192.168.1.204"
     ], fake_ssh_arguments(stdout)
     assert_includes stdout, "https://localhost:8443"
@@ -71,9 +71,17 @@ class H0meHostDashboardTest < Minitest::Test
       "-o", "StrictHostKeyChecking=yes",
       "-o", "ServerAliveInterval=5",
       "-o", "ServerAliveCountMax=2",
-      "-L", "8443:192.168.10.14:8443",
+      "-L", "127.0.0.1:8443:192.168.10.14:8443",
       "cloudadmin@192.168.1.205"
     ], fake_ssh_arguments(stdout)
+  end
+
+  def test_explicit_ceph02_suggests_ceph01_instead_of_itself
+    stdout, stderr, status = run_wrapper("dashboard", "ceph-02")
+
+    assert status.success?, stderr
+    assert_includes stdout, "h0me-host dashboard ceph-01"
+    refute_includes stdout, "h0me-host dashboard ceph-02"
   end
 
   def test_rejects_management_unknown_and_planned_names_before_ssh
