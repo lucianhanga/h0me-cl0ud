@@ -61,6 +61,11 @@ class CephDashboardTest(unittest.TestCase):
                 self.assertIn('availability_zone=~"$availability_zone"', target["expr"])
                 self.assertIn("time() - timestamp(up{job=", target["expr"])
 
+    def test_pool_capacity_displays_pool_names(self):
+        panel = next(panel for panel in self.dashboard["panels"] if panel["title"] == "Pool capacity")
+        self.assertEqual(panel["options"]["textMode"], "value_and_name")
+        self.assertEqual(panel["targets"][0]["legendFormat"], "{{name}}")
+
     def test_dashboard_is_provisioned_and_audited(self):
         tasks = (ROOT / "ansible/roles/grafana/tasks/main.yml").read_text()
         audit = (ROOT / "ansible/roles/grafana/tasks/audit.yml").read_text()
