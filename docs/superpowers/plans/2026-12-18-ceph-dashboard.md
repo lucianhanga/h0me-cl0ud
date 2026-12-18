@@ -180,7 +180,7 @@ Add the private credentials directory to idempotent bootstrap. Generate the pass
 
 - [ ] **Step 4: Apply and verify HTTPS access**
 
-Run focused tests and `ansible-playbook playbooks/ceph.yml --limit ceph-01 --private-key ~/.ssh/h0me_cloud_admin`. Require exact management listeners, no OOB listener, valid TLS using the generated public certificate as the verification bundle, a working admin login, and no logged credential. Repeat the apply and require zero changes.
+Run focused tests and `ansible-playbook playbooks/ceph.yml --limit ceph-01 --private-key ~/.ssh/h0me_cloud_admin`. Use a direct OpenSSH local forward for this pre-wrapper check. Require exact management listeners, no OOB listener, valid TLS using the generated public certificate as the verification bundle, a working admin login, and no logged credential. Repeat the apply and require zero changes.
 
 - [ ] **Step 5: Commit**
 
