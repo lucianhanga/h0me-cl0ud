@@ -52,6 +52,7 @@ class UpsAlertTest(unittest.TestCase):
             "host-alerts.test.yml",
             "backup-alerts.test.yml",
             "ups-alerts.test.yml",
+            "ceph-alerts.test.yml",
         ])
         playbook = yaml.safe_load((ROOT / "ansible" / "playbooks" / "ups.yml").read_text())
         prometheus_play = next(play for play in playbook if play.get("name") == "Evaluate UPS power alerts on management hosts")

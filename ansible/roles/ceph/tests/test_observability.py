@@ -18,12 +18,13 @@ class CephObservabilityTest(unittest.TestCase):
 
     def test_exporter_is_disabled_by_default_and_opted_in_only_on_ceph01(self):
         self.assertIs(self.defaults.get("ceph_observability_enabled"), False)
-        self.assertEqual(self.defaults.get("ceph_observability_port"), 9283)
+        self.assertNotIn("ceph_observability_port", self.defaults)
         self.assertEqual(self.defaults.get("ceph_observability_scrape_interval"), 15)
 
         host = yaml.safe_load((ROOT / "ansible/inventory/host_vars/ceph-01.yml").read_text())
         self.assertIs(host.get("ceph_observability_enabled"), True)
         self.assertEqual(host.get("ceph_observability_address"), "192.168.10.13")
+        self.assertEqual(host.get("ceph_observability_port"), 9283)
 
         include = next((task for task in self.main if task.get("name") == "Configure Ceph MGR metrics"), {})
         self.assertEqual(include.get("ansible.builtin.include_tasks"), "observability.yml")
@@ -46,6 +47,25 @@ class CephObservabilityTest(unittest.TestCase):
         self.assertIn("ceph mgr module disable prometheus", text)
         self.assertIn("ceph_observability_restart | bool", text)
         self.assertIn("Require the effective MGR metrics settings", text)
+
+    def test_zipped_settings_use_desired_values_and_normalize_numbers(self):
+        apply_task = next(task for task in self.observability if task.get("name") == "Apply changed MGR Prometheus settings")
+        apply_condition = apply_task["when"]
+        self.assertIn("item[1].value", apply_condition)
+        self.assertIn("item[0].stdout", apply_condition)
+        self.assertIn("is number", apply_condition)
+        self.assertIn("| float", apply_condition)
+        self.assertNotIn("item.value", apply_condition)
+        self.assertIn("item[1].name", apply_task["ansible.builtin.command"])
+        self.assertIn("item[1].value", apply_task["ansible.builtin.command"])
+
+        readback_task = next(task for task in self.observability if task.get("name") == "Require the effective MGR metrics settings")
+        readback_condition = readback_task["ansible.builtin.assert"]["that"][0]
+        self.assertIn("item[1].value", readback_condition)
+        self.assertIn("item[0].stdout", readback_condition)
+        self.assertIn("is number", readback_condition)
+        self.assertIn("| float", readback_condition)
+        self.assertNotIn("ceph_observability_effective_settings.results[item.0]", readback_condition)
 
     def test_no_duplicate_monitoring_or_host_restart_is_used(self):
         for prohibited in ["--skip-dashboard", "module enable dashboard", "ceph orch apply prometheus", "systemctl reboot", "shutdown"]:

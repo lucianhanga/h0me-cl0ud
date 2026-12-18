@@ -20,7 +20,7 @@ class CephDashboardTest(unittest.TestCase):
 
     def test_dashboard_covers_health_quorum_osds_capacity_latency_and_recovery(self):
         expected = {
-            "Cluster health errors",
+            "Cluster health",
             "MON quorum",
             "OSDs up",
             "OSDs in",
@@ -29,8 +29,8 @@ class CephDashboardTest(unittest.TestCase):
             "Raw capacity",
             "Raw used",
             "Pool capacity",
-            "OSD read latency",
-            "OSD write latency",
+            "OSD apply latency",
+            "OSD commit latency",
             "Recovering PGs",
             "Health check history",
         }
@@ -38,6 +38,11 @@ class CephDashboardTest(unittest.TestCase):
         self.assertEqual(titles, expected)
 
         serialized = json.dumps(self.dashboard)
+        for unsupported in ["ceph_osd_out", "ceph_osd_op_r_latency", "ceph_osd_op_w_latency"]:
+            self.assertNotIn(unsupported, serialized)
+        for variable in self.dashboard["templating"]["list"]:
+            self.assertIn("label_values(ceph_health_status,", variable["definition"])
+            self.assertIn("label_values(ceph_health_status,", variable["query"]["query"])
         for prohibited in ["serial_number", "keyring", "credential", "wwn", "mac_address"]:
             self.assertNotIn(prohibited, serialized.lower())
 

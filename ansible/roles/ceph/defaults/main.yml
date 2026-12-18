@@ -5,7 +5,6 @@ ceph_manage_pools: false
 ceph_control_plane_counts:
   mon: 1
   mgr: 1
-ceph_version: 20.2.5
 ceph_release_name: tentacle
 ceph_cephadm_url: "https://download.ceph.com/rpm-{{ ceph_release_name }}/el9/noarch/cephadm"
 ceph_cephadm_checksum: sha256:4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55
@@ -19,7 +18,6 @@ ceph_skip_dashboard: true
 ceph_skip_monitoring_stack: true
 ceph_observability_enabled: false
 ceph_observability_address: ""
-ceph_observability_port: 9283
 ceph_observability_scrape_interval: 15
 ceph_observability_desired_settings:
   - name: server_addr

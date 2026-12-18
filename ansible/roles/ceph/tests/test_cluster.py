@@ -11,8 +11,9 @@ ANSIBLE = ROOT / "ansible"
 
 class CephClusterConfigTest(unittest.TestCase):
     def test_release_and_image_are_pinned(self):
+        group_vars = yaml.safe_load((ANSIBLE / "inventory/group_vars/all.yml").read_text())
         defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
-        self.assertEqual(defaults["ceph_version"], "20.2.5")
+        self.assertEqual(group_vars["ceph_version"], "20.2.5")
         self.assertEqual(defaults["ceph_cephadm_checksum"], "sha256:4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55")
         self.assertEqual(
             defaults["ceph_image"],

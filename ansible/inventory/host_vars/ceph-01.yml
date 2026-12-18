@@ -16,6 +16,7 @@ ceph_osd_expected_cluster_osds: 3
 ceph_manage_pools: true
 ceph_observability_enabled: true
 ceph_observability_address: 192.168.10.13
+ceph_observability_port: 9283
 ceph_pools:
   - name: h0me-ssd
     device_class: ssd

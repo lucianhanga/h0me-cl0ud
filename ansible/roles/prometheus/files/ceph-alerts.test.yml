@@ -143,6 +143,7 @@ tests:
         exp_alerts:
           - exp_labels:
               hostname: ceph-01
+              job: ceph
               severity: critical
             exp_annotations:
               summary: "Ceph metrics are missing on ceph-01"
@@ -156,9 +157,9 @@ tests:
     interval: 1m
     input_series:
       - series: 'ceph_osd_metadata{job="ceph",hostname="ceph-01",ceph_daemon="osd.0",ceph_version="ceph version 20.2.5 squid stable"}'
-        values: '1 _x16 1 1'
+        values: '1 _x16 1x7'
       - series: 'ceph_osd_metadata{job="ceph",hostname="ceph-01",ceph_daemon="osd.0",ceph_version="ceph version 19.2.0 reef stable"}'
-        values: '_ 1x16 _ _'
+        values: '_ 1x16 _x7'
     alert_rule_test:
       - eval_time: 15m
         alertname: CephUnexpectedDaemonVersion
@@ -176,6 +177,6 @@ tests:
               summary: "Unexpected Ceph version on osd.0"
               description: "Ceph osd.0 is running ceph version 19.2.0 reef stable instead of the declared release for more than 15 minutes. Reconcile the daemon version during a reviewed maintenance window."
               dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
-      - eval_time: 17m
+      - eval_time: 23m
         alertname: CephUnexpectedDaemonVersion
         exp_alerts: []

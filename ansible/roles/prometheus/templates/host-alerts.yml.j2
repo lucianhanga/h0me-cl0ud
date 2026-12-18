@@ -240,7 +240,7 @@ groups:
           dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
 
       - alert: CephUnexpectedDaemonVersion
-        expr: ceph_osd_metadata{ceph_version!~".*{% endraw %}{{ hostvars['ceph-01']['ceph_version'] | replace('.', '[.]') }}{% raw %}.*"}
+        expr: ceph_osd_metadata{ceph_version!~".*{% endraw %}{{ ceph_version | replace('.', '[.]') }}{% raw %}.*"}
         for: 15m
         labels:
           severity: warning

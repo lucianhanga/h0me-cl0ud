@@ -50,6 +50,14 @@ class CephAlertTest(unittest.TestCase):
         for alert in ALERTS:
             self.assertIn(alert, audit)
 
+    def test_declared_version_is_shared_between_ceph_and_prometheus(self):
+        group_vars_path = ROOT / "ansible/inventory/group_vars/all.yml"
+        group_vars = yaml.safe_load(group_vars_path.read_text()) if group_vars_path.exists() else {}
+        defaults = yaml.safe_load((ROOT / "ansible/roles/ceph/defaults/main.yml").read_text())
+        self.assertEqual(group_vars.get("ceph_version"), "20.2.5")
+        self.assertNotIn("ceph_version", defaults)
+        self.assertIn("{{ ceph_version | replace('.', '[.]') }}", (PROMETHEUS / "templates/host-alerts.yml.j2").read_text())
+
     def test_default_suites_remain_enabled_and_ceph_is_opt_in(self):
         defaults = yaml.safe_load((PROMETHEUS / "defaults/main.yml").read_text())
         self.assertEqual(defaults["prometheus_test_files"], [

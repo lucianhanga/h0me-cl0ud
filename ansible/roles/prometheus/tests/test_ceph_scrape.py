@@ -1,6 +1,8 @@
 from pathlib import Path
 import unittest
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[4]
 ROLE = ROOT / "ansible/roles/prometheus"
@@ -20,6 +22,14 @@ class CephScrapeTest(unittest.TestCase):
         self.assertIn('role: ceph', self.template)
         self.assertIn('region: "{{ hostvars[\'ceph-01\'][\'region\'] }}"', self.template)
         self.assertIn('availability_zone: "{{ hostvars[\'ceph-01\'][\'availability_zone\'] }}"', self.template)
+
+    def test_cross_role_endpoints_are_inventory_shared(self):
+        shared = yaml.safe_load((ROOT / "ansible/inventory/group_vars/all.yml").read_text())
+        self.assertEqual(shared["node_exporter_port"], 9100)
+        self.assertEqual(shared["alertmanager_listen_address"], "127.0.0.1")
+        self.assertEqual(shared["alertmanager_port"], 9093)
+        self.assertEqual(shared["prometheus_listen_address"], "127.0.0.1")
+        self.assertEqual(shared["prometheus_port"], 9090)
 
     def test_audit_requires_one_healthy_ceph_target_without_changing_node_checks(self):
         self.assertIn("selectattr('labels.job', 'equalto', 'ceph')", self.audit)

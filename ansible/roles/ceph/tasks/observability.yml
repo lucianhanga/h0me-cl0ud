@@ -18,13 +18,13 @@
   loop: "{{ ceph_observability_desired_settings }}"
 
 - name: Apply changed MGR Prometheus settings
-  when: item.value | string != ceph_observability_current_settings.results[index].stdout | trim
-  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config set mgr mgr/prometheus/{{ item.name }} {{ item.value }}"
+  when: >-
+    (item[1].value is number and (item[1].value | float) != (item[0].stdout | trim | float)) or
+    (item[1].value is not number and (item[1].value | string) != (item[0].stdout | trim))
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config set mgr mgr/prometheus/{{ item[1].name }} {{ item[1].value }}"
   register: ceph_observability_settings
   changed_when: true
   loop: "{{ ceph_observability_current_settings.results | zip(ceph_observability_desired_settings) | list }}"
-  loop_control:
-    index_var: index
 
 - name: Record whether the MGR module needs a restart
   ansible.builtin.set_fact:
@@ -51,11 +51,11 @@
 - name: Require the effective MGR metrics settings
   ansible.builtin.assert:
     that:
-      - item.1.value | string == ceph_observability_effective_settings.results[item.0].stdout | trim
+      - >-
+        (item[1].value is number and (item[1].value | float) == (item[0].stdout | trim | float)) or
+        (item[1].value is not number and (item[1].value | string) == (item[0].stdout | trim))
     fail_msg: "The effective MGR Prometheus settings do not match the reviewed configuration"
   loop: "{{ ceph_observability_effective_settings.results | zip(ceph_observability_desired_settings) | list }}"
-  loop_control:
-    index_var: index
 
 - name: Read Ceph MGR metrics locally
   ansible.builtin.uri:
