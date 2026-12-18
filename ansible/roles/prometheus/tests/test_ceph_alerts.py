@@ -34,14 +34,24 @@ class CephAlertTest(unittest.TestCase):
         self.assertIn("ceph_version", template)
         self.assertIn("http://localhost:3000/d/h0me-ceph-health/ceph-health", template)
         self.assertNotIn("ceph_control_plane_counts.mon == 1", template)
+        self.assertNotIn("hostname: ceph-01", template)
 
-    def test_synthetic_tests_cover_pending_firing_recovery_and_missing_data(self):
+    def test_capacity_does_not_sum_duplicate_active_manager_samples(self):
+        template = (PROMETHEUS / "templates/host-alerts.yml.j2").read_text()
+        self.assertIn("max by (hostname,role,region,availability_zone) (ceph_cluster_total_used_raw_bytes)", template)
+        self.assertIn("max by (hostname,role,region,availability_zone) (ceph_cluster_total_bytes)", template)
+        self.assertNotIn("sum(ceph_cluster_total_used_raw_bytes)", template)
+        self.assertNotIn("sum(ceph_cluster_total_bytes)", template)
+
+    def test_synthetic_tests_cover_failover_and_total_core_health_loss(self):
         path = PROMETHEUS / "files/ceph-alerts.test.yml"
         tests = yaml.safe_load(path.read_text()) if path.exists() else {}
         names = {test["name"] for test in tests.get("tests", [])}
-        self.assertEqual(len(names), len(ALERTS) + 2)
+        self.assertEqual(len(names), len(ALERTS) + 4)
         self.assertIn("CephMetricsMissing detects an empty successful scrape", names)
         self.assertIn("Ceph telemetry freshness rejects failed and stale scrapes", names)
+        self.assertIn("Ceph manager failover keeps core metrics while identifying a failed target", names)
+        self.assertIn("CephMetricsMissing fires when no manager supplies core health", names)
         self.assertEqual(tests.get("evaluation_interval"), "15s")
         for name in names:
             self.assertTrue(name)
@@ -62,20 +72,40 @@ class CephAlertTest(unittest.TestCase):
         self.assertNotIn("ceph_version", defaults)
         self.assertIn("{{ ceph_version | replace('.', '[.]') }}", (PROMETHEUS / "templates/host-alerts.yml.j2").read_text())
 
-    def test_rules_render_only_for_enabled_current_ceph01(self):
+    def test_rules_render_once_for_any_enabled_current_manager(self):
         template = (PROMETHEUS / "templates/host-alerts.yml.j2").read_text()
-        for enabled, current, expected in [(True, True, 7), (False, True, 0), (True, False, 0)]:
-            with self.subTest(enabled=enabled, current=current):
+        hostvars = {
+            hostname: {
+                "ceph_observability_enabled": enabled,
+                "region": "de-muc-1",
+                "availability_zone": "de-muc-1a",
+            }
+            for hostname, enabled in {
+                "ceph-01": True,
+                "ceph-02": True,
+                "ceph-03": True,
+                "ceph-04": False,
+                "ceph-05": True,
+            }.items()
+        }
+        for current, planned, expected in [
+            (["ceph-01", "ceph-02", "ceph-03", "ceph-04"], ["ceph-05"], 7),
+            (["ceph-02"], ["ceph-05"], 7),
+            (["ceph-04"], ["ceph-05"], 0),
+        ]:
+            with self.subTest(current=current, planned=planned):
                 environment = Environment()
                 environment.filters["bool"] = lambda value: value
                 rendered = environment.from_string(template).render(
                     ceph_version="20.2.5",
-                    groups={"current": ["ceph-01"] if current else [], "management": [], "compute": []},
-                    hostvars={"ceph-01": {
-                        "ceph_observability_enabled": enabled,
-                        "region": "de-muc-1",
-                        "availability_zone": "de-muc-1a",
-                    }},
+                    groups={
+                        "current": current,
+                        "planned": planned,
+                        "ceph": list(hostvars),
+                        "management": [],
+                        "compute": [],
+                    },
+                    hostvars=hostvars,
                 )
                 self.assertEqual(rendered.count("- alert: Ceph"), expected)
                 yaml.safe_load(rendered)

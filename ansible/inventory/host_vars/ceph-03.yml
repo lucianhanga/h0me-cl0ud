@@ -10,6 +10,8 @@ storage_vlans:
 
 ceph_expected_default_route: "default via 192.168.1.1 dev wlp2s0"
 ceph_join_existing: true
+ceph_observability_enabled: true
+ceph_observability_address: 192.168.10.15
 ceph_osd_baseline_osds: 7
 ceph_osd_expected_cluster_osds: 9
 ceph_osd_smartctl_type: sat

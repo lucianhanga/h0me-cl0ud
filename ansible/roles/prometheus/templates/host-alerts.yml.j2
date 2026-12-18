@@ -169,7 +169,13 @@ groups:
           description: "The UPS on {{ $labels.hostname }} has reported RB for more than 15 minutes. Schedule battery inspection or replacement."
           dashboard_url: "http://localhost:3000/d/h0me-ups-health/ups-power-health"
 {% endraw %}
-{% if hostvars['ceph-01']['ceph_observability_enabled'] | bool and 'ceph-01' in groups['current'] %}
+{% set ceph_alert_hosts = [] %}
+{% for host in groups['ceph'] | default([]) | sort %}
+{% if host in groups['current'] and hostvars[host]['ceph_observability_enabled'] | default(false) | bool %}
+{% set _ = ceph_alert_hosts.append(host) %}
+{% endif %}
+{% endfor %}
+{% if ceph_alert_hosts | length > 0 %}
   - name: ceph-cluster
     rules:
 {% raw %}
@@ -178,10 +184,9 @@ groups:
         for: 1m
         labels:
           severity: warning
-          hostname: ceph-01
         annotations:
           summary: "Ceph health check {{ $labels.name }} is active"
-          description: "Ceph has reported a warning or error health check on ceph-01 for more than one minute. Inspect the active check and run ceph health detail from an administrative host."
+          description: "Ceph has reported a warning or error health check for more than one minute. Inspect the active check and run ceph health detail from an administrative host."
           dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
 
       - alert: CephMONQuorumLost
@@ -189,7 +194,6 @@ groups:
         for: 1m
         labels:
           severity: critical
-          hostname: ceph-01
         annotations:
           summary: "Ceph {{ $labels.ceph_daemon }} is outside quorum"
           description: "Ceph {{ $labels.ceph_daemon }} has reported quorum status zero for more than one minute. Check MON health and storage-network connectivity before changing the cluster."
@@ -200,18 +204,16 @@ groups:
         for: 5m
         labels:
           severity: critical
-          hostname: ceph-01
         annotations:
           summary: "Ceph {{ $labels.ceph_daemon }} is down"
           description: "Ceph {{ $labels.ceph_daemon }} has been down for more than five minutes. Check its host, disk, and OSD service; do not stop additional OSDs to test this alert."
           dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
 
       - alert: CephCapacityHigh
-        expr: sum(ceph_cluster_total_used_raw_bytes) / sum(ceph_cluster_total_bytes) > 0.8
+        expr: max by (hostname,role,region,availability_zone) (ceph_cluster_total_used_raw_bytes) / max by (hostname,role,region,availability_zone) (ceph_cluster_total_bytes) > 0.8
         for: 15m
         labels:
           severity: warning
-          hostname: ceph-01
         annotations:
           summary: "Ceph raw capacity exceeds 80%"
           description: "Raw Ceph capacity utilization has exceeded 80% for more than 15 minutes. Review pool growth and free capacity before adding data."
@@ -222,10 +224,9 @@ groups:
         for: 2m
         labels:
           severity: critical
-          hostname: ceph-01
         annotations:
-          summary: "Ceph MGR scraping is failing on ceph-01"
-          description: "Prometheus has been unable to scrape the Ceph MGR endpoint on ceph-01 for more than two minutes. Check the MGR module and management-VLAN endpoint; cluster telemetry is unavailable while this persists."
+          summary: "Ceph MGR scraping is failing on {{ $labels.hostname }}"
+          description: "Prometheus has been unable to scrape the Ceph MGR endpoint on {{ $labels.hostname }} for more than two minutes. Check that MGR's module and management-VLAN endpoint; another active manager can continue supplying cluster telemetry."
           dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
 
       - alert: CephMetricsMissing
@@ -233,10 +234,9 @@ groups:
         for: 5m
         labels:
           severity: critical
-          hostname: ceph-01
         annotations:
-          summary: "Ceph metrics are missing on ceph-01"
-          description: "Prometheus has had no Ceph scrape or core health series for more than five minutes. Check the ceph job and MGR module; ceph-01 provides no monitoring failover."
+          summary: "Ceph core health metrics are missing"
+          description: "No manager has supplied Ceph core health telemetry for more than five minutes. Check the ceph job and active MGR module."
           dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
 
       - alert: CephUnexpectedDaemonVersion
@@ -244,7 +244,6 @@ groups:
         for: 15m
         labels:
           severity: warning
-          hostname: ceph-01
         annotations:
           summary: "Unexpected Ceph version on {{ $labels.ceph_daemon }}"
           description: "Ceph {{ $labels.ceph_daemon }} is running {{ $labels.ceph_version }} instead of the declared release for more than 15 minutes. Reconcile the daemon version during a reviewed maintenance window."
