@@ -185,6 +185,14 @@ class MonitoringBackupTest(unittest.TestCase):
         self.assertNotEqual(self.run_backup("--verify-latest").returncode, 0)
         self.assertFalse((self.root / "escape").exists())
 
+    def test_metrics_output_is_writable_in_both_sandboxed_services(self):
+        templates = Path(__file__).resolve().parents[1] / "templates"
+        for name in ("h0me-monitoring-backup.service.j2", "h0me-monitoring-offsite.service.j2"):
+            with self.subTest(unit=name):
+                content = (templates / name).read_text()
+                self.assertIn("ProtectSystem=strict", content)
+                self.assertIn("ReadWritePaths={{ monitoring_backup_metrics_output | dirname }}", content)
+
 
 if __name__ == "__main__":
     unittest.main()
