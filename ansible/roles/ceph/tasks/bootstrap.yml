@@ -43,6 +43,7 @@
 - name: Apply desired Ceph settings
   when: item.value | string | lower != ceph_current_settings.results[setting_index].stdout | trim | lower
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph config set {{ item.who }} {{ item.name }} {{ item.value }}"
+  register: ceph_applied_settings
   changed_when: true
   loop: "{{ ceph_desired_settings }}"
   loop_control:

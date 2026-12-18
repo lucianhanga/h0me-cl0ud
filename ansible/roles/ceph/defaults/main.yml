@@ -60,6 +60,10 @@ ceph_desired_settings:
     get_who: mon
     name: osd_crush_chooseleaf_type
     value: "0"
+  - who: mgr
+    get_who: mgr
+    name: mgr_standby_modules
+    value: true
   - who: osd
     name: osd_memory_target_autotune
     value: "{{ ceph_osd_memory_autotune }}"
