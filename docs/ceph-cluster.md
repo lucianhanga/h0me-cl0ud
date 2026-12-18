@@ -2,13 +2,14 @@
 
 ## Current verified state
 
-Verified on 2026-12-17: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, one MON, one active MGR, and nine up/in OSDs. The cluster has approximately 5.0 TiB of aggregate raw OSD capacity. Its three pools are the internal `.mgr` pool plus the `h0me-ssd` and `h0me-hdd` workload pools; all 17 PGs were active+clean after reconciliation. The RBD application labels do not provide an RBD client, image, snapshot, or backup by themselves. CephFS, object gateway, dashboard, and duplicate monitoring stack remain undeployed.
+Verified on 2026-12-17: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, one MON, one active MGR, and nine up/in OSDs. The cluster has approximately 5.0 TiB of aggregate raw OSD capacity. Its three pools are the internal `.mgr` pool plus the `h0me-ssd` and `h0me-hdd` workload pools; all 17 PGs were active+clean after reconciliation. The RBD application labels do not provide an RBD client, image, snapshot, or backup by themselves. The MGR `prometheus` module supplies read-only metrics to the existing monitoring stack; CephFS, object gateway, Ceph dashboard, and duplicate cephadm monitoring stack remain undeployed.
 
 | Component | Current implementation |
 | --- | --- |
 | Control host | `ceph-01` only |
 | Registered hosts | `ceph-01` with `_admin`; `ceph-02` and `ceph-03` without `_admin` |
 | MON/MGR | One of each on `ceph-01`; no redundant quorum |
+| Metrics endpoint | MGR `prometheus` module at `192.168.10.13:9283`; read-only HTTP on management VLAN 10 |
 | Public/client network | `192.168.30.0/24`; MON `192.168.30.212`, ceph-02 `192.168.30.213`, ceph-03 `192.168.30.214` |
 | Cluster network | `192.168.40.0/24`; OSDs use `192.168.40.212`, `192.168.40.213`, and `192.168.40.214` |
 | Recovery/default route | Wi-Fi through `192.168.1.1`; not a Ceph data path |
@@ -70,8 +71,9 @@ The role:
 - delegates a read of ceph-01's **public** cephadm key and authorizes it on the joining host without copying any private key;
 - requires fresh `HEALTH_OK` and an unmanaged `osd.default` before joining;
 - adds a reviewed host through its declared VLAN 30 address only when absent, with no `_admin` label;
-- bootstraps only ceph-01 and only when its cluster configuration is absent; and
-- applies reviewed network, pool, placement, and memory settings only when their current values differ.
+- bootstraps only ceph-01 and only when its cluster configuration is absent;
+- applies reviewed network, pool, placement, and memory settings only when their current values differ; and
+- enables and verifies only the MGR `prometheus` module on ceph-01, with its reviewed management address, port, and scrape interval.
 
 Repeated applies reported zero changes after each expansion, including ceph-03 registration on 2026-12-17. No second cluster, second MON, standby MGR, or automatic OSD specification was created.
 
@@ -90,6 +92,21 @@ sudo /usr/local/sbin/cephadm shell -- ceph osd map h0me-hdd probe
 ```
 
 Expect `HEALTH_OK`, all three registered hosts, one MON, one active MGR, and nine up/in OSDs after ceph-03 disk initialization. `HEALTH_WARN` with missing/down OSDs, failed host checks, USB resets, or reduced capacity is not a healthy result. During an intentional PG change, wait for the declared count and return to `HEALTH_OK`; do not disable warnings to hide a real registration or placement problem.
+
+### Prometheus and Grafana observability
+
+Ceph observability uses the existing monitoring stack rather than the Ceph dashboard or a second cephadm-managed Prometheus/Grafana deployment. Only ceph-01 opts in with `ceph_observability_enabled: true`. Its MGR `prometheus` module listens on `192.168.10.13:9283` with a 15-second scrape interval. The endpoint is read-only HTTP on management VLAN 10, exposes no CephX keyring or administrative API, and has the same unauthenticated transport boundary as node exporter. Do not expose it to Wi-Fi/LAN administration or the internet.
+
+Apply the reviewed scopes in order:
+
+```bash
+ansible-playbook playbooks/ceph.yml --limit ceph-01 --private-key ~/.ssh/h0me_cloud_admin
+./h0me-host site mgmt-01
+```
+
+Prometheus on mgmt-01 scrapes the endpoint as its single `ceph` target with `honor_labels: true`. Open **Ceph health** at **http://localhost:3000/d/h0me-ceph-health/ceph-health** while `./h0me-host tunnel` is running. It covers overall health, MON quorum, OSD up/in/down/out counts, raw and pool capacity, per-OSD apply/commit latency, recovering PGs, and active health-check history. Seven synthetic-tested alerts cover degraded health, MON quorum loss, down OSDs, raw capacity above 80%, failed or missing Ceph scrapes, and unexpected OSD daemon versions. See [Bare-metal host monitoring](bare-metal-monitoring.md#alert-rules-and-delivery) for exact thresholds and timing.
+
+Only ceph-01 currently provides cluster-level telemetry. If that host or its MGR is down, no other host takes over metric collection: `CephScrapeFailing` or `CephMetricsMissing` reports the monitoring loss, while host-level telemetry fails independently. The documented one-MON/one-MGR layout does not itself trigger an alert. No RBD client, image, pool, failure-handling, OSD-stop, power, or destructive test is part of this integration.
 
 ### Destructive disk initialization
 
@@ -162,7 +179,7 @@ For a future host:
 
 One MON remains a single point of failure. With ceph-03 now registered and healthy, review three MONs, host failure domains, and pool size 3/min-size 2 as a separate migration with health gates and failure tests. Do not claim availability from logical host labels alone.
 
-RBD client integration (#96), Ceph observability (#97), and complete backup/recovery operations (#98) remain unfinished. The pool labels and placement probes do not complete those epics.
+RBD client integration (#96) and complete backup/recovery operations (#98) remain unfinished. Ceph observability (#97) supplies metrics, dashboards, and alerts but does not complete those workstreams. The pool labels and placement probes do not provide clients or recovery evidence.
 
 ## Lifecycle and recovery boundaries
 
