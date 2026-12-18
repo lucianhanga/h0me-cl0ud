@@ -255,7 +255,7 @@ On 2026-12-04, real Azure ciphertext readback and the isolated test passed. Cont
 
 ## Operational monitoring and viewing guide
 
-#62 adds event-driven health export through `/usr/local/sbin/h0me-monitoring-backup-metrics`. Both oneshot backup services invoke it after completion with `ExecStopPost`; collector failure is ignored by systemd so it cannot turn a successful backup into a failed one. Missing samples are detected separately. The collector atomically replaces `/var/lib/h0me-cl0ud/metrics/monitoring-backup.prom` in node exporter's existing textfile directory.
+#62 adds event-driven health export through `/usr/local/sbin/h0me-monitoring-backup-metrics`. Both oneshot backup services invoke it after completion with `ExecStopPost`; collector failure is ignored by systemd so it cannot turn a successful backup into a failed one. Missing samples are detected separately. The collector atomically replaces `/var/lib/h0me-cl0ud/metrics/monitoring-backup.prom` in node exporter's existing textfile directory. Both units retain `ProtectSystem=strict` and explicitly allow writes to the backup and metrics directories with `ReadWritePaths`; removing the metrics-directory permission would leave stale timestamps even when backups succeed.
 
 The only metric label is `scope="local"` or `scope="offsite"`; Prometheus adds the normal host/target labels. Samples contain no credential, object name, object path, checksum, or backup content.
 

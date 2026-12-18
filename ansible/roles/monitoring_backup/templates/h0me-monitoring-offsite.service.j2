@@ -18,6 +18,7 @@ PrivateDevices=true
 ProtectHome=true
 ProtectSystem=strict
 ReadWritePaths={{ monitoring_backup_directory }}
+ReadWritePaths={{ monitoring_backup_metrics_output | dirname }}
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
