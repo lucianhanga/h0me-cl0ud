@@ -135,6 +135,9 @@ class CephObjectStorageTest(unittest.TestCase):
         self.assertEqual(document["networks"], ["192.168.10.0/24"])
         spec = document["spec"]
         self.assertEqual(spec["rgw_frontend_port"], 9443)
+        self.assertEqual(spec["rgw_realm"], "default")
+        self.assertEqual(spec["rgw_zonegroup"], "default")
+        self.assertEqual(spec["rgw_zone"], "default")
         self.assertIs(spec["ssl"], True)
         self.assertIs(spec["only_bind_port_on_networks"], True)
         self.assertNotIn("rgw_frontend_http_port", spec)

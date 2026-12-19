@@ -9,6 +9,7 @@ placement:
 networks:
   - {{ ceph_object_storage_network }}
 spec:
+  rgw_realm: {{ ceph_object_storage_realm }}
   rgw_zonegroup: {{ ceph_object_storage_zonegroup }}
   rgw_zone: {{ ceph_object_storage_zone }}
   rgw_frontend_port: {{ ceph_object_storage_port }}
