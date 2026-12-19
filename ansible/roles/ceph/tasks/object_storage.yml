@@ -332,7 +332,10 @@
       no_log: true
 
     - name: Apply the RGW service specification
-      ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch apply -i {{ ceph_object_storage_remote_spec_file }}"
+      ansible.builtin.command: >-
+        {{ ceph_cephadm_path }} shell --mount
+        {{ ceph_object_storage_remote_spec_file }}:{{ ceph_object_storage_remote_spec_file }}
+        -- ceph orch apply -i {{ ceph_object_storage_remote_spec_file }}
       register: ceph_object_storage_service_apply
       changed_when: true
       no_log: true

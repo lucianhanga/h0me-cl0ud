@@ -169,6 +169,8 @@ class CephObjectStorageTest(unittest.TestCase):
         self.assertEqual(self.task("Protect the RGW TLS private key")["ansible.builtin.file"]["mode"], "0600")
         self.assertEqual(self.task("Write the protected RGW service specification")["ansible.builtin.template"]["mode"], "0600")
         self.assertIs(self.task("Write the protected RGW service specification").get("no_log"), True)
+        apply_command = self.task("Apply the RGW service specification")["ansible.builtin.command"]
+        self.assertIn("--mount {{ ceph_object_storage_remote_spec_file }}:{{ ceph_object_storage_remote_spec_file }}", apply_command)
         self.assertEqual(self.task("Remove the temporary RGW service specification")["ansible.builtin.file"]["state"], "absent")
 
     def test_converged_service_comparison_ignores_runtime_fields_but_detects_drift(self):
