@@ -14,7 +14,6 @@ spec:
   rgw_zone: {{ ceph_object_storage_zone }}
   rgw_frontend_port: {{ ceph_object_storage_port }}
   ssl: true
-  generate_cert: false
   only_bind_port_on_networks: true
   rgw_frontend_ssl_certificate: |
 {{ lookup("file", ceph_object_storage_tls_key_file) | indent(4, true) }}

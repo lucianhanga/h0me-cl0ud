@@ -126,6 +126,9 @@ class CephObjectStorageTest(unittest.TestCase):
         self.assertLess(self.tasks_text.index("radosgw-admin period update --commit"), self.tasks_text.index("Read the current RGW service specification"))
         for name in ["Create the default single-site RGW zonegroup", "Create the default single-site RGW zone", "Set the RGW zonegroup as master", "Set the RGW zone as master"]:
             self.assertIn("--master", self.task(name)["ansible.builtin.command"])
+        zone_master_condition = self.task("Set the RGW zone as master")["when"]
+        self.assertIn("master_zone", zone_master_condition)
+        self.assertIn("json_query('id')", zone_master_condition)
         for forbidden in ["PutBucketLifecycleConfiguration", "DeleteBucketLifecycle", "wildcard_enabled", "rgw_frontend_http_port"]:
             self.assertNotIn(forbidden, self.tasks_text)
         main = (ROLE / "tasks/main.yml").read_text()
@@ -189,6 +192,7 @@ class CephObjectStorageTest(unittest.TestCase):
         current = [copy.deepcopy(desired)]
         current[0]["status"] = {"running": 3}
         current[0]["spec"]["rgw_exit_timeout_secs"] = 120
+        current[0]["spec"].pop("generate_cert", None)
         self.assertEqual(validator.service_differences(current, desired), [])
 
         changed = copy.deepcopy(current)

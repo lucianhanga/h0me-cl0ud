@@ -131,7 +131,9 @@
   no_log: true
 
 - name: Set the RGW zone as master
-  when: not (ceph_object_storage_zone_current.stdout | from_json | json_query('is_master') | bool)
+  when: >-
+    ceph_object_storage_zonegroup_current.stdout | from_json | json_query('master_zone') !=
+    (ceph_object_storage_zone_current.stdout | from_json | json_query('id'))
   ansible.builtin.command: >-
     {{ ceph_cephadm_path }} shell -- radosgw-admin zone modify
     --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --rgw-zone {{ ceph_object_storage_zone }} --master
