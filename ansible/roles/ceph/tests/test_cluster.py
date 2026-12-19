@@ -364,6 +364,26 @@ class CephClusterConfigTest(unittest.TestCase):
             validator.require_safe_quota(declaration, 101)
         validator.require_safe_quota({"name": "h0me-ssd"}, 1024)
 
+    def test_disk_audit_is_exact_host_and_read_only(self):
+        path = ANSIBLE / "playbooks/ceph-disk-audit.yml"
+        self.assertTrue(path.exists())
+        text = path.read_text()
+        playbook = yaml.safe_load(text)
+        self.assertEqual(playbook[0]["hosts"], "ceph:&current")
+        self.assertIn("ansible_play_hosts | length == 1", text)
+        for expected in ["readlink -f", "smartctl", "--json=c -i -H -A", "lsblk", "ceph osd metadata --format json", "delegate_to: ceph-01"]:
+            self.assertIn(expected, text)
+        for forbidden in ["zap", "ceph-volume", "ceph orch apply", "reboot", "shutdown", "lvremove", "wipefs", "--test", "serial"]:
+            self.assertNotIn(forbidden, text)
+        def walk(tasks):
+            for task in tasks:
+                yield task
+                for block in ["block", "rescue", "always"]:
+                    yield from walk(task.get(block, []))
+        for task in walk(playbook[0]["tasks"]):
+            if "ansible.builtin.command" in task:
+                self.assertIs(task["changed_when"], False, task["name"])
+
     def test_routine_status_output_is_private(self):
         bootstrap = yaml.safe_load((ANSIBLE / "roles/ceph/tasks/bootstrap.yml").read_text())
         for name in ["Read Ceph cluster status", "Read the MON address map"]:
