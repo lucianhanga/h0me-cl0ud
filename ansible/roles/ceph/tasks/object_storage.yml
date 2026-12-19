@@ -73,7 +73,9 @@
 
 - name: Create the default single-site RGW zonegroup
   when: ceph_object_storage_zonegroup_initial.rc | int != 0
-  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin zonegroup create --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --default"
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- radosgw-admin zonegroup create
+    --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --master --default
   register: ceph_object_storage_zonegroup_create
   changed_when: true
   no_log: true
@@ -90,7 +92,7 @@
   ansible.builtin.command: >-
     {{ ceph_cephadm_path }} shell -- radosgw-admin zone create
     --rgw-zonegroup {{ ceph_object_storage_zonegroup }}
-    --rgw-zone {{ ceph_object_storage_zone }} --default
+    --rgw-zone {{ ceph_object_storage_zone }} --master --default
   register: ceph_object_storage_zone_create
   changed_when: true
   no_log: true
@@ -117,6 +119,24 @@
       {{ ceph_object_storage_zone_current.stdout | from_json |
          json_query('placement_pools') | default([]) |
          selectattr('key', 'equalto', ceph_object_storage_placement) | first | default({}) }}
+  no_log: true
+
+- name: Set the RGW zonegroup as master
+  when: not (ceph_object_storage_zonegroup_current.stdout | from_json | json_query('is_master') | bool)
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- radosgw-admin zonegroup modify
+    --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --master
+  register: ceph_object_storage_zonegroup_master
+  changed_when: true
+  no_log: true
+
+- name: Set the RGW zone as master
+  when: not (ceph_object_storage_zone_current.stdout | from_json | json_query('is_master') | bool)
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- radosgw-admin zone modify
+    --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --rgw-zone {{ ceph_object_storage_zone }} --master
+  register: ceph_object_storage_zone_master
+  changed_when: true
   no_log: true
 
 - name: Set the default RGW placement target
