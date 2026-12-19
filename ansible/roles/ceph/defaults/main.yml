@@ -2,6 +2,29 @@
 ceph_bootstrap: false
 ceph_join_existing: false
 ceph_manage_pools: false
+ceph_object_storage_enabled: false
+ceph_object_storage_hosts:
+  - ceph-01
+  - ceph-02
+  - ceph-03
+ceph_object_storage_service_id: h0me
+ceph_object_storage_zonegroup: default
+ceph_object_storage_zone: default
+ceph_object_storage_placement: default-placement
+ceph_object_storage_network: 192.168.10.0/24
+ceph_object_storage_port: 9443
+ceph_object_storage_hot_storage_class: STANDARD
+ceph_object_storage_cold_storage_class: STANDARD_IA
+ceph_object_storage_hot_pool: h0me-rgw-buckets-hot
+ceph_object_storage_cold_pool: h0me-rgw-buckets-cold
+ceph_object_storage_index_pool: h0me-rgw-buckets-index
+ceph_object_storage_non_ec_pool: h0me-rgw-buckets-non-ec
+ceph_object_storage_tls_key_file: "{{ h0me_cloud_private_root }}/credentials/ceph-rgw-tls.key"
+ceph_object_storage_tls_certificate_file: "{{ h0me_cloud_private_root }}/credentials/ceph-rgw-tls.crt"
+ceph_object_storage_credentials_file: "{{ h0me_cloud_private_root }}/credentials/ceph-rgw-h0me-lab-credentials.json"
+ceph_object_storage_user: h0me-lab
+ceph_object_storage_user_display_name: h0me-cl0ud laboratory object owner
+ceph_object_storage_remote_spec_file: /etc/ceph/rgw-h0me.yml
 ceph_control_plane_hosts:
   - ceph-01
   - ceph-02

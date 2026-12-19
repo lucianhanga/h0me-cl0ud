@@ -16,6 +16,26 @@ def require_integer(value, label):
     return value
 
 
+def require_safe_quota(declaration, stored_bytes):
+    if "quota_max_bytes" not in declaration:
+        return
+    desired = require_integer(declaration["quota_max_bytes"], "quota_max_bytes")
+    if desired < require_integer(stored_bytes, "stored_bytes"):
+        raise ValueError(f"quota for {declaration['name']} would be below current stored data")
+
+
+def validate_quota_changes(document):
+    usage = {
+        pool["name"]: pool.get("stats", {}).get("stored", 0)
+        for pool in document["usage"]["pools"]
+    }
+    for declaration in document["declarations"]:
+        if "quota_max_bytes" in declaration:
+            if declaration["name"] not in usage:
+                raise ValueError(f"missing usage for declared pool {declaration['name']}")
+            require_safe_quota(declaration, usage[declaration["name"]])
+
+
 def validate_rules(document):
     for declaration in document["declarations"]:
         rule = exactly_one(document["rules"], "rule_name", declaration["name"])
@@ -60,15 +80,25 @@ def validate(document, rules_only=False, structure_only=False):
             raise ValueError("pool has the wrong autoscaler mode")
         if set(pool.get("application_metadata", {})) != {declaration["application"]}:
             raise ValueError("pool has an incorrect application label")
+        if "quota_max_bytes" in declaration:
+            desired_quota = require_integer(declaration["quota_max_bytes"], "quota_max_bytes")
+            actual_quota = require_integer(pool.get("quota_max_bytes", 0), "pool quota_max_bytes")
+            if actual_quota != desired_quota:
+                raise ValueError(f"pool {declaration['name']} has the wrong quota_max_bytes")
 
 
 def main():
     rules_only = "--rules-only" in sys.argv
     structure_only = "--structure-only" in sys.argv
-    if rules_only and structure_only:
+    quota_changes_only = "--quota-changes-only" in sys.argv
+    if sum([rules_only, structure_only, quota_changes_only]) > 1:
         raise SystemExit("choose at most one validation mode")
     try:
-        validate(json.load(sys.stdin), rules_only=rules_only, structure_only=structure_only)
+        document = json.load(sys.stdin)
+        if quota_changes_only:
+            validate_quota_changes(document)
+        else:
+            validate(document, rules_only=rules_only, structure_only=structure_only)
     except (ValueError, KeyError, TypeError) as error:
         raise SystemExit(f"invalid Ceph rule or pool policy: {error}")
     print("validated Ceph rule/pool policy")

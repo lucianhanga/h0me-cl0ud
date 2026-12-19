@@ -15,6 +15,7 @@ ceph_dashboard_enabled: true
 ceph_osd_baseline_osds: 0
 ceph_osd_expected_cluster_osds: 3
 ceph_manage_pools: true
+ceph_object_storage_enabled: true
 ceph_observability_enabled: true
 ceph_observability_address: 192.168.10.13
 ceph_observability_port: 9283
@@ -33,6 +34,64 @@ ceph_pools:
     min_size: 1
     pg_autoscale_mode: "off"
     application: rbd
+  - name: .rgw.root
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rgw
+  - name: h0me-rgw-control
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rgw
+  - name: h0me-rgw-meta
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rgw
+  - name: h0me-rgw-log
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rgw
+  - name: h0me-rgw-buckets-index
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rgw
+  - name: h0me-rgw-buckets-non-ec
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rgw
+  - name: h0me-rgw-buckets-hot
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rgw
+    quota_max_bytes: 26843545600
+  - name: h0me-rgw-buckets-cold
+    device_class: hdd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rgw
+    quota_max_bytes: 268435456000
 ceph_osd_devices:
   - path: /dev/disk/by-path/pci-0000:00:15.0-usb-0:1.1:1.0-scsi-0:0:0:0
     expected_model: WDC WD10JFCX-68N6GN0

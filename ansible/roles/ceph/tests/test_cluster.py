@@ -180,10 +180,22 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertFalse(defaults["ceph_manage_pools"])
         self.assertTrue(ceph01["ceph_manage_pools"])
         self.assertFalse(ceph02.get("ceph_manage_pools", False))
+        common = {"pg_num": 8, "size": 2, "min_size": 1, "pg_autoscale_mode": "off"}
         self.assertEqual(ceph01["ceph_pools"], [
-            {"name": "h0me-ssd", "device_class": "ssd", "pg_num": 8, "size": 2, "min_size": 1, "pg_autoscale_mode": "off", "application": "rbd"},
-            {"name": "h0me-hdd", "device_class": "hdd", "pg_num": 8, "size": 2, "min_size": 1, "pg_autoscale_mode": "off", "application": "rbd"},
+            {"name": "h0me-ssd", "device_class": "ssd", **common, "application": "rbd"},
+            {"name": "h0me-hdd", "device_class": "hdd", **common, "application": "rbd"},
+            {"name": ".rgw.root", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-control", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-meta", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-log", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-buckets-index", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-buckets-non-ec", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-buckets-hot", "device_class": "ssd", **common, "application": "rgw", "quota_max_bytes": 26843545600},
+            {"name": "h0me-rgw-buckets-cold", "device_class": "hdd", **common, "application": "rgw", "quota_max_bytes": 268435456000},
         ])
+        self.assertFalse(defaults["ceph_object_storage_enabled"])
+        self.assertTrue(ceph01["ceph_object_storage_enabled"])
+        self.assertFalse(ceph02.get("ceph_object_storage_enabled", False))
 
         pools_path = ANSIBLE / "roles/ceph/tasks/pools.yml"
         self.assertTrue(pools_path.exists())
@@ -209,6 +221,10 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("ansible_become: false", pools)
         self.assertIn("Wait for each requested pool PG count", pools)
         self.assertNotIn("pgp_num", pools)
+        self.assertIn("ceph df --format json", pools)
+        self.assertIn("--quota-changes-only", pools)
+        self.assertLess(pools.index("--quota-changes-only"), pools.index("ceph osd pool set-quota"))
+        self.assertLess(pools.index("ceph df --format json"), pools.index("ceph osd pool set-quota"))
 
     def test_secure_cluster_join(self):
         defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
@@ -313,6 +329,40 @@ class CephClusterConfigTest(unittest.TestCase):
         correction = self.pool_policy_document()
         correction["pools"][0]["size"] = 3
         validator.validate(correction, structure_only=True)
+
+    def test_pool_validator_enforces_only_declared_quotas(self):
+        validator = self.load_pool_validator()
+        document = self.pool_policy_document()
+        document["declarations"][0]["quota_max_bytes"] = 100
+        document["pools"][0]["quota_max_bytes"] = 100
+        validator.validate(document)
+
+        for wrong_quota in [0, 99, 101]:
+            wrong = self.pool_policy_document()
+            wrong["declarations"][0]["quota_max_bytes"] = 100
+            wrong["pools"][0]["quota_max_bytes"] = wrong_quota
+            with self.subTest(wrong_quota=wrong_quota):
+                with self.assertRaises(ValueError):
+                    validator.validate(wrong)
+
+        missing = self.pool_policy_document()
+        missing["declarations"][0]["quota_max_bytes"] = 100
+        missing["pools"][0]["quota_max_bytes"] = 0
+        with self.assertRaises(ValueError):
+            validator.validate(missing)
+
+        undeclared = self.pool_policy_document()
+        undeclared["pools"][0]["quota_max_bytes"] = 0
+        validator.validate(undeclared)
+
+    def test_quota_reduction_cannot_shrink_below_stored_data(self):
+        validator = self.load_pool_validator()
+        declaration = {"name": "h0me-rgw-buckets-hot", "quota_max_bytes": 100}
+        validator.require_safe_quota(declaration, 99)
+        validator.require_safe_quota(declaration, 100)
+        with self.assertRaises(ValueError):
+            validator.require_safe_quota(declaration, 101)
+        validator.require_safe_quota({"name": "h0me-ssd"}, 1024)
 
     def test_routine_status_output_is_private(self):
         bootstrap = yaml.safe_load((ANSIBLE / "roles/ceph/tasks/bootstrap.yml").read_text())
