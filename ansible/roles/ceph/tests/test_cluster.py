@@ -54,9 +54,9 @@ class CephClusterConfigTest(unittest.TestCase):
         devices = variables["ceph_osd_devices"]
         self.assertEqual(len(devices), 3)
         expected = [
-            ("pci-0000:00:15.0-usb-0:1.1:1.0-scsi-0:0:0:0", "WDC WD10JFCX-68N6GN0", 1000204886016, "hdd"),
-            ("pci-0000:00:15.0-usb-0:1.2:1.0-scsi-0:0:0:0", "TOSHIBA MK5061GSY", 500107862016, "hdd"),
-            ("pci-0000:00:15.0-usb-0:1.4:1.0-scsi-0:0:0:0", "Samsung SSD 860 QVO 1TB", 1000204886016, "ssd"),
+            ("pci-0000:00:15.0-usb-0:5.1:1.0-scsi-0:0:0:0", "WDC WD10JFCX-68N6GN0", 1000204886016, "hdd"),
+            ("pci-0000:00:15.0-usb-0:5.2:1.0-scsi-0:0:0:0", "TOSHIBA MK5061GSY", 500107862016, "hdd"),
+            ("pci-0000:00:15.0-usb-0:5.4:1.0-scsi-0:0:0:0", "Samsung SSD 860 QVO 1TB", 1000204886016, "ssd"),
         ]
         for device, (path, model, size, device_class) in zip(devices, expected):
             self.assertEqual(device["path"], f"/dev/disk/by-path/{path}")
@@ -64,6 +64,7 @@ class CephClusterConfigTest(unittest.TestCase):
             self.assertEqual(device["expected_size"], size)
             self.assertEqual(device["expected_class"], device_class)
         self.assertNotIn("/dev/sda", str(devices))
+        self.assertEqual(variables["ceph_osd_smartctl_type"], "sat")
 
     def test_role_preserves_wifi_and_storage_routing(self):
         tasks = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
