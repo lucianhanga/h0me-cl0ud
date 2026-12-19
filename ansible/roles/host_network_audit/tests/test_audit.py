@@ -26,9 +26,9 @@ class OfflineNetworkAuditTest(unittest.TestCase):
         for forbidden in ["api_modify", "netplan apply", "networkctl reload", "networkctl reconfigure", "ip link set", "ip route add", "ip route del"]:
             self.assertNotIn(forbidden, content)
 
-    def test_offline_switch_default_route_is_explicit(self):
+    def test_switch_upstream_route_requirement_is_explicit(self):
         defaults = yaml.safe_load((ANSIBLE / "roles/routeros_switch/defaults/main.yml").read_text())
-        self.assertTrue(defaults["routeros_switch_require_offline"])
+        self.assertFalse(defaults["routeros_switch_require_offline"])
         tasks = (ANSIBLE / "roles/routeros_switch/tasks/audit.yml").read_text()
         self.assertIn("routeros_switch_require_offline", tasks)
         self.assertIn("0.0.0.0/0", tasks)

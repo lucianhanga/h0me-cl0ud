@@ -167,11 +167,11 @@ Physical interface names remain unchanged. Functional roles are recorded as comm
 | `ether17` | `ceph-01` | Assigned for storage networking |
 | `ether18` | `ceph-02` | Connected and validated for storage networking |
 | `ether19` | `ceph-03` | Connected and validated for storage networking |
-| `ether24` | FRITZ!Box uplink | Intentionally disconnected |
+| `ether24` | FRITZ!Box uplink | Connected and validated with static upstream |
 | `ether5`–`ether8`, `ether10`–`ether16`, `ether20`–`ether23` | Unassigned | Disabled until assigned |
 | `sfp-sfpplus1`, `sfp-sfpplus2` | Reserved for future capacity/topology work | No configuration performed |
 
-The host links on `ether2`, `ether9`, `ether17`, `ether18`, and `ether19` are connected and validated. `ether24` remains intentionally disconnected. Planned hosts must not be contacted.
+The host links on `ether2`, `ether9`, `ether17`, `ether18`, and `ether19` are connected and validated. `ether24` is connected to the FRITZ!Box and validated with the static upstream address `192.168.1.209/24`, gateway and DNS `192.168.1.1`. Planned hosts must not be contacted.
 
 ## Bootstrap outcome and deferred recovery work
 
@@ -191,7 +191,7 @@ Issue #37 introduces declarative switch management through `ansible/playbooks/sw
 | 40 | Storage cluster | `ether17`–`ether23` | None |
 | 50 | Compute migration | `ether9`–`ether16` | None |
 
-The management address is `192.168.10.2/24` on `vlan10`. The bridge CPU port (`bridge`) is a **tagged** VLAN 10 member, as required for a VLAN interface on a VLAN-filtering bridge; `ether24` is the untagged VLAN 10 management and FRITZ!Box upstream port. See [MikroTik bridge VLAN filtering](https://help.mikrotik.com/docs/spaces/ROS/pages/328068/Bridging+and+Switching#BridgeVLANFiltering). The independent OOB address `192.168.88.1/24` remains on physical `ether1`, which is removed from the VLAN bridge. The factory DHCP client and server are disabled. `ether3`–`ether8`, `ether10`–`ether16`, and `ether20`–`ether23` are disabled pending future assignments. Both SFP+ interfaces are also disabled.
+The management address is `192.168.10.2/24` on `vlan10`, with the secondary static upstream address `192.168.1.209/24` on the same interface rather than directly on the bridge-slave `ether24`. The default gateway and DNS server are `192.168.1.1`. The bridge CPU port (`bridge`) is a **tagged** VLAN 10 member, as required for a VLAN interface on a VLAN-filtering bridge; `ether24` is the untagged VLAN 10 management and FRITZ!Box upstream port. See [MikroTik bridge VLAN filtering](https://help.mikrotik.com/docs/spaces/ROS/pages/328068/Bridging+and+Switching#BridgeVLANFiltering). The independent OOB address `192.168.88.1/24` remains on physical `ether1`, which is removed from the VLAN bridge. The factory DHCP client and server are disabled. `ether3`–`ether8`, `ether10`–`ether16`, and `ether20`–`ether23` are disabled pending future assignments. Both SFP+ interfaces are also disabled.
 
 The role defaults to `routeros_switch_enable_vlan_filtering: false`. Filtering is enabled only with an explicit variable after recovery approval. Preparatory and enabled runs must both be idempotent, and read-back assertions run only after real applies so check mode never mistakes current state for simulated future state.
 
@@ -199,7 +199,7 @@ The current validated configuration has bridge VLAN filtering enabled. `ether1` 
 
 ## Validated host integration
 
-The current hosts were configured through separate role branches and retain their Wi-Fi default routes for internet and recovery. The switch has no internet upstream while the FRITZ!Box is disconnected.
+The current hosts were configured through separate role branches and retain their Wi-Fi default routes for internet and recovery. The switch uses its static FRITZ!Box upstream for gateway and DNS reachability.
 
 | Host | Switch port | Wired assignments |
 | --- | --- | --- |
@@ -219,7 +219,7 @@ Validation completed:
 - `cmp-01` has no `enp1s0.40` interface, and RouterOS restricts VLAN 40 to `ether17`–`ether23`.
 - All hosts retain their Wi-Fi addresses and default routes.
 
-Issue #87 moved VLAN 10 from the home-LAN subnet to dedicated `192.168.10.0/24` after the overlapping Wi-Fi and wired connected routes caused ARP and OOB failures. Do not repeat that overlap: each host's Wi-Fi/OOB and wired management paths must use different subnets. The new assignments do not change the Wi-Fi address ledger or require FRITZ!Box address reservations. Internet and FRITZ!Box routing remain separate future gateway work.
+Issue #87 moved VLAN 10 from the home-LAN subnet to dedicated `192.168.10.0/24` after the overlapping Wi-Fi and wired connected routes caused ARP and OOB failures. Do not repeat that overlap: each host's Wi-Fi/OOB and wired management paths must use different subnets. The new assignments do not change the Wi-Fi address ledger or require FRITZ!Box address reservations. The FRITZ!Box upstream was validated on 2026-12-19: `ether24` reports `link-ok` at 1 Gbps full-duplex, the switch reaches `192.168.1.1` and `1.1.1.1` with zero packet loss, resolves `example.com`, and accepts verified management access on `192.168.1.209`. Repeated upstream applies report zero changes.
 
 ## Complete IP, network, and VLAN summary
 
@@ -246,7 +246,7 @@ Issue #87 moved VLAN 10 from the home-LAN subnet to dedicated `192.168.10.0/24` 
 | `ceph-02` | `ether18` | `192.168.1.205/24` | VLAN 10: `192.168.10.14/24`; VLAN 30: `192.168.30.213/24`; VLAN 40: `192.168.40.213/24` |
 | `ceph-03` | `ether19` | `192.168.1.207/24` | VLAN 10: `192.168.10.15/24`; VLAN 30: `192.168.30.214/24`; VLAN 40: `192.168.40.214/24` |
 
-All host default routes remain on Wi-Fi. The wired role subnets have no default gateway in this increment. The switch's FRITZ!Box upstream is disconnected, and no wired VLAN receives internet access implicitly.
+All host default routes remain on Wi-Fi. The wired role subnets have no default gateway in this increment. Only the switch has a configured FRITZ!Box upstream; no wired host VLAN receives internet access implicitly.
 
 ## Repeatable offline validation
 
