@@ -8,6 +8,7 @@ ceph_object_storage_hosts:
   - ceph-02
   - ceph-03
 ceph_object_storage_service_id: h0me
+ceph_object_storage_realm: default
 ceph_object_storage_zonegroup: default
 ceph_object_storage_zone: default
 ceph_object_storage_placement: default-placement

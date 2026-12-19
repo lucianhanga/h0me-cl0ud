@@ -101,6 +101,10 @@ class CephObjectStorageTest(unittest.TestCase):
                     validator.validate(document)
 
     def test_placement_precedes_service_and_no_owner_lifecycle_is_managed(self):
+        self.assertIn("radosgw-admin realm get-default", self.tasks_text)
+        self.assertIn("radosgw-admin realm create --rgw-realm {{ ceph_object_storage_realm }} --default", self.tasks_text)
+        self.assertEqual(self.defaults["ceph_object_storage_realm"], "default")
+        self.assertLess(self.tasks_text.index("radosgw-admin realm create"), self.tasks_text.index("radosgw-admin zonegroup create"))
         self.assertIn("radosgw-admin zonegroup get", self.tasks_text)
         self.assertIn("radosgw-admin zone get", self.tasks_text)
         self.assertIn("zonegroup placement", self.tasks_text)
@@ -108,7 +112,7 @@ class CephObjectStorageTest(unittest.TestCase):
         self.assertIn("validate_rgw_placement.py", self.tasks_text)
         self.assertLess(self.tasks_text.index("zone placement"), self.tasks_text.index("ceph orch apply"))
         self.assertLess(self.tasks_text.index("validate_rgw_placement.py"), self.tasks_text.index("ceph orch apply"))
-        for forbidden in ["PutBucketLifecycleConfiguration", "DeleteBucketLifecycle", "wildcard_enabled", "rgw_frontend_http_port", "realm create", "period update"]:
+        for forbidden in ["PutBucketLifecycleConfiguration", "DeleteBucketLifecycle", "wildcard_enabled", "rgw_frontend_http_port", "period update"]:
             self.assertNotIn(forbidden, self.tasks_text)
         main = (ROLE / "tasks/main.yml").read_text()
         self.assertIn("include_tasks: object_storage.yml", main)

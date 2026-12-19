@@ -25,6 +25,20 @@
       - "declared_rgw_pools | difference(existing_pool_names) | length == 0"
       - "'default.rgw.buckets.data' not in existing_pool_names"
 
+- name: Read the default local RGW realm
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin realm get-default"
+  register: ceph_object_storage_realm_initial
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Create the default local RGW realm
+  when: ceph_object_storage_realm_initial.stdout | trim == ''
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin realm create --rgw-realm {{ ceph_object_storage_realm }} --default"
+  register: ceph_object_storage_realm_create
+  changed_when: true
+  no_log: true
+
 - name: Read the default RGW zonegroup
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin zonegroup get --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --format json"
   register: ceph_object_storage_zonegroup_initial
