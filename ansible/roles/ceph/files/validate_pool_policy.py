@@ -53,14 +53,14 @@ def validate_rules(document):
             raise ValueError("CRUSH rule must end with emit")
 
 
-def validate_pool_structure(document):
+def validate_pool_structure(document, check_rule=True):
     rules = {rule["rule_name"]: rule for rule in document["rules"]}
     for declaration in document["declarations"]:
         pool = exactly_one(document["pools"], "pool_name", declaration["name"])
         if pool.get("type") != 1:
             raise ValueError("pool is not replicated")
         rule_id = require_integer(rules[declaration["name"]].get("rule_id"), "rule_id")
-        if require_integer(pool.get("crush_rule"), "crush_rule") != rule_id:
+        if check_rule and require_integer(pool.get("crush_rule"), "crush_rule") != rule_id:
             raise ValueError("pool is not linked to its declared CRUSH rule")
         yield pool
 
@@ -69,7 +69,7 @@ def validate(document, rules_only=False, structure_only=False):
     validate_rules(document)
     if rules_only:
         return
-    for pool in validate_pool_structure(document):
+    for pool in validate_pool_structure(document, check_rule=not structure_only):
         if structure_only:
             continue
         declaration = exactly_one(document["declarations"], "name", pool["pool_name"])

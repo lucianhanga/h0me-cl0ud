@@ -330,6 +330,12 @@ class CephClusterConfigTest(unittest.TestCase):
         correction["pools"][0]["size"] = 3
         validator.validate(correction, structure_only=True)
 
+        wrong_rule = self.pool_policy_document()
+        wrong_rule["pools"][0]["crush_rule"] = 99
+        validator.validate(wrong_rule, structure_only=True)
+        with self.assertRaises(ValueError):
+            validator.validate(wrong_rule)
+
     def test_pool_validator_enforces_only_declared_quotas(self):
         validator = self.load_pool_validator()
         document = self.pool_policy_document()
