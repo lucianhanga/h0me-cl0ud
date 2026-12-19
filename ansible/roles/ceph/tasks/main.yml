@@ -136,6 +136,13 @@
     - not ansible_check_mode
   ansible.builtin.include_tasks: pools.yml
 
+- name: Configure Ceph object storage
+  when:
+    - ceph_object_storage_enabled | bool
+    - inventory_hostname == "ceph-01"
+    - not ansible_check_mode
+  ansible.builtin.include_tasks: object_storage.yml
+
 - name: Configure Ceph MGR metrics
   ansible.builtin.include_tasks: observability.yml
   when:

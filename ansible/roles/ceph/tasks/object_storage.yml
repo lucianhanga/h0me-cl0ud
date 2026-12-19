@@ -1,0 +1,343 @@
+---
+- name: Read Ceph health before object storage
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph status --format json"
+  register: ceph_object_storage_initial_status
+  changed_when: false
+  no_log: true
+
+- name: Require a healthy cluster before object storage
+  ansible.builtin.assert:
+    that:
+      - "ceph_object_storage_initial_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK'"
+      - "(ceph_object_storage_hosts | sort) == (groups['ceph'] | intersect(groups['current']) | sort)"
+
+- name: Read pools before RGW placement
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph osd pool ls detail --format json"
+  register: ceph_object_storage_existing_pools
+  changed_when: false
+
+- name: Require every declared RGW pool before placement
+  vars:
+    declared_rgw_pools: "{{ ceph_pools | selectattr('application', 'equalto', 'rgw') | map(attribute='name') | sort }}"
+    existing_pool_names: "{{ ceph_object_storage_existing_pools.stdout | from_json | map(attribute='pool_name') | list }}"
+  ansible.builtin.assert:
+    that:
+      - "declared_rgw_pools | difference(existing_pool_names) | length == 0"
+      - "'default.rgw.buckets.data' not in existing_pool_names"
+
+- name: Read the default RGW zonegroup
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin zonegroup get --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --format json"
+  register: ceph_object_storage_zonegroup_initial
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Create the default single-site RGW zonegroup
+  when: ceph_object_storage_zonegroup_initial.rc | int != 0
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin zonegroup create --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --default"
+  register: ceph_object_storage_zonegroup_create
+  changed_when: true
+  no_log: true
+
+- name: Read the default RGW zone
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin zone get --rgw-zone {{ ceph_object_storage_zone }} --format json"
+  register: ceph_object_storage_zone_initial
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Create the default single-site RGW zone
+  when: ceph_object_storage_zone_initial.rc | int != 0
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- radosgw-admin zone create
+    --rgw-zonegroup {{ ceph_object_storage_zonegroup }}
+    --rgw-zone {{ ceph_object_storage_zone }} --default
+  register: ceph_object_storage_zone_create
+  changed_when: true
+  no_log: true
+
+- name: Read the current RGW zonegroup
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin zonegroup get --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --format json"
+  register: ceph_object_storage_zonegroup_current
+  changed_when: false
+  no_log: true
+
+- name: Read the current RGW zone
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin zone get --rgw-zone {{ ceph_object_storage_zone }} --format json"
+  register: ceph_object_storage_zone_current
+  changed_when: false
+  no_log: true
+
+- name: Resolve the current RGW placement targets
+  ansible.builtin.set_fact:
+    ceph_object_storage_zonegroup_target: >-
+      {{ ceph_object_storage_zonegroup_current.stdout | from_json |
+         json_query('placement_targets') | default([]) |
+         selectattr('name', 'equalto', ceph_object_storage_placement) | first | default({}) }}
+    ceph_object_storage_zone_target: >-
+      {{ ceph_object_storage_zone_current.stdout | from_json |
+         json_query('placement_pools') | default([]) |
+         selectattr('key', 'equalto', ceph_object_storage_placement) | first | default({}) }}
+  no_log: true
+
+- name: Set the default RGW placement target
+  when: "ceph_object_storage_zonegroup_current.stdout | from_json | json_query('default_placement') != ceph_object_storage_placement"
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- radosgw-admin zonegroup placement default
+    --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --placement-id {{ ceph_object_storage_placement }}
+  register: ceph_object_storage_default_placement
+  changed_when: true
+  no_log: true
+
+- name: Add the cold storage class to the RGW zonegroup
+  when: ceph_object_storage_cold_storage_class not in ceph_object_storage_zonegroup_target.get('storage_classes', [])
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- radosgw-admin zonegroup placement add
+    --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --placement-id {{ ceph_object_storage_placement }}
+    --storage-class {{ ceph_object_storage_cold_storage_class }}
+  register: ceph_object_storage_zonegroup_cold
+  changed_when: true
+  no_log: true
+
+- name: Add the default hot RGW placement when absent
+  when: ceph_object_storage_zone_target.get('val', {}) | length == 0
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- radosgw-admin zone placement add
+    --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --rgw-zone {{ ceph_object_storage_zone }}
+    --placement-id {{ ceph_object_storage_placement }} --index-pool {{ ceph_object_storage_index_pool }}
+    --data-pool {{ ceph_object_storage_hot_pool }} --data-extra-pool {{ ceph_object_storage_non_ec_pool }}
+  register: ceph_object_storage_zone_hot_add
+  changed_when: true
+  no_log: true
+
+- name: Correct the default hot RGW placement when present
+  when:
+    - ceph_object_storage_zone_target.get('val', {}) | length > 0
+    - >-
+      ceph_object_storage_zone_target.val.index_pool != ceph_object_storage_index_pool or
+      ceph_object_storage_zone_target.val.data_extra_pool != ceph_object_storage_non_ec_pool or
+      ceph_object_storage_zone_target.val.storage_classes[ceph_object_storage_hot_storage_class].data_pool | default('') != ceph_object_storage_hot_pool
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- radosgw-admin zone placement modify
+    --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --rgw-zone {{ ceph_object_storage_zone }}
+    --placement-id {{ ceph_object_storage_placement }} --storage-class {{ ceph_object_storage_hot_storage_class }}
+    --index-pool {{ ceph_object_storage_index_pool }} --data-pool {{ ceph_object_storage_hot_pool }}
+    --data-extra-pool {{ ceph_object_storage_non_ec_pool }}
+  register: ceph_object_storage_zone_hot_modify
+  changed_when: true
+  no_log: true
+
+- name: Add the cold RGW data pool when absent
+  when: ceph_object_storage_cold_storage_class not in ceph_object_storage_zone_target.get('val', {}).get('storage_classes', {})
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- radosgw-admin zone placement add
+    --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --rgw-zone {{ ceph_object_storage_zone }}
+    --placement-id {{ ceph_object_storage_placement }} --storage-class {{ ceph_object_storage_cold_storage_class }}
+    --data-pool {{ ceph_object_storage_cold_pool }}
+  register: ceph_object_storage_zone_cold_add
+  changed_when: true
+  no_log: true
+
+- name: Correct the cold RGW data pool when present
+  when:
+    - ceph_object_storage_cold_storage_class in ceph_object_storage_zone_target.get('val', {}).get('storage_classes', {})
+    - "ceph_object_storage_zone_target.val.storage_classes[ceph_object_storage_cold_storage_class].data_pool != ceph_object_storage_cold_pool"
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- radosgw-admin zone placement modify
+    --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --rgw-zone {{ ceph_object_storage_zone }}
+    --placement-id {{ ceph_object_storage_placement }} --storage-class {{ ceph_object_storage_cold_storage_class }}
+    --data-pool {{ ceph_object_storage_cold_pool }}
+  register: ceph_object_storage_zone_cold_modify
+  changed_when: true
+  no_log: true
+
+- name: Record whether RGW placement changed
+  ansible.builtin.set_fact:
+    ceph_object_storage_placement_changed: >-
+      {{ [ceph_object_storage_default_placement, ceph_object_storage_zonegroup_cold,
+          ceph_object_storage_zone_hot_add, ceph_object_storage_zone_hot_modify,
+          ceph_object_storage_zone_cold_add, ceph_object_storage_zone_cold_modify] |
+         selectattr('changed', 'defined') | selectattr('changed', 'equalto', true) | list | length > 0 }}
+
+- name: Read back the effective RGW zonegroup
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin zonegroup get --rgw-zonegroup {{ ceph_object_storage_zonegroup }} --format json"
+  register: ceph_object_storage_zonegroup_final
+  changed_when: false
+  no_log: true
+
+- name: Read back the effective RGW zone
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin zone get --rgw-zone {{ ceph_object_storage_zone }} --format json"
+  register: ceph_object_storage_zone_final
+  changed_when: false
+  no_log: true
+
+- name: Require exact effective RGW placement
+  vars:
+    ansible_become: false
+    placement_document:
+      zonegroup: "{{ ceph_object_storage_zonegroup_final.stdout | from_json }}"
+      zone: "{{ ceph_object_storage_zone_final.stdout | from_json }}"
+  ansible.builtin.command:
+    cmd: "{{ role_path }}/files/validate_rgw_placement.py"
+    stdin: "{{ placement_document | to_json }}"
+    stdin_add_newline: false
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  no_log: true
+
+- name: Create the local RGW credentials directory
+  ansible.builtin.file:
+    path: "{{ ceph_object_storage_tls_key_file | dirname }}"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+  become: false
+
+- name: Read local RGW TLS private key
+  ansible.builtin.stat:
+    path: "{{ ceph_object_storage_tls_key_file }}"
+  register: ceph_object_storage_tls_key_stat
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Read local RGW TLS certificate
+  ansible.builtin.stat:
+    path: "{{ ceph_object_storage_tls_certificate_file }}"
+  register: ceph_object_storage_tls_certificate_stat
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Require a complete RGW TLS keypair or a completely absent pair
+  ansible.builtin.assert:
+    that:
+      - "ceph_object_storage_tls_key_stat.stat.exists == ceph_object_storage_tls_certificate_stat.stat.exists"
+
+- name: Generate the RGW TLS keypair
+  when:
+    - not ceph_object_storage_tls_key_stat.stat.exists
+    - not ceph_object_storage_tls_certificate_stat.stat.exists
+  ansible.builtin.command: >-
+    openssl req -x509 -newkey rsa:3072 -sha256 -days 3650 -nodes
+    -subj /CN=h0me-rgw
+    -addext "subjectAltName=DNS:localhost,IP:127.0.0.1{%- for host in ceph_object_storage_hosts -%}
+    ,IP:{{ hostvars[host]['storage_vlans'][10] | split('/') | first }}{%- endfor %}"
+    -keyout {{ ceph_object_storage_tls_key_file }}
+    -out {{ ceph_object_storage_tls_certificate_file }}
+  delegate_to: localhost
+  become: false
+  changed_when: true
+  no_log: true
+
+- name: Protect the RGW TLS private key
+  ansible.builtin.file:
+    path: "{{ ceph_object_storage_tls_key_file }}"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Verify the RGW certificate remains valid
+  ansible.builtin.command: "openssl x509 -checkend 0 -noout -in {{ ceph_object_storage_tls_certificate_file }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: Read the current RGW service specification
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch ls --service_name rgw.{{ ceph_object_storage_service_id }} --format json"
+  register: ceph_object_storage_current_service
+  changed_when: false
+  no_log: true
+
+- name: Compare the effective and desired RGW service specifications
+  vars:
+    ansible_become: false
+    service_document:
+      current: "{{ ceph_object_storage_current_service.stdout | from_json }}"
+      desired: "{{ lookup('ansible.builtin.template', 'rgw-service.yml.j2') | from_yaml }}"
+  ansible.builtin.command:
+    cmd: "{{ role_path }}/files/validate_rgw_placement.py --service-diff"
+    stdin: "{{ service_document | to_json }}"
+    stdin_add_newline: false
+  register: ceph_object_storage_service_diff
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  failed_when: ceph_object_storage_service_diff.rc | int not in [0, 2]
+  no_log: true
+
+- name: Write and apply the protected RGW service specification
+  when: ceph_object_storage_service_diff.rc | int == 2
+  block:
+    - name: Write the protected RGW service specification
+      ansible.builtin.template:
+        src: rgw-service.yml.j2
+        dest: "{{ ceph_object_storage_remote_spec_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Apply the RGW service specification
+      ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch apply -i {{ ceph_object_storage_remote_spec_file }}"
+      register: ceph_object_storage_service_apply
+      changed_when: true
+      no_log: true
+  always:
+    - name: Remove the temporary RGW service specification
+      ansible.builtin.file:
+        path: "{{ ceph_object_storage_remote_spec_file }}"
+        state: absent
+
+- name: Restart only RGW after a placement change
+  when: ceph_object_storage_placement_changed | bool
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch restart rgw.{{ ceph_object_storage_service_id }}"
+  register: ceph_object_storage_restart
+  changed_when: true
+  no_log: true
+
+- name: Wait for the exact running RGW daemon set
+  vars:
+    service_name: "rgw.{{ ceph_object_storage_service_id }}"
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch ps --daemon-type rgw --format json"
+  register: ceph_object_storage_daemons
+  changed_when: false
+  until: >-
+    (ceph_object_storage_daemons.stdout | from_json |
+     selectattr('service_name', 'equalto', service_name) | list | length == ceph_object_storage_hosts | length) and
+    (ceph_object_storage_daemons.stdout | from_json |
+     selectattr('service_name', 'equalto', service_name) | map(attribute='hostname') | sort == ceph_object_storage_hosts | sort) and
+    (ceph_object_storage_daemons.stdout | from_json |
+     selectattr('service_name', 'equalto', service_name) | map(attribute='status_desc') | unique | list == ['running'])
+  retries: 60
+  delay: 5
+
+- name: Require exact management-only RGW listeners
+  vars:
+    service_name: "rgw.{{ ceph_object_storage_service_id }}"
+  ansible.builtin.assert:
+    that:
+      - "item.ip == (hostvars[item.hostname]['storage_vlans'][10] | split('/') | first)"
+      - "item.ports == [ceph_object_storage_port]"
+  loop: "{{ ceph_object_storage_daemons.stdout | from_json | selectattr('service_name', 'equalto', service_name) | list }}"
+
+- name: Read pools after RGW startup
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph osd pool ls detail --format json"
+  register: ceph_object_storage_final_pools
+  changed_when: false
+
+- name: Reject an undeclared default RGW data pool
+  ansible.builtin.assert:
+    that:
+      - "'default.rgw.buckets.data' not in (ceph_object_storage_final_pools.stdout | from_json | map(attribute='pool_name') | list)"
+
+- name: Require Ceph health after object storage
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph status --format json"
+  register: ceph_object_storage_final_status
+  changed_when: false
+  no_log: true
+  until: "ceph_object_storage_final_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK'"
+  retries: 30
+  delay: 5
