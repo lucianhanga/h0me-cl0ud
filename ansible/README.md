@@ -143,7 +143,7 @@ export H0ME_ANSIBLE_PASSWORD
 ansible-playbook playbooks/network-audit.yml --private-key ~/.ssh/h0me_cloud_admin
 ```
 
-The audit targets only current hosts and `sw-01`. It checks exact host addresses and Wi-Fi default routes, management and storage-client connectivity, unauthorized-interface absence, RouterOS VLAN/port state, OOB, and the absence of a switch internet default route. It makes no changes. See [Offline wired-network validation](../docs/network-validation.md) for results, offline constraints, and the reason interface-bound cross-subnet pings are not valid proof of VLAN isolation.
+The audit targets only current hosts and `sw-01`. It checks exact host addresses and Wi-Fi default routes, management and storage-client connectivity, unauthorized-interface absence, RouterOS VLAN/port state, and OOB. The switch now has a static FRITZ!Box upstream at `192.168.1.209/24` with gateway and DNS `192.168.1.1`, configured idempotently through `switch-upstream.yml` over API-SSL. The focused apply requires the pinned collection and a forwarded API tunnel through `cmp-01`; see [Wired-network and upstream validation](../docs/network-validation.md). Host wired subnets still receive no implicit default gateway.
 
 ## Switch backup and recovery
 

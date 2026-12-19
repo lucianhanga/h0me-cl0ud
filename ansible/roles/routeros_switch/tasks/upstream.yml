@@ -1,0 +1,108 @@
+---
+- name: Read current IP addresses
+  vars:
+    routeros_switch_upstream_api: &routeros_switch_upstream_api
+      hostname: 127.0.0.1
+      port: 18729
+      username: "{{ routeros_api_username }}"
+      password: "{{ routeros_api_password }}"
+      tls: true
+      validate_certs: true
+      validate_cert_hostname: false
+      ca_path: "{{ routeros_api_ca_path }}"
+  community.routeros.api_info:
+    <<: *routeros_switch_upstream_api
+    path: ip address
+  register: routeros_switch_upstream_addresses
+  changed_when: false
+
+- name: Assign the static FRITZ!Box address on the management VLAN
+  community.routeros.api_modify:
+    <<: *routeros_switch_upstream_api
+    path: ip address
+    data:
+      - address: "{{ routeros_switch_upstream_address }}"
+        interface: "{{ routeros_switch_management_vlan_name }}"
+  when: routeros_switch_upstream_address not in routeros_switch_upstream_addresses.result | map(attribute='address') | list
+  changed_when: true
+
+- name: Read current routes
+  community.routeros.api_info:
+    <<: *routeros_switch_upstream_api
+    path: ip route
+    include_dynamic: true
+  register: routeros_switch_upstream_routes
+  changed_when: false
+
+- name: Reject an unexpected existing default gateway
+  ansible.builtin.assert:
+    that:
+      - >-
+        routeros_switch_upstream_routes.result | selectattr('dst-address', 'equalto', '0.0.0.0/0') |
+        map(attribute='gateway', default='') | list in [[], [routeros_switch_upstream_gateway]]
+    fail_msg: "An existing default route uses a different gateway; review it instead of adding another."
+
+- name: Add the FRITZ!Box default route when absent
+  community.routeros.api_modify:
+    <<: *routeros_switch_upstream_api
+    path: ip route
+    data:
+      - dst-address: 0.0.0.0/0
+        gateway: "{{ routeros_switch_upstream_gateway }}"
+  when: routeros_switch_upstream_routes.result | selectattr('dst-address', 'equalto', '0.0.0.0/0') | list | length == 0
+  changed_when: true
+
+- name: Read the DNS configuration
+  community.routeros.api_info:
+    <<: *routeros_switch_upstream_api
+    path: ip dns
+  register: routeros_switch_upstream_dns
+  changed_when: false
+
+- name: Configure the FRITZ!Box as the DNS server
+  community.routeros.api_modify:
+    <<: *routeros_switch_upstream_api
+    path: ip dns
+    data:
+      - servers: "{{ routeros_switch_upstream_dns_servers | join(',') }}"
+  when: routeros_switch_upstream_dns.result | map(attribute='servers', default='') | list != [routeros_switch_upstream_dns_servers | join(',')]
+  changed_when: true
+
+- name: Read back upstream addresses
+  community.routeros.api_info:
+    <<: *routeros_switch_upstream_api
+    path: ip address
+  register: routeros_switch_upstream_verified_addresses
+  changed_when: false
+
+- name: Read back the default route
+  community.routeros.api_info:
+    <<: *routeros_switch_upstream_api
+    path: ip route
+    include_dynamic: true
+  register: routeros_switch_upstream_verified_route
+  changed_when: false
+
+- name: Read back the DNS configuration
+  community.routeros.api_info:
+    <<: *routeros_switch_upstream_api
+    path: ip dns
+  register: routeros_switch_upstream_verified_dns
+  changed_when: false
+
+- name: Require static upstream, gateway, DNS, management, and OOB state
+  ansible.builtin.assert:
+    that:
+      - >-
+        routeros_switch_upstream_verified_addresses.result | selectattr('address', 'equalto', routeros_switch_upstream_address) |
+        selectattr('interface', 'equalto', routeros_switch_management_vlan_name) | list | length == 1
+      - >-
+        routeros_switch_upstream_verified_route.result | selectattr('dst-address', 'equalto', '0.0.0.0/0') |
+        map(attribute='gateway') | list == [routeros_switch_upstream_gateway]
+      - routeros_switch_upstream_verified_dns.result | map(attribute='servers') | list == [routeros_switch_upstream_dns_servers | join(',')]
+      - >-
+        routeros_switch_upstream_verified_addresses.result | selectattr('address', 'equalto', '192.168.10.2/24') |
+        selectattr('interface', 'equalto', routeros_switch_management_vlan_name) | list | length == 1
+      - >-
+        routeros_switch_upstream_verified_addresses.result | selectattr('address', 'equalto', '192.168.88.1/24') |
+        selectattr('interface', 'equalto', 'ether1') | list | length == 1
