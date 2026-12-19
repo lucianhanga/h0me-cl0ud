@@ -1,0 +1,21 @@
+---
+service_type: rgw
+service_id: {{ ceph_object_storage_service_id }}
+service_name: rgw.{{ ceph_object_storage_service_id }}
+placement:
+  hosts:
+{% for host in ceph_object_storage_hosts %}
+    - {{ host }}
+{% endfor %}
+networks:
+  - {{ ceph_object_storage_network }}
+spec:
+  rgw_realm: {{ ceph_object_storage_realm }}
+  rgw_zonegroup: {{ ceph_object_storage_zonegroup }}
+  rgw_zone: {{ ceph_object_storage_zone }}
+  rgw_frontend_port: {{ ceph_object_storage_port }}
+  ssl: true
+  only_bind_port_on_networks: true
+  rgw_frontend_ssl_certificate: |
+{{ lookup("file", ceph_object_storage_tls_key_file) | indent(4, true) }}
+{{ lookup("file", ceph_object_storage_tls_certificate_file) | indent(4, true) }}

@@ -34,6 +34,13 @@ class CephDashboardTest(unittest.TestCase):
             "OSD commit latency",
             "Recovering PGs",
             "Health check history",
+            "RGW daemon inventory",
+            "Hot object pool stored",
+            "Cold object pool stored",
+            "Hot object pool quota",
+            "Cold object pool quota",
+            "Hot object quota used",
+            "Cold object quota used",
         }
         titles = {panel["title"] for panel in self.dashboard.get("panels", [])}
         self.assertEqual(titles, expected)

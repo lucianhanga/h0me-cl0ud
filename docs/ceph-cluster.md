@@ -2,7 +2,7 @@
 
 ## Current verified state
 
-Verified on 2026-12-18: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, three MONs in quorum, three MGRs (one active and two standbys), and nine up/in OSDs. The cluster has approximately 5.0 TiB of aggregate raw OSD capacity. Its three pools are the internal `.mgr` pool plus the `h0me-ssd` and `h0me-hdd` workload pools; all 17 PGs were active+clean after reconciliation. The RBD application labels do not provide an RBD client, image, snapshot, or backup by themselves. The MGR `prometheus` modules supply read-only metrics to the existing monitoring stack, and the native Ceph dashboard provides a separate SSH-forwarded management interface. CephFS, object gateway, and the duplicate cephadm monitoring stack remain undeployed.
+Verified on 2026-12-19: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, three MONs in quorum, three MGRs (one active and two standbys), nine up/in OSDs, and three RGW object gateways. The cluster has approximately 5.0 TiB of aggregate raw OSD capacity. Its 14 pools include the internal `.mgr` pool, the `h0me-ssd` and `h0me-hdd` RBD pools, and dedicated RGW data/metadata pools; all 105 PGs were active+clean after reconciliation. The RBD application labels do not provide an RBD client, image, snapshot, or backup by themselves. The MGR `prometheus` modules supply read-only metrics to the existing monitoring stack, and the native Ceph dashboard provides a separate SSH-forwarded management interface. CephFS and the duplicate cephadm monitoring stack remain undeployed.
 
 | Component | Current implementation |
 | --- | --- |
@@ -11,6 +11,7 @@ Verified on 2026-12-18: `ceph-01`, `ceph-02`, and `ceph-03` are registered in on
 | MON/MGR | One MON and one MGR on each current Ceph host; three MONs in quorum and one active/two standby MGRs |
 | Metrics endpoints | MGR `prometheus` modules at `192.168.10.13:9283`, `192.168.10.14:9283`, and `192.168.10.15:9283`; read-only HTTP on management VLAN 10 |
 | Dashboard endpoints | Native HTTPS dashboard at `192.168.10.13:8443`, `192.168.10.14:8443`, and `192.168.10.15:8443`; SSH-forwarded access only |
+| Object endpoints | RGW HTTPS at `192.168.10.13:9443`, `192.168.10.14:9443`, and `192.168.10.15:9443`; SSH-forwarded path-style S3 access only |
 | Public/client network | `192.168.30.0/24`; MON `192.168.30.212`, ceph-02 `192.168.30.213`, ceph-03 `192.168.30.214` |
 | Cluster network | `192.168.40.0/24`; OSDs use `192.168.40.212`, `192.168.40.213`, and `192.168.40.214` |
 | Recovery/default route | Wi-Fi through `192.168.1.1`; not a Ceph data or dashboard-listener path |
@@ -45,6 +46,63 @@ Ceph's `create-replicated ... default host CLASS` command creates the class-spec
 
 This is a constrained learning deployment. ceph-01 and ceph-02 external OSDs share ASMedia enclosures/hubs using USB 2 high-speed (480 Mb/s); ceph-03's two HDDs share a USB 3 enclosure path negotiated at 5 Gb/s. Three MONs provide quorum across the current hosts, but host failure domains do not remove shared host/USB dependencies, pool size 2/min-size 1 remains a lab choice, and Ceph replication is not a backup. OSD memory autotuning is disabled and the target remains 2 GiB per OSD; this target is not a hard memory limit or proof of compliance with hardware guidance. At the seven-OSD verification on 2026-12-16, ceph-02 reported approximately 7.5 GiB total RAM and 4 GiB swap, with 6.7 GiB available memory.
 
+## S3-compatible object storage
+
+Three cephadm-managed RGW daemons serve the same default single-site realm/zone on the current Ceph hosts. They listen only on their management-VLAN addresses at TCP `9443`, with no HTTP, Wi-Fi/OOB, wildcard, ingress, or public listener. Objects use path-style S3 URLs and one of two storage classes:
+
+| User-facing tier | S3 storage class | Dedicated data pool | CRUSH class | Logical quota |
+| --- | --- | --- | --- | ---: |
+| Hot | `STANDARD` | `h0me-rgw-buckets-hot` | SSD | 25 GiB |
+| Cold | `STANDARD_IA` | `h0me-rgw-buckets-cold` | HDD | 250 GiB |
+
+![Object owner using a verified SSH tunnel to three RGW daemons, with hot STANDARD SSD and cold STANDARD_IA HDD pools, existing monitoring, and optional owner lifecycle rules.](images/ceph-object-storage.svg)
+
+New objects default to hot `STANDARD`. An owner selects cold storage explicitly with the S3 storage-class request header or equivalent SDK setting. An existing object can be moved deliberately with an S3 copy/replace operation selecting the other class.
+
+**Objects do not transition or expire by default.** Ansible manages RGW infrastructure, not owner lifecycle policies. A bucket owner may use the S3 lifecycle API to create rules for a whole bucket or for objects selected by prefix/tags. Tags select matching rules; tagging alone does not transition anything. Without an owner-created rule, the object stays in its current tier. Lifecycle rules are bucket configuration, not independent policies embedded in each object.
+
+The quotas cap logical stored bytes and are not physical reservations. At size 2, full hot/cold quotas correspond to approximately 50 GiB raw SSD and 500 GiB raw HDD plus metadata/overhead. Other pools on the same classes share that physical capacity. Adding a host or disk never raises these quotas or changes RGW placement automatically. Review current class usage, recovery headroom, and failure domains before changing a quota; a reduction below current stored bytes is refused.
+
+Pool declarations cover the dedicated hot/cold/index/non-EC and support pools, `.rgw.root`, and the Tentacle runtime `default.rgw.control`, `default.rgw.meta`, and `default.rgw.log` pools. All use size 2/min-size 1, host failure domains, eight PGs, autoscaler off, and the `rgw` application label. Existing RBD pool policy and contents are not changed by object-storage reconciliation.
+
+### Apply and inspect object storage
+
+From `ansible/`:
+
+```bash
+./h0me-ceph apply-object-storage
+./h0me-ceph status
+./h0me-ceph pools
+./h0me-ceph disks ceph-01
+```
+
+The apply action runs only the reviewed `ceph.yml` scope on ceph-01. The other commands are read-only. `disks` accepts one current Ceph host and verifies physical-port identity, exact model/capacity, SMART health, unmounted device state, and OSD mapping without starting self-tests. It offers no disk initialization, zap, or arbitrary Ceph command. Use the separately approved `ceph-osds.yml` process for destructive disk work.
+
+### Connect an S3 client
+
+Start a tunnel to a current Ceph host:
+
+```bash
+./h0me-ceph object-tunnel ceph-01
+```
+
+Keep it open and use **https://localhost:9443**. The wrapper prints the public CA-bundle path and an alternate-host command. If the selected host fails, stop the tunnel and repeat manually with `ceph-02` or `ceph-03`; active connections are not preserved, and alternate-host failure has not been tested.
+
+The self-signed server certificate includes `localhost`, `127.0.0.1`, and all three management addresses as SANs. Configure the S3 client to trust `~/private/h0me-cl0ud/credentials/ceph-rgw-tls.crt`; do not disable TLS verification. The initial owner is `h0me-lab`, with its RGW-generated keys in `~/private/h0me-cl0ud/credentials/ceph-rgw-h0me-lab-credentials.json`. The directory is mode 0700 and secret files are mode 0600. Do not print or commit the private key or access/secret keys, and do not put them in `.env`.
+
+With the tunnel running, the repository's acceptance client uses curl's SigV4 implementation without adding an AWS SDK dependency:
+
+```bash
+python3 ../script/ceph-s3-acceptance.py \
+  --endpoint https://localhost:9443 \
+  --credentials ~/private/h0me-cl0ud/credentials/ceph-rgw-h0me-lab-credentials.json \
+  --cacert ~/private/h0me-cl0ud/credentials/ceph-rgw-tls.crt
+```
+
+It creates a unique private bucket, writes and reads hot/cold objects, verifies storage classes and listing, confirms that a fresh bucket has no lifecycle configuration, sets/reads/deletes a disabled owner rule, and cleans up its objects and bucket. It never enables a timed transition.
+
+Verified on 2026-12-19: three RGWs ran on the exact management endpoints, real signed S3 acceptance and cleanup passed, and a repeated apply reported **zero changes** with identical certificate and credential checksums. Timed lifecycle execution, host/RGW failure, and transparent tunnel failover remain untested.
+
 ## Ansible operations
 
 Run commands from `ansible/` on the development machine. Playbooks target only inventory hosts that are both `ceph` and `current`; planned hosts are never selected.
@@ -74,6 +132,7 @@ The role:
 - adds a reviewed host through its declared VLAN 30 address only when absent, with no `_admin` label;
 - bootstraps only ceph-01 and only when its cluster configuration is absent;
 - applies reviewed network, pool, control-plane placement, and memory settings only when their current values differ;
+- configures the local RGW realm/zone, hot/cold placement, quotas, TLS, three explicit RGW daemons, and the protected initial object owner without managing bucket lifecycle configuration;
 - requires the explicit three-host MON/MGR placement, three MONs in quorum, and one active/two standby MGRs before continuing;
 - configures and verifies the MGR `prometheus` module on all three current Ceph hosts with per-daemon management addresses, port 9283, and a 15-second scrape interval; and
 - configures the native HTTPS dashboard on all three MGRs, including protected admin credentials, self-signed TLS, management-only per-daemon listeners, standby HTTP 503 behavior, and non-GET API auditing without payload logging.
@@ -200,6 +259,9 @@ Do not change pool size/min-size, failure domain, or PG policy to hide a hardwar
 - `/etc/ceph/ceph.conf`: non-secret client configuration; treat its cluster identity as private operational metadata.
 - `~/private/h0me-cl0ud/credentials/ceph-dashboard-admin-password`: initial native-dashboard admin password on the operator laptop, in a mode-0700 directory with file mode 0600.
 - `/etc/ceph/ceph-dashboard-admin-password`: root-only mode-0600 initial-password input on ceph-01; the dashboard private key remains inside Ceph's protected configuration.
+- `~/private/h0me-cl0ud/credentials/ceph-rgw-tls.key`: RGW TLS private key, generated once locally with mode 0600 and never printed.
+- `~/private/h0me-cl0ud/credentials/ceph-rgw-tls.crt`: public RGW certificate/CA bundle with localhost, loopback, and current management-address SANs.
+- `~/private/h0me-cl0ud/credentials/ceph-rgw-h0me-lab-credentials.json`: RGW-generated S3 access/secret keys for the initial `h0me-lab` owner, mode 0600. Routine applies do not rotate it.
 
 Do not print, commit, copy into Git-ignored shared directories, or send private keys/CephX keyrings/dashboard passwords through chat. Do not give a new storage host the `_admin` label unless it specifically needs the Ceph CLI and its protected admin-keyring path.
 
@@ -216,7 +278,7 @@ For a future host:
 5. Apply `ceph.yml` for only that host and verify registration before any disk operation.
 6. Initialize only separately approved devices with the per-host approval phrase and health gates.
 
-Three MONs and three MGRs now span the current Ceph hosts, and the supervised MGR failover above verified manager switching and alternate-host dashboard access. Deliberate MON quorum loss, host failure, and OSD recovery remain untested. Host failure domains and the three-host control plane do not remove shared USB dependencies or prove application availability; the workload pools retain size 2/min-size 1. Review any pool-policy migration separately with health gates and approved failure tests. Do not claim availability from logical host labels alone.
+Three MONs and three MGRs now span the current Ceph hosts, and the supervised MGR failover above verified manager switching and alternate-host dashboard access. RGW placement is likewise an explicit three-host list; adding a storage host does not add an RGW or change object quotas until separately reviewed. Deliberate MON quorum loss, host failure, and OSD recovery remain untested. Host failure domains and the three-host control plane do not remove shared USB dependencies or prove application availability; the workload pools retain size 2/min-size 1. Review any pool-policy migration separately with health gates and approved failure tests. Do not claim availability from logical host labels alone.
 
 RBD client integration (#96) and complete backup/recovery operations (#98) remain unfinished. Ceph observability (#97) supplies metrics, dashboards, and alerts but does not complete those workstreams. The pool labels and placement probes do not provide clients or recovery evidence.
 

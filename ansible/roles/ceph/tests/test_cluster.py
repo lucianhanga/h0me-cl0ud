@@ -54,9 +54,9 @@ class CephClusterConfigTest(unittest.TestCase):
         devices = variables["ceph_osd_devices"]
         self.assertEqual(len(devices), 3)
         expected = [
-            ("pci-0000:00:15.0-usb-0:1.1:1.0-scsi-0:0:0:0", "WDC WD10JFCX-68N6GN0", 1000204886016, "hdd"),
-            ("pci-0000:00:15.0-usb-0:1.2:1.0-scsi-0:0:0:0", "TOSHIBA MK5061GSY", 500107862016, "hdd"),
-            ("pci-0000:00:15.0-usb-0:1.4:1.0-scsi-0:0:0:0", "Samsung SSD 860 QVO 1TB", 1000204886016, "ssd"),
+            ("pci-0000:00:15.0-usb-0:5.1:1.0-scsi-0:0:0:0", "WDC WD10JFCX-68N6GN0", 1000204886016, "hdd"),
+            ("pci-0000:00:15.0-usb-0:5.2:1.0-scsi-0:0:0:0", "TOSHIBA MK5061GSY", 500107862016, "hdd"),
+            ("pci-0000:00:15.0-usb-0:5.4:1.0-scsi-0:0:0:0", "Samsung SSD 860 QVO 1TB", 1000204886016, "ssd"),
         ]
         for device, (path, model, size, device_class) in zip(devices, expected):
             self.assertEqual(device["path"], f"/dev/disk/by-path/{path}")
@@ -64,6 +64,7 @@ class CephClusterConfigTest(unittest.TestCase):
             self.assertEqual(device["expected_size"], size)
             self.assertEqual(device["expected_class"], device_class)
         self.assertNotIn("/dev/sda", str(devices))
+        self.assertEqual(variables["ceph_osd_smartctl_type"], "sat")
 
     def test_role_preserves_wifi_and_storage_routing(self):
         tasks = (ANSIBLE / "roles/ceph/tasks/main.yml").read_text()
@@ -180,10 +181,27 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertFalse(defaults["ceph_manage_pools"])
         self.assertTrue(ceph01["ceph_manage_pools"])
         self.assertFalse(ceph02.get("ceph_manage_pools", False))
+        common = {"pg_num": 8, "size": 2, "min_size": 1, "pg_autoscale_mode": "off"}
         self.assertEqual(ceph01["ceph_pools"], [
-            {"name": "h0me-ssd", "device_class": "ssd", "pg_num": 8, "size": 2, "min_size": 1, "pg_autoscale_mode": "off", "application": "rbd"},
-            {"name": "h0me-hdd", "device_class": "hdd", "pg_num": 8, "size": 2, "min_size": 1, "pg_autoscale_mode": "off", "application": "rbd"},
+            {"name": "h0me-ssd", "device_class": "ssd", **common, "application": "rbd"},
+            {"name": "h0me-hdd", "device_class": "hdd", **common, "application": "rbd"},
+            {"name": ".rgw.root", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-control", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-meta", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-log", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-buckets-index", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-buckets-non-ec", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "h0me-rgw-buckets-hot", "device_class": "ssd", **common, "application": "rgw", "quota_max_bytes": 26843545600},
+            {"name": "h0me-rgw-buckets-cold", "device_class": "hdd", **common, "application": "rgw", "quota_max_bytes": 268435456000},
+            {"name": "default.rgw.control", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "default.rgw.meta", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "default.rgw.log", "device_class": "ssd", **common, "application": "rgw"},
         ])
+        self.assertFalse(defaults["ceph_object_storage_enabled"])
+        self.assertTrue(ceph01["ceph_object_storage_enabled"])
+        self.assertFalse(ceph02.get("ceph_object_storage_enabled", False))
+        self.assertEqual(ceph02["ceph_osd_smartctl_type"], "sat")
+        self.assertTrue(all("-usb-0:2." in device["path"] for device in ceph02["ceph_osd_devices"]))
 
         pools_path = ANSIBLE / "roles/ceph/tasks/pools.yml"
         self.assertTrue(pools_path.exists())
@@ -209,6 +227,10 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertIn("ansible_become: false", pools)
         self.assertIn("Wait for each requested pool PG count", pools)
         self.assertNotIn("pgp_num", pools)
+        self.assertIn("ceph df --format json", pools)
+        self.assertIn("--quota-changes-only", pools)
+        self.assertLess(pools.index("--quota-changes-only"), pools.index("ceph osd pool set-quota"))
+        self.assertLess(pools.index("ceph df --format json"), pools.index("ceph osd pool set-quota"))
 
     def test_secure_cluster_join(self):
         defaults = yaml.safe_load((ANSIBLE / "roles/ceph/defaults/main.yml").read_text())
@@ -256,7 +278,7 @@ class CephClusterConfigTest(unittest.TestCase):
         devices = variables.get("ceph_osd_devices", [])
         self.assertEqual(len(devices), 2)
         for device, lun in zip(devices, [0, 1]):
-            self.assertEqual(device["path"], f"/dev/disk/by-path/pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:{lun}")
+            self.assertEqual(device["path"], f"/dev/disk/by-path/pci-0000:00:14.0-usb-0:1:1.0-scsi-0:0:0:{lun}")
             self.assertEqual(device["expected_model"], "TOSHIBA MQ01ABD050")
             self.assertEqual(device["expected_size"], 500107862016)
             self.assertEqual(device["expected_class"], "hdd")
@@ -313,6 +335,66 @@ class CephClusterConfigTest(unittest.TestCase):
         correction = self.pool_policy_document()
         correction["pools"][0]["size"] = 3
         validator.validate(correction, structure_only=True)
+
+        wrong_rule = self.pool_policy_document()
+        wrong_rule["pools"][0]["crush_rule"] = 99
+        validator.validate(wrong_rule, structure_only=True)
+        with self.assertRaises(ValueError):
+            validator.validate(wrong_rule)
+
+    def test_pool_validator_enforces_only_declared_quotas(self):
+        validator = self.load_pool_validator()
+        document = self.pool_policy_document()
+        document["declarations"][0]["quota_max_bytes"] = 100
+        document["pools"][0]["quota_max_bytes"] = 100
+        validator.validate(document)
+
+        for wrong_quota in [0, 99, 101]:
+            wrong = self.pool_policy_document()
+            wrong["declarations"][0]["quota_max_bytes"] = 100
+            wrong["pools"][0]["quota_max_bytes"] = wrong_quota
+            with self.subTest(wrong_quota=wrong_quota):
+                with self.assertRaises(ValueError):
+                    validator.validate(wrong)
+
+        missing = self.pool_policy_document()
+        missing["declarations"][0]["quota_max_bytes"] = 100
+        missing["pools"][0]["quota_max_bytes"] = 0
+        with self.assertRaises(ValueError):
+            validator.validate(missing)
+
+        undeclared = self.pool_policy_document()
+        undeclared["pools"][0]["quota_max_bytes"] = 0
+        validator.validate(undeclared)
+
+    def test_quota_reduction_cannot_shrink_below_stored_data(self):
+        validator = self.load_pool_validator()
+        declaration = {"name": "h0me-rgw-buckets-hot", "quota_max_bytes": 100}
+        validator.require_safe_quota(declaration, 99)
+        validator.require_safe_quota(declaration, 100)
+        with self.assertRaises(ValueError):
+            validator.require_safe_quota(declaration, 101)
+        validator.require_safe_quota({"name": "h0me-ssd"}, 1024)
+
+    def test_disk_audit_is_exact_host_and_read_only(self):
+        path = ANSIBLE / "playbooks/ceph-disk-audit.yml"
+        self.assertTrue(path.exists())
+        text = path.read_text()
+        playbook = yaml.safe_load(text)
+        self.assertEqual(playbook[0]["hosts"], "ceph:&current")
+        self.assertIn("ansible_play_hosts | length == 1", text)
+        for expected in ["readlink -f", "smartctl", "--json=c -i -H -A", "lsblk", "ceph osd metadata --format json", "delegate_to: ceph-01"]:
+            self.assertIn(expected, text)
+        for forbidden in ["zap", "ceph-volume", "ceph orch apply", "reboot", "shutdown", "lvremove", "wipefs", "--test", "serial"]:
+            self.assertNotIn(forbidden, text)
+        def walk(tasks):
+            for task in tasks:
+                yield task
+                for block in ["block", "rescue", "always"]:
+                    yield from walk(task.get(block, []))
+        for task in walk(playbook[0]["tasks"]):
+            if "ansible.builtin.command" in task:
+                self.assertIs(task["changed_when"], False, task["name"])
 
     def test_routine_status_output_is_private(self):
         bootstrap = yaml.safe_load((ANSIBLE / "roles/ceph/tasks/bootstrap.yml").read_text())

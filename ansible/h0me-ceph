@@ -1,0 +1,107 @@
+#!/usr/bin/env ruby
+require "yaml"
+
+def usage
+  puts <<~USAGE
+    Usage: h0me-ceph ACTION [HOST]
+
+    Actions:
+      status                    Read cluster, daemon, and capacity status
+      pools                     Read pool structure, usage, and quotas
+      disks HOST                Audit reviewed disks without changes or self-tests
+      object-tunnel [HOST]      Forward S3 HTTPS (default: ceph-01)
+      apply-object-storage      Apply the reviewed object-storage scope on ceph-01
+
+    Set H0ME_CLOUD_SSH_PRIVATE_KEY in ansible/.env to override the default key path.
+    Set H0ME_CLOUD_PRIVATE_ROOT to override the persistent private archive path.
+  USAGE
+end
+
+def load_env(path)
+  return unless File.file?(path)
+
+  File.foreach(path).with_index(1) do |line, line_number|
+    content = line.strip
+    next if content.empty? || content.start_with?("#")
+
+    content = content.sub(/\Aexport\s+/, "")
+    key, value = content.split("=", 2)
+    abort "Invalid .env entry at line #{line_number}" unless key&.match?(/\A[A-Za-z_][A-Za-z0-9_]*\z/) && value
+    parsed = YAML.safe_load("value: #{value.strip}", aliases: false)["value"]
+    abort "Non-string .env value at line #{line_number}" unless parsed.is_a?(String)
+    ENV[key] = parsed
+  end
+end
+
+action = ARGV.shift
+if action.nil? || %w[help --help -h].include?(action)
+  usage
+  exit action.nil? ? 1 : 0
+end
+abort "Unknown action: #{action}" unless %w[status pools disks object-tunnel apply-object-storage].include?(action)
+
+hostname = case action
+           when "object-tunnel"
+             ARGV.shift || "ceph-01"
+           when "disks"
+             ARGV.shift || abort("disks requires one current Ceph host")
+           end
+abort "usage: h0me-ceph #{action}#{" [HOST]" if %w[disks object-tunnel].include?(action)}" unless ARGV.empty?
+
+inventory = YAML.safe_load(File.read(File.join(__dir__, "inventory/hosts.yml")), aliases: true)
+children = inventory.dig("all", "children")
+ceph_hosts = children.dig("ceph", "hosts").keys & children.dig("current", "hosts").keys
+if %w[disks object-tunnel].include?(action)
+  abort "Unknown, planned, or non-Ceph host: #{hostname}" unless ceph_hosts.include?(hostname)
+end
+
+load_env(File.join(__dir__, ".env"))
+key_path = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me_cloud_admin"))
+abort "SSH private key not found: #{key_path}" unless File.file?(key_path)
+Dir.chdir(__dir__)
+
+if action == "apply-object-storage"
+  exec "ansible-playbook", "playbooks/ceph.yml", "--limit", "ceph-01", "--private-key", key_path
+end
+if action == "disks"
+  exec "ansible-playbook", "playbooks/ceph-disk-audit.yml", "--limit", hostname, "--private-key", key_path
+end
+
+admin_address = children.dig("ceph", "hosts", "ceph-01", "ansible_host")
+ssh_options = [
+  "-i", key_path,
+  "-o", "BatchMode=yes",
+  "-o", "StrictHostKeyChecking=yes"
+]
+if action == "status"
+  command = [
+    "sudo /usr/local/sbin/cephadm shell -- ceph status",
+    "sudo /usr/local/sbin/cephadm shell -- ceph orch ps --daemon-type rgw",
+    "sudo /usr/local/sbin/cephadm shell -- ceph df"
+  ].join(" && ")
+  exec "ssh", *ssh_options, "cloudadmin@#{admin_address}", command
+end
+if action == "pools"
+  exec "ssh", *ssh_options, "cloudadmin@#{admin_address}", "sudo /usr/local/sbin/cephadm shell -- ceph osd pool ls detail"
+end
+
+address = children.dig("ceph", "hosts", hostname, "ansible_host")
+host_vars = YAML.safe_load(File.read("inventory/host_vars/#{hostname}.yml"), aliases: true)
+management_address = host_vars.dig("storage_vlans", 10)&.split("/", 2)&.first
+abort "No VLAN 10 object-storage address for #{hostname}" if management_address.nil? || management_address.empty?
+private_root = File.expand_path(ENV.fetch("H0ME_CLOUD_PRIVATE_ROOT", "~/private/h0me-cl0ud"))
+alternate = ceph_hosts.sort.find { |candidate| candidate != hostname }
+puts "S3 endpoint: https://localhost:9443 (path-style buckets)"
+puts "CA bundle: #{File.join(private_root, "credentials/ceph-rgw-tls.crt")}"
+puts "Press Ctrl+C to close the tunnel."
+puts "If this host fails, repeat manually with another current Ceph host, for example: h0me-ceph object-tunnel #{alternate}"
+$stdout.flush
+exec "ssh", "-N", "-i", key_path,
+  "-o", "BatchMode=yes",
+  "-o", "ConnectTimeout=5",
+  "-o", "ExitOnForwardFailure=yes",
+  "-o", "StrictHostKeyChecking=yes",
+  "-o", "ServerAliveInterval=5",
+  "-o", "ServerAliveCountMax=2",
+  "-L", "127.0.0.1:9443:#{management_address}:9443",
+  "cloudadmin@#{address}"

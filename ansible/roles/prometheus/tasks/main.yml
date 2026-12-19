@@ -115,3 +115,27 @@
     name: prometheus
     enabled: true
     state: started
+
+- name: Flush the Prometheus restart handler
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the effective alert-rule timestamp
+  ansible.builtin.stat:
+    path: /etc/prometheus/rules/host.yml
+  register: prometheus_rule_file
+
+- name: Read the Prometheus runtime configuration timestamp
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/status/runtimeinfo"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_runtime_configuration
+
+- name: Restart Prometheus when rules are newer than its runtime configuration
+  ansible.builtin.service:
+    name: prometheus
+    state: restarted
+  when: >-
+    prometheus_rule_file.stat.mtime | float >
+    (prometheus_runtime_configuration.json.data.lastConfigTime | to_datetime(format='%Y-%m-%dT%H:%M:%SZ')).timestamp()

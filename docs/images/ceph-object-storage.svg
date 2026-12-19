@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="object-title object-description">
+  <title id="object-title">Ceph S3 object storage with owner-controlled hot and cold tiers</title>
+  <desc id="object-description">An operator connects through a verified SSH tunnel to one of three HTTPS RGW daemons on ceph-01, ceph-02, or ceph-03. New objects use the STANDARD hot SSD pool by default or the STANDARD_IA cold HDD pool by explicit owner choice. Optional owner lifecycle rules control transitions; the default is to remain in the current tier. Existing MGR, Prometheus, and Grafana monitoring observe pool quotas and RGW metadata.</desc>
+  <defs>
+    <style>
+      .canvas { fill: #f5f8fc; }
+      .card { fill: #ffffff; stroke: #b8c8da; stroke-width: 2; }
+      .cluster { fill: #edf4fb; stroke: #7ba5cf; stroke-width: 2; }
+      .hot { fill: #e9f5ef; stroke: #23835f; stroke-width: 2; }
+      .cold { fill: #fff5e5; stroke: #a86b16; stroke-width: 2; }
+      .monitor { fill: #f1edfa; stroke: #8064aa; stroke-width: 2; }
+      .title { fill: #12243a; font: 700 30px Inter, system-ui, sans-serif; }
+      .section { fill: #12243a; font: 700 20px Inter, system-ui, sans-serif; }
+      .text { fill: #23384f; font: 400 16px Inter, system-ui, sans-serif; }
+      .small { fill: #445c73; font: 400 14px Inter, system-ui, sans-serif; }
+      .code { fill: #173b5e; font: 600 15px ui-monospace, SFMono-Regular, Consolas, monospace; }
+      .arrow { fill: none; stroke: #47718f; stroke-width: 3; marker-end: url(#arrowhead); }
+      .optional { fill: none; stroke: #8064aa; stroke-width: 2.5; stroke-dasharray: 8 6; marker-end: url(#optional-arrowhead); }
+      .note { fill: #12243a; font: 650 17px Inter, system-ui, sans-serif; }
+      @media (prefers-color-scheme: dark) {
+        .canvas { fill: #101923; }
+        .card { fill: #172634; stroke: #668198; }
+        .cluster { fill: #182c3e; stroke: #79a9d5; }
+        .hot { fill: #15382d; stroke: #65c49c; }
+        .cold { fill: #3c2d17; stroke: #dca65a; }
+        .monitor { fill: #2b233b; stroke: #b49ad6; }
+        .title, .section, .note { fill: #edf5fc; }
+        .text { fill: #d1dfeb; }
+        .small { fill: #b3c5d3; }
+        .code { fill: #a9d1ef; }
+      }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0 0L10 4L0 8Z" fill="#47718f"/>
+    </marker>
+    <marker id="optional-arrowhead" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0 0L10 4L0 8Z" fill="#8064aa"/>
+    </marker>
+  </defs>
+
+  <rect class="canvas" width="1200" height="760"/>
+  <text class="title" x="48" y="54">Ceph object storage</text>
+  <text class="text" x="48" y="84">Verified HTTPS access, explicit tier choice, and no automatic lifecycle transition</text>
+
+  <rect class="card" x="48" y="160" width="270" height="240" rx="18"/>
+  <text class="section" x="76" y="202">Object owner</text>
+  <text class="code" x="76" y="238">h0me-lab</text>
+  <text class="text" x="76" y="274">Chooses storage class</text>
+  <text class="text" x="76" y="302">and lifecycle rules</text>
+  <text class="small" x="76" y="340">Protected keys stay in the</text>
+  <text class="small" x="76" y="362">private archive</text>
+
+  <path class="arrow" d="M318 250H404"/>
+  <text class="small" x="326" y="224">SSH tunnel</text>
+  <text class="small" x="326" y="278">HTTPS :9443</text>
+
+  <rect class="cluster" x="404" y="132" width="728" height="234" rx="20"/>
+  <text class="section" x="430" y="170">One RGW on each current Ceph host</text>
+  <text class="small" x="430" y="196">Management VLAN 10 · no public or Wi-Fi listener</text>
+
+  <rect class="card" x="432" y="220" width="208" height="104" rx="12"/>
+  <text class="code" x="454" y="254">ceph-01</text>
+  <text class="text" x="454" y="284">192.168.10.13</text>
+  <text class="small" x="454" y="308">RGW · HTTPS 9443</text>
+
+  <rect class="card" x="664" y="220" width="208" height="104" rx="12"/>
+  <text class="code" x="686" y="254">ceph-02</text>
+  <text class="text" x="686" y="284">192.168.10.14</text>
+  <text class="small" x="686" y="308">RGW · HTTPS 9443</text>
+
+  <rect class="card" x="896" y="220" width="208" height="104" rx="12"/>
+  <text class="code" x="918" y="254">ceph-03</text>
+  <text class="text" x="918" y="284">192.168.10.15</text>
+  <text class="small" x="918" y="308">RGW · HTTPS 9443</text>
+
+  <path class="arrow" d="M612 366V420H528V452"/>
+  <path class="arrow" d="M864 366V420H932V452"/>
+  <text class="small" x="626" y="408">Default: STANDARD</text>
+  <text class="small" x="874" y="408">Explicit: STANDARD_IA</text>
+
+  <rect class="hot" x="396" y="452" width="326" height="164" rx="18"/>
+  <text class="section" x="424" y="492">Hot tier · SSD</text>
+  <text class="code" x="424" y="526">STANDARD</text>
+  <text class="text" x="424" y="556">h0me-rgw-buckets-hot</text>
+  <text class="small" x="424" y="586">25 GiB logical quota</text>
+
+  <rect class="cold" x="786" y="452" width="346" height="164" rx="18"/>
+  <text class="section" x="814" y="492">Cold tier · HDD</text>
+  <text class="code" x="814" y="526">STANDARD_IA</text>
+  <text class="text" x="814" y="556">h0me-rgw-buckets-cold</text>
+  <text class="small" x="814" y="586">250 GiB logical quota</text>
+
+  <rect class="monitor" x="48" y="452" width="270" height="164" rx="18"/>
+  <text class="section" x="76" y="492">Existing monitoring</text>
+  <text class="text" x="76" y="528">MGR → Prometheus</text>
+  <text class="text" x="76" y="556">→ Grafana</text>
+  <text class="small" x="76" y="588">Pool quotas and RGW metadata</text>
+
+  <rect class="card" x="48" y="650" width="1084" height="72" rx="16"/>
+  <text class="note" x="76" y="680">Default: an object remains in its current tier; no expiration or transition is installed.</text>
+  <text class="small" x="76" y="706">Owners may set S3 lifecycle rules by bucket, prefix, or tags. Quotas never expand automatically.</text>
+</svg>

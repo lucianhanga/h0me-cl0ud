@@ -176,6 +176,12 @@ groups:
 {% endif %}
 {% endfor %}
 {% if ceph_alert_hosts | length > 0 %}
+{% set ceph_object_storage = namespace(enabled=false) %}
+{% for host in ceph_alert_hosts %}
+{% if hostvars[host]['ceph_object_storage_enabled'] | default(false) | bool %}
+{% set ceph_object_storage.enabled = true %}
+{% endif %}
+{% endfor %}
   - name: ceph-cluster
     rules:
 {% raw %}
@@ -249,6 +255,39 @@ groups:
           description: "Ceph {{ $labels.ceph_daemon }} is running {{ $labels.ceph_version }} instead of the declared release for more than 15 minutes. Reconcile the daemon version during a reviewed maintenance window."
           dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
 {% endraw %}
+{% if ceph_object_storage.enabled %}
+{% raw %}
+      - alert: CephObjectPoolQuotaHigh
+        expr: >-
+          (max by (name) (max by (pool_id, hostname,region,availability_zone) (ceph_pool_stored and on(hostname,region,availability_zone)
+          max by (hostname,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))) *
+          on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=~"h0me-rgw-buckets-hot|h0me-rgw-buckets-cold"}))) /
+          max by (name) (max by (pool_id, hostname,region,availability_zone) (ceph_pool_quota_bytes and on(hostname,region,availability_zone)
+          max by (hostname,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))) *
+          on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=~"h0me-rgw-buckets-hot|h0me-rgw-buckets-cold"})))) > 0.8
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ceph object pool {{ $labels.name }} exceeds 80% of quota"
+          description: "The logical object-data quota for {{ $labels.name }} has exceeded 80% for more than 15 minutes. Review shared class capacity and request a reviewed quota change; no automatic expansion occurs."
+          dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+{% endraw %}
+{% for host in ceph_alert_hosts %}
+      - alert: CephRGWMetricsMissing
+        expr: >-
+          absent_over_time(ceph_rgw_metadata{hostname="{{ host }}"}[5m])
+          and on() max((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))
+        for: 0m
+        labels:
+          severity: critical
+          hostname: "{{ host }}"
+        annotations:
+          summary: "Ceph RGW telemetry is missing on {{ host }}"
+          description: "No active manager has supplied RGW metadata for {{ host }} for more than five minutes while manager telemetry remains fresh. Check the RGW daemon on that host; do not stop another daemon to test this alert."
+          dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+{% endfor %}
+{% endif %}
 {% endif %}
 {% for host in groups['current'] | sort %}
 {% if host in groups['management'] %}

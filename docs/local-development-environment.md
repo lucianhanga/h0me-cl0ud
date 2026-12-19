@@ -18,6 +18,7 @@ The default root is `~/private/h0me-cl0ud`:
 ├── known-hosts/        # Dedicated RouterOS SSH trust store
 ├── certificates/       # Public CA certificates required by automation
 ├── recovery/           # Private recovery exports and notes
+├── credentials/        # Ceph dashboard password, RGW TLS keypair, and S3 owner keys
 ├── hardware-mappings/  # Private disk/device authorization mappings
 └── monitoring-backup/  # Age identity and public recipient
 ```
@@ -143,7 +144,7 @@ set -euo pipefail
 
 An encrypted copy may be stored off-site only through a separately reviewed destination and credential process. Do not reuse monitoring-backup credentials automatically for unrelated uploads.
 
-This archive does **not** contain macOS Keychain entries, SSH private keys under `~/.ssh/`, or Ceph private keys/keyrings on ceph-01. Plan their recovery separately; do not print or export them through this documentation. Ceph backup/recovery remains #98.
+This archive does **not** contain macOS Keychain entries, SSH private keys under `~/.ssh/`, or the Ceph administrator keyring on ceph-01. Plan their recovery separately; do not print or export them through this documentation. The archive does include the Ceph dashboard password, RGW TLS private key/certificate, and S3 owner credentials under `credentials/`; protect them with the same encrypted backup and restore checks. Ceph backup/recovery remains #98.
 
 ## Restore the private archive
 

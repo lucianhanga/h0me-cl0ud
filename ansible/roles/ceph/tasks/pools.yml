@@ -75,6 +75,25 @@
   become: false
   changed_when: false
 
+- name: Read logical pool usage before quota changes
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph df --format json"
+  register: ceph_pool_usage
+  changed_when: false
+
+- name: Require every declared quota to preserve current stored data
+  vars:
+    ansible_become: false
+    quota_document:
+      declarations: "{{ ceph_pools }}"
+      usage: "{{ ceph_pool_usage.stdout | from_json }}"
+  ansible.builtin.command:
+    cmd: "{{ role_path }}/files/validate_pool_policy.py --quota-changes-only"
+    stdin: "{{ quota_document | to_json }}"
+    stdin_add_newline: false
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
 - name: Disable the pool autoscaler before PG reconciliation
   vars:
     current_pool: "{{ ceph_pool_before_settings.stdout | from_json | selectattr('pool_name', 'equalto', item.name) | first }}"
@@ -94,6 +113,18 @@
     {{ item.0.name }} {{ item.1 }} {{ item.0[item.1] }}
   changed_when: true
   loop: "{{ ceph_pools | product(['size', 'min_size', 'pg_num']) | list }}"
+
+- name: Apply differing declared pool quotas
+  vars:
+    current_pool: "{{ ceph_pool_before_settings.stdout | from_json | selectattr('pool_name', 'equalto', item.name) | first }}"
+  when:
+    - item.quota_max_bytes is defined
+    - "(current_pool.quota_max_bytes | default(0) | int) != (item.quota_max_bytes | int)"
+  ansible.builtin.command: >-
+    {{ ceph_cephadm_path }} shell -- ceph osd pool set-quota
+    {{ item.name }} max_bytes {{ item.quota_max_bytes }}
+  changed_when: true
+  loop: "{{ ceph_pools }}"
 
 - name: Apply the exact pool CRUSH rule
   vars:

@@ -1,0 +1,74 @@
+---
+- name: Audit one current Ceph host without changes
+  hosts: ceph:&current
+  remote_user: cloudadmin
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Require exactly one selected Ceph host
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts | length == 1
+          - inventory_hostname in groups['current']
+
+    - name: Resolve reviewed physical disk paths
+      ansible.builtin.command: "readlink -f {{ item.path }}"
+      register: ceph_disk_audit_paths
+      changed_when: false
+      loop: "{{ ceph_osd_devices }}"
+
+    - name: Read reviewed disk identity and SMART health
+      ansible.builtin.command: "timeout 20 smartctl -d {{ ceph_osd_smartctl_type | default('auto') }} --json=c -i -H -A {{ item.stdout | trim }}"
+      register: ceph_disk_audit_identities
+      changed_when: false
+      no_log: true
+      loop: "{{ ceph_disk_audit_paths.results }}"
+
+    - name: Read reviewed disk capacities
+      ansible.builtin.command: "lsblk -b -dn -o SIZE {{ item.stdout | trim }}"
+      register: ceph_disk_audit_sizes
+      changed_when: false
+      loop: "{{ ceph_disk_audit_paths.results }}"
+
+    - name: Read reviewed disk mount points
+      ansible.builtin.command: "lsblk -n -l -o MOUNTPOINT {{ item.stdout | trim }}"
+      register: ceph_disk_audit_mounts
+      changed_when: false
+      loop: "{{ ceph_disk_audit_paths.results }}"
+
+    - name: Require exact disk identity capacity health and unmounted state
+      ansible.builtin.assert:
+        that:
+          - "ceph_disk_audit_identities.results[index].stdout | from_json | json_query('model_name') == ceph_osd_devices[index].expected_model"
+          - "ceph_disk_audit_identities.results[index].stdout | from_json | json_query('smart_status.passed') == true"
+          - "ceph_disk_audit_sizes.results[index].stdout | trim | int == ceph_osd_devices[index].expected_size"
+          - "ceph_disk_audit_mounts.results[index].stdout | trim == ''"
+      loop: "{{ ceph_disk_audit_paths.results }}"
+      loop_control:
+        index_var: index
+        label: "{{ item.item.expected_model }}"
+
+    - name: Read Ceph OSD mapping
+      ansible.builtin.command: "{{ ceph_cephadm_path | default('/usr/local/sbin/cephadm') }} shell -- ceph osd metadata --format json"
+      delegate_to: ceph-01
+      register: ceph_disk_audit_osd_metadata
+      changed_when: false
+      no_log: true
+
+    - name: Report safe disk health summaries
+      ansible.builtin.debug:
+        msg:
+          path: "{{ item.item.path }}"
+          expected_model: "{{ item.item.expected_model }}"
+          expected_size: "{{ item.item.expected_size }}"
+          smart_passed: true
+          mounted: false
+      loop: "{{ ceph_disk_audit_paths.results }}"
+      loop_control:
+        label: "{{ item.item.expected_model }}"
+
+    - name: Report OSD identifiers for this host
+      ansible.builtin.debug:
+        msg: >-
+          {{ ceph_disk_audit_osd_metadata.stdout | from_json |
+             selectattr('hostname', 'equalto', inventory_hostname) | map(attribute='id') | sort }}
