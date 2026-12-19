@@ -235,6 +235,9 @@ class CephObjectStorageTest(unittest.TestCase):
         self.assertIn("access_key", str(save))
         self.assertIn("secret_key", str(save))
         self.assertIn("ceph_object_storage_s3_keys | length == 1", text)
+        self.assertIn("selectattr('access_key', 'defined')", text)
+        self.assertIn("selectattr('secret_key', 'defined')", text)
+        self.assertNotIn("selectattr('type', 'equalto', 's3')", text)
         self.assertLess(self.tasks_text.index("Require Ceph health after object storage"), self.tasks_text.index("include_tasks: rgw_credentials.yml"))
 
     def test_service_readback_requires_three_exact_running_daemons_and_health(self):
