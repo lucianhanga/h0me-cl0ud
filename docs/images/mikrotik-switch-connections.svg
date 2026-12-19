@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1160" viewBox="0 0 1200 1160" role="img" aria-labelledby="title description">
   <title id="title">MikroTik CRS326 connections and VLAN assignments</title>
-  <desc id="description">The development machine at 192.168.88.2 connects directly to the CRS326 switch's independent ether1 OOB management port at 192.168.88.1. The switch uses ether24 for FRITZ!Box upstream and VLAN 10 management at 192.168.10.2, ether2 for mgmt-01, ether9 for cmp-01, ether17 for ceph-01, ether18 for ceph-02, and ether19 for ceph-03. All five host links are connected and validated. The FRITZ!Box is disconnected. Unused ports are disabled.</desc>
+  <desc id="description">The development machine at 192.168.88.2 connects directly to the CRS326 switch's independent ether1 OOB management port at 192.168.88.1. The switch uses ether24 for validated FRITZ!Box upstream with static address 192.168.1.209, gateway and DNS 192.168.1.1, and VLAN 10 management at 192.168.10.2, ether2 for mgmt-01, ether9 for cmp-01, ether17 for ceph-01, ether18 for ceph-02, and ether19 for ceph-03. All five host links are connected and validated. Unused ports are disabled.</desc>
   <defs>
     <style>
       :root { color-scheme: light dark; }
@@ -8,12 +8,12 @@
       .card { fill: #ffffff; stroke: #b9c8d9; stroke-width: 1.5; }
       .switch { fill: #eaf2fb; stroke: #3974ad; stroke-width: 2; }
       .oob { fill: #e7f6ed; stroke: #25854c; stroke-width: 2; }
-      .upstream { fill: #fff5df; stroke: #ad7314; stroke-width: 2; }
+      .upstream { fill: #e7f6ed; stroke: #25854c; stroke-width: 2; }
       .host { fill: #edf5ff; stroke: #3974ad; stroke-width: 1.5; }
       .pending { stroke-dasharray: 8 6; }
       .line { fill: none; stroke: #54708e; stroke-width: 2; }
       .line-oob { fill: none; stroke: #25854c; stroke-width: 3; }
-      .line-upstream { fill: none; stroke: #ad7314; stroke-width: 3; stroke-dasharray: 8 6; }
+      .line-upstream { fill: none; stroke: #25854c; stroke-width: 3; }
       .line-host { fill: none; stroke: #3974ad; stroke-width: 2.5; }
       .title { fill: #12233a; font: 700 32px Inter, system-ui, sans-serif; }
       .subtitle { fill: #536a82; font: 400 17px Inter, system-ui, sans-serif; }
@@ -30,13 +30,13 @@
         .card { fill: #1b2735; stroke: #49637e; }
         .switch { fill: #20364c; stroke: #71a9db; }
         .oob { fill: #17392a; stroke: #63c48a; }
-        .upstream { fill: #3c301b; stroke: #d5a44c; }
+        .upstream { fill: #17392a; stroke: #63c48a; }
         .host { fill: #20364c; stroke: #71a9db; }
         .title, .heading, .label, .code { fill: #e7eef6; }
         .subtitle, .text, .small { fill: #b3c3d4; }
         .line { stroke: #8ca4ba; }
         .line-oob { stroke: #63c48a; }
-        .line-upstream { stroke: #d5a44c; }
+        .line-upstream { stroke: #63c48a; }
         .line-host { stroke: #71a9db; }
         .status { fill: #63c48a; }
         .pending-text { fill: #d5a44c; }
@@ -75,11 +75,12 @@
   <text x="505" y="545" class="small">and SFP+1/2: disabled</text>
   <text x="505" y="585" class="small">Single switch · no redundant fabric</text>
 
-  <rect x="790" y="112" width="350" height="154" rx="18" class="card upstream"/>
-  <text x="814" y="148" class="pending-text">DISCONNECTED UPSTREAM</text>
+  <rect x="790" y="112" width="350" height="176" rx="18" class="card upstream"/>
+  <text x="814" y="148" class="status">VALIDATED UPSTREAM</text>
   <text x="814" y="180" class="heading">FRITZ!Box</text>
   <text x="814" y="211" class="code">ether24 · VLAN 10 untagged</text>
-  <text x="814" y="239" class="text">Internet upstream · 192.168.1.1</text>
+  <text x="814" y="239" class="small">Upstream: 192.168.1.209</text>
+  <text x="814" y="262" class="small">Gateway + DNS: 192.168.1.1</text>
 
   <path d="M725 222 H790" class="line-upstream"/>
   <text x="733" y="207" class="code">ether24</text>
@@ -135,5 +136,5 @@
   <path d="M725 1005 H790" class="line-host"/>
   <text x="742" y="991" class="code">ether19</text>
 
-  <text x="60" y="1140" class="small">Solid green: validated OOB · Solid blue: validated host links · Dashed amber: disconnected upstream</text>
+  <text x="60" y="1140" class="small">Solid green: validated OOB and upstream · Solid blue: validated host links</text>
 </svg>

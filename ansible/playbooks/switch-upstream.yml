@@ -1,0 +1,14 @@
+---
+- name: Configure and verify the FRITZ!Box upstream on current switches
+  hosts: switches
+  gather_facts: false
+  become: false
+  vars:
+    ansible_connection: local
+    ansible_host: 127.0.0.1
+  tasks:
+    - name: Apply the FRITZ!Box upstream configuration
+      when: deployment_status == "current"
+      ansible.builtin.include_role:
+        name: routeros_switch
+        tasks_from: upstream
