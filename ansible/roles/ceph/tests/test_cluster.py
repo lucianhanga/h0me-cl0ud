@@ -200,6 +200,8 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertFalse(defaults["ceph_object_storage_enabled"])
         self.assertTrue(ceph01["ceph_object_storage_enabled"])
         self.assertFalse(ceph02.get("ceph_object_storage_enabled", False))
+        self.assertEqual(ceph02["ceph_osd_smartctl_type"], "sat")
+        self.assertTrue(all("-usb-0:2." in device["path"] for device in ceph02["ceph_osd_devices"]))
 
         pools_path = ANSIBLE / "roles/ceph/tasks/pools.yml"
         self.assertTrue(pools_path.exists())
@@ -276,7 +278,7 @@ class CephClusterConfigTest(unittest.TestCase):
         devices = variables.get("ceph_osd_devices", [])
         self.assertEqual(len(devices), 2)
         for device, lun in zip(devices, [0, 1]):
-            self.assertEqual(device["path"], f"/dev/disk/by-path/pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:{lun}")
+            self.assertEqual(device["path"], f"/dev/disk/by-path/pci-0000:00:14.0-usb-0:1:1.0-scsi-0:0:0:{lun}")
             self.assertEqual(device["expected_model"], "TOSHIBA MQ01ABD050")
             self.assertEqual(device["expected_size"], 500107862016)
             self.assertEqual(device["expected_class"], "hdd")
