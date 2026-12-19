@@ -225,6 +225,40 @@
   changed_when: false
   no_log: true
 
+- name: Read the current local RGW period
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin period get --format json"
+  register: ceph_object_storage_period_current
+  changed_when: false
+  no_log: true
+
+- name: Resolve zone IDs in the current RGW period
+  ansible.builtin.set_fact:
+    ceph_object_storage_period_zone_ids: >-
+      {{ ceph_object_storage_period_current.stdout | from_json |
+         json_query('period_map.zonegroups[].zones[].id') | flatten }}
+  no_log: true
+
+- name: Commit the local RGW period when the zone is absent
+  when: ceph_object_storage_zone_final.stdout | from_json | json_query('id') not in ceph_object_storage_period_zone_ids
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin period update --commit"
+  register: ceph_object_storage_period_commit
+  changed_when: true
+  no_log: true
+
+- name: Read back the committed local RGW period
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin period get --format json"
+  register: ceph_object_storage_period_final
+  changed_when: false
+  no_log: true
+
+- name: Require the declared zone in the effective RGW period
+  ansible.builtin.assert:
+    that:
+      - >-
+        ceph_object_storage_zone_final.stdout | from_json | json_query('id') in
+        (ceph_object_storage_period_final.stdout | from_json | json_query('period_map.zonegroups[].zones[].id') | flatten)
+  no_log: true
+
 - name: Create the local RGW credentials directory
   ansible.builtin.file:
     path: "{{ ceph_object_storage_tls_key_file | dirname }}"
@@ -346,7 +380,8 @@
         state: absent
 
 - name: Restart only RGW after a placement change
-  when: ceph_object_storage_placement_changed | bool
+  when:
+    - ceph_object_storage_placement_changed | bool or ceph_object_storage_period_commit.changed | default(false) | bool
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch restart rgw.{{ ceph_object_storage_service_id }}"
   register: ceph_object_storage_restart
   changed_when: true

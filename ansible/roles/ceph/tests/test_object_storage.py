@@ -119,7 +119,12 @@ class CephObjectStorageTest(unittest.TestCase):
         self.assertIn("validate_rgw_placement.py", self.tasks_text)
         self.assertLess(self.tasks_text.index("zone placement"), self.tasks_text.index("ceph orch apply"))
         self.assertLess(self.tasks_text.index("validate_rgw_placement.py"), self.tasks_text.index("ceph orch apply"))
-        for forbidden in ["PutBucketLifecycleConfiguration", "DeleteBucketLifecycle", "wildcard_enabled", "rgw_frontend_http_port", "period update"]:
+        self.assertIn("radosgw-admin period get --format json", self.tasks_text)
+        self.assertIn("radosgw-admin period update --commit", self.tasks_text)
+        self.assertIn("ceph_object_storage_period_zone_ids", self.tasks_text)
+        self.assertLess(self.tasks_text.index("Require exact effective RGW placement"), self.tasks_text.index("radosgw-admin period update --commit"))
+        self.assertLess(self.tasks_text.index("radosgw-admin period update --commit"), self.tasks_text.index("Read the current RGW service specification"))
+        for forbidden in ["PutBucketLifecycleConfiguration", "DeleteBucketLifecycle", "wildcard_enabled", "rgw_frontend_http_port"]:
             self.assertNotIn(forbidden, self.tasks_text)
         main = (ROLE / "tasks/main.yml").read_text()
         self.assertIn("include_tasks: object_storage.yml", main)
