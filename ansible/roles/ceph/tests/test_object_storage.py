@@ -141,6 +141,7 @@ class CephObjectStorageTest(unittest.TestCase):
         document = self.render_service()
         self.assertEqual(document["service_type"], "rgw")
         self.assertEqual(document["service_id"], "h0me")
+        self.assertEqual(document["service_name"], "rgw.h0me")
         self.assertEqual(document["placement"]["hosts"], ["ceph-01", "ceph-02", "ceph-03"])
         self.assertEqual(document["networks"], ["192.168.10.0/24"])
         spec = document["spec"]
@@ -193,18 +194,69 @@ class CephObjectStorageTest(unittest.TestCase):
         current[0]["status"] = {"running": 3}
         current[0]["spec"]["rgw_exit_timeout_secs"] = 120
         current[0]["spec"].pop("generate_cert", None)
+        current[0]["spec"]["rgw_frontend_ssl_certificate"] = current[0]["spec"]["rgw_frontend_ssl_certificate"].replace("\n", "")
         self.assertEqual(validator.service_differences(current, desired), [])
 
         changed = copy.deepcopy(current)
         changed[0]["spec"]["rgw_frontend_port"] = 9444
         changed[0]["placement"]["hosts"] = ["ceph-01"]
         self.assertEqual(validator.service_differences(changed, desired), ["placement.hosts", "spec.rgw_frontend_port"])
+        unexpected = copy.deepcopy(current)
+        unexpected[0]["spec"]["wildcard_enabled"] = True
+        unexpected[0]["spec"]["rgw_frontend_http_port"] = 8080
+        self.assertEqual(validator.service_differences(unexpected, desired), ["spec.rgw_frontend_http_port", "spec.wildcard_enabled"])
         self.assertEqual(validator.service_differences([], desired), ["service"])
         self.assertEqual(validator.service_differences("\nNo services reported\n", desired), ["service"])
         with self.assertRaises(ValueError):
             validator.service_differences("not json", desired)
         self.assertIn("--service-diff", self.tasks_text)
         self.assertIn("ceph_object_storage_service_diff.rc | int == 2", self.tasks_text)
+
+    def test_period_commits_any_placement_change_and_validates_committed_mapping(self):
+        commit = self.task("Commit the local RGW period when the zone is absent")
+        self.assertIn("ceph_object_storage_placement_changed | bool", str(commit["when"]))
+        self.assertIn("Require committed zonegroup classes and exact local zone placement", self.tasks_text)
+        self.assertIn('zone: "{{ ceph_object_storage_zone_final.stdout | from_json }}"', self.tasks_text)
+        self.assertIn("ceph_object_storage_period_final", self.tasks_text)
+        self.assertIn("validate_rgw_placement.py", self.tasks_text)
+
+    def test_runtime_audit_requires_exact_services_listeners_and_verified_https(self):
+        validator = self.load_validator()
+        document = {
+            "services": [{
+                "service_type": "rgw", "service_name": "rgw.h0me", "service_id": "h0me",
+                "placement": {"hosts": ["ceph-01", "ceph-02", "ceph-03"]},
+                "networks": ["192.168.10.0/24"],
+                "spec": {
+                    "rgw_realm": "default", "rgw_zonegroup": "default", "rgw_zone": "default",
+                    "rgw_frontend_port": 9443, "ssl": True, "only_bind_port_on_networks": True,
+                    "rgw_frontend_ssl_certificate": "protected", "rgw_exit_timeout_secs": 120,
+                },
+            }],
+            "daemons": [
+                {"hostname": hostname, "ip": address, "ports": [9443], "service_name": "rgw.h0me", "status_desc": "running"}
+                for hostname, address in [("ceph-01", "192.168.10.13"), ("ceph-02", "192.168.10.14"), ("ceph-03", "192.168.10.15")]
+            ],
+        }
+        self.assertIsNone(validator.validate_runtime(document))
+        wrong = copy.deepcopy(document)
+        wrong["daemons"][0]["ip"] = "192.168.1.204"
+        with self.assertRaises(ValueError):
+            validator.validate_runtime(wrong)
+        extra = copy.deepcopy(document)
+        extra["services"].append({"service_name": "rgw.unsafe"})
+        with self.assertRaises(ValueError):
+            validator.validate_runtime(extra)
+
+        for required in ["ceph orch ls --service_type rgw", "--runtime", "ca_path", "https://"]:
+            self.assertIn(required, (ROOT / "ansible/roles/prometheus/tasks/audit.yml").read_text())
+        self.assertIn("ceph orch ls --service_type rgw", self.tasks_text)
+        self.assertIn("ceph_object_storage_daemons.stdout | from_json | length == ceph_object_storage_hosts | length", self.tasks_text)
+        self.assertIn("default.rgw.control", self.tasks_text)
+        self.assertIn("default.rgw.meta", self.tasks_text)
+        self.assertIn("default.rgw.log", self.tasks_text)
+        self.assertIn("difference", self.tasks_text)
+        self.assertIn("Install the public RGW CA certificate", self.tasks_text)
 
     def test_object_dashboard_has_named_fresh_pools_and_rgw_inventory(self):
         import json

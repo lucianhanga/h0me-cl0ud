@@ -36,8 +36,8 @@ class CephAlertTest(unittest.TestCase):
         self.assertIn("ceph_pool_quota_bytes", template)
         self.assertIn("ceph_rgw_metadata", template)
         self.assertIn("max by (name)", template)
-        self.assertIn("max by (pool_id)", template)
         self.assertIn("max by (pool_id, name)", template)
+        self.assertIn("max by (pool_id, hostname,region,availability_zone)", template)
         self.assertIn("time() - timestamp(up", template)
         self.assertIn("ceph_version", template)
         self.assertIn("http://localhost:3000/d/h0me-ceph-health/ceph-health", template)
@@ -55,7 +55,7 @@ class CephAlertTest(unittest.TestCase):
         path = PROMETHEUS / "files/ceph-alerts.test.yml"
         tests = yaml.safe_load(path.read_text()) if path.exists() else {}
         names = {test["name"] for test in tests.get("tests", [])}
-        self.assertEqual(len(names), len(ALERTS) + 5)
+        self.assertEqual(len(names), len(ALERTS) + 6)
         self.assertIn("CephObjectPoolQuotaHigh waits fifteen minutes and recovers", names)
         self.assertIn("CephRGWMetricsMissing identifies one absent daemon and recovers", names)
         self.assertIn("CephRGWMetricsMissing stays quiet without a fresh manager", names)
@@ -80,6 +80,15 @@ class CephAlertTest(unittest.TestCase):
         self.assertIn("format='%Y-%m-%dT%H:%M:%SZ'", text)
         for alert in ALERTS:
             self.assertIn(alert, audit)
+
+    def test_audit_deduplicates_rgw_samples_and_checks_source_freshness(self):
+        audit = (PROMETHEUS / "tasks/audit.yml").read_text()
+        self.assertIn("map(attribute='metric.hostname') | unique | sort", audit)
+        self.assertIn("map(attribute='metric.ceph_daemon') | unique", audit)
+        self.assertIn("max by (pool_id, hostname,region,availability_zone)", audit)
+        self.assertIn("max by (ceph_daemon,hostname)", audit)
+        self.assertIn("{{ playbook_dir }}/../roles/ceph/files/validate_rgw_placement.py", audit)
+        self.assertNotIn("role_path", audit)
 
     def test_declared_version_is_shared_between_ceph_and_prometheus(self):
         group_vars_path = ROOT / "ansible/inventory/group_vars/all.yml"

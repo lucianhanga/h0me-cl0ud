@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from urllib.parse import urlsplit
 
 
 STATUS_MARKER = "\nH0ME_HTTP_STATUS:"
@@ -29,6 +30,17 @@ class S3Error(RuntimeError):
 
 class S3Client:
     def __init__(self, endpoint, credentials, cacert, work_directory):
+        parsed = urlsplit(endpoint)
+        if (
+            parsed.scheme != "https" or
+            parsed.hostname not in {"localhost", "127.0.0.1"} or
+            parsed.port != 9443 or
+            parsed.username is not None or
+            parsed.path not in {"", "/"} or
+            parsed.query or
+            parsed.fragment
+        ):
+            raise S3Error("S3 acceptance requires an HTTPS loopback endpoint on port 9443")
         self.endpoint = endpoint.rstrip("/")
         self.cacert = str(cacert)
         self.curl = shutil.which("curl")
@@ -47,6 +59,8 @@ class S3Client:
     def request(self, method, path, data=None, storage_class=None, expected=(200,)):
         args = [
             self.curl,
+            "--disable",
+            "--proto", "https",
             "--silent",
             "--show-error",
             "--config", str(self.config),

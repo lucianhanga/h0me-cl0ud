@@ -259,9 +259,12 @@ groups:
 {% raw %}
       - alert: CephObjectPoolQuotaHigh
         expr: >-
-          (max by (name) (max by (pool_id) (ceph_pool_stored) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=~"h0me-rgw-buckets-hot|h0me-rgw-buckets-cold"}))) /
-          max by (name) (max by (pool_id) (ceph_pool_quota_bytes) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=~"h0me-rgw-buckets-hot|h0me-rgw-buckets-cold"})))) > 0.8
-          and on() max((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))
+          (max by (name) (max by (pool_id, hostname,region,availability_zone) (ceph_pool_stored and on(hostname,region,availability_zone)
+          max by (hostname,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))) *
+          on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=~"h0me-rgw-buckets-hot|h0me-rgw-buckets-cold"}))) /
+          max by (name) (max by (pool_id, hostname,region,availability_zone) (ceph_pool_quota_bytes and on(hostname,region,availability_zone)
+          max by (hostname,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))) *
+          on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=~"h0me-rgw-buckets-hot|h0me-rgw-buckets-cold"})))) > 0.8
         for: 15m
         labels:
           severity: warning

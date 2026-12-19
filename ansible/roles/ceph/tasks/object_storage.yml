@@ -23,7 +23,9 @@
   ansible.builtin.assert:
     that:
       - "declared_rgw_pools | difference(existing_pool_names) | length == 0"
-      - "'default.rgw.buckets.data' not in existing_pool_names"
+      - >-
+        existing_pool_names | select('match', '^default[.]rgw[.]') |
+        difference(['default.rgw.control', 'default.rgw.meta', 'default.rgw.log']) | length == 0
 
 - name: Read the default local RGW realm
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin realm get-default"
@@ -215,7 +217,9 @@
 - name: Record whether RGW placement changed
   ansible.builtin.set_fact:
     ceph_object_storage_placement_changed: >-
-      {{ [ceph_object_storage_default_placement, ceph_object_storage_zonegroup_cold,
+      {{ [ceph_object_storage_zonegroup_create, ceph_object_storage_zone_create,
+          ceph_object_storage_zonegroup_master, ceph_object_storage_zone_master,
+          ceph_object_storage_default_placement, ceph_object_storage_zonegroup_cold,
           ceph_object_storage_zone_hot_add, ceph_object_storage_zone_hot_modify,
           ceph_object_storage_zone_cold_add, ceph_object_storage_zone_cold_modify] |
          selectattr('changed', 'defined') | selectattr('changed', 'equalto', true) | list | length > 0 }}
@@ -261,7 +265,10 @@
   no_log: true
 
 - name: Commit the local RGW period when the zone is absent
-  when: ceph_object_storage_zone_final.stdout | from_json | json_query('id') not in ceph_object_storage_period_zone_ids
+  when:
+    - >-
+      ceph_object_storage_zone_final.stdout | from_json | json_query('id') not in ceph_object_storage_period_zone_ids or
+      ceph_object_storage_placement_changed | bool
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin period update --commit"
   register: ceph_object_storage_period_commit
   changed_when: true
@@ -279,6 +286,24 @@
       - >-
         ceph_object_storage_zone_final.stdout | from_json | json_query('id') in
         (ceph_object_storage_period_final.stdout | from_json | json_query('period_map.zonegroups[].zones[].id') | flatten)
+  no_log: true
+
+- name: Require committed zonegroup classes and exact local zone placement
+  vars:
+    ansible_become: false
+    committed_placement:
+      zonegroup: >-
+        {{ ceph_object_storage_period_final.stdout | from_json | json_query('period_map.zonegroups') |
+           selectattr('id', 'equalto', ceph_object_storage_zonegroup_final.stdout | from_json | json_query('id')) |
+           first | default({}) }}
+      zone: "{{ ceph_object_storage_zone_final.stdout | from_json }}"
+  ansible.builtin.command:
+    cmd: "{{ role_path }}/files/validate_rgw_placement.py"
+    stdin: "{{ committed_placement | to_json }}"
+    stdin_add_newline: false
+  delegate_to: localhost
+  become: false
+  changed_when: false
   no_log: true
 
 - name: Create the local RGW credentials directory
@@ -352,8 +377,18 @@
     ansible_become: false
   changed_when: false
 
+- name: Install the public RGW CA certificate
+  ansible.builtin.copy:
+    src: "{{ ceph_object_storage_tls_certificate_file }}"
+    dest: /etc/ceph/rgw-h0me-public.crt
+    owner: root
+    group: root
+    mode: "0644"
+  delegate_to: "{{ item }}"
+  loop: "{{ ceph_object_storage_hosts }}"
+
 - name: Read the current RGW service specification
-  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch ls --service_name rgw.{{ ceph_object_storage_service_id }} --format json"
+  ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph orch ls --service_type rgw --format json"
   register: ceph_object_storage_current_service
   changed_when: false
   no_log: true
@@ -416,6 +451,7 @@
   register: ceph_object_storage_daemons
   changed_when: false
   until: >-
+    (ceph_object_storage_daemons.stdout | from_json | length == ceph_object_storage_hosts | length) and
     (ceph_object_storage_daemons.stdout | from_json |
      selectattr('service_name', 'equalto', service_name) | list | length == ceph_object_storage_hosts | length) and
     (ceph_object_storage_daemons.stdout | from_json |
@@ -442,7 +478,10 @@
 - name: Reject an undeclared default RGW data pool
   ansible.builtin.assert:
     that:
-      - "'default.rgw.buckets.data' not in (ceph_object_storage_final_pools.stdout | from_json | map(attribute='pool_name') | list)"
+      - >-
+        ceph_object_storage_final_pools.stdout | from_json | map(attribute='pool_name') |
+        select('match', '^default[.]rgw[.]') |
+        difference(['default.rgw.control', 'default.rgw.meta', 'default.rgw.log']) | length == 0
 
 - name: Require Ceph health after object storage
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- ceph status --format json"

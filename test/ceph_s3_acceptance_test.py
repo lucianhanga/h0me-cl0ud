@@ -126,14 +126,14 @@ class CephS3AcceptanceTest(unittest.TestCase):
     def tearDown(self):
         self.directory.cleanup()
 
-    def run_acceptance(self, failure=None):
+    def run_acceptance(self, failure=None, endpoint="https://localhost:9443"):
         environment = dict(self.environment)
         if failure:
             environment["FAKE_CURL_FAIL_ONCE"] = failure
         return subprocess.run(
             [
                 sys.executable, str(SCRIPT),
-                "--endpoint", "https://localhost:9443",
+                "--endpoint", endpoint,
                 "--credentials", str(self.credentials),
                 "--cacert", str(self.cacert),
                 "--bucket-prefix", "h0me-test",
@@ -151,6 +151,9 @@ class CephS3AcceptanceTest(unittest.TestCase):
         self.assertGreater(len(calls), 0)
         for call in calls:
             joined = " ".join(call["args"])
+            self.assertEqual(call["args"][0], "--disable")
+            self.assertIn("--proto", call["args"])
+            self.assertIn("https", call["args"])
             self.assertNotIn("test-access", joined)
             self.assertNotIn("test-secret", joined)
             self.assertNotIn(" -k ", f" {joined} ")
@@ -178,6 +181,12 @@ class CephS3AcceptanceTest(unittest.TestCase):
         self.assertFalse(state["bucket"])
         self.assertEqual(state["objects"], {})
         self.assertIsNone(state["lifecycle"])
+
+    def test_rejects_plaintext_http_before_calling_curl(self):
+        result = self.run_acceptance(endpoint="http://localhost:9443")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("HTTPS", result.stderr)
+        self.assertFalse(self.log.exists())
 
     def test_failure_still_removes_test_bucket_and_credentials_config(self):
         result = self.run_acceptance(failure="GET hot.txt")

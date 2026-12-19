@@ -1,6 +1,7 @@
 ---
 service_type: rgw
 service_id: {{ ceph_object_storage_service_id }}
+service_name: rgw.{{ ceph_object_storage_service_id }}
 placement:
   hosts:
 {% for host in ceph_object_storage_hosts %}

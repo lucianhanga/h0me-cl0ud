@@ -384,3 +384,26 @@ tests:
       - eval_time: 9m
         alertname: CephRGWMetricsMissing
         exp_alerts: []
+
+  - name: Ceph object pool metrics exclude stale manager samples
+    interval: 1m
+    input_series:
+      - series: 'up{job="ceph",hostname="ceph-01",instance="192.168.10.13:9283",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '0x10'
+      - series: 'up{job="ceph",hostname="ceph-03",instance="192.168.10.15:9283",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '1x10'
+      - series: 'ceph_pool_metadata{job="ceph",pool_id="10",name="h0me-rgw-buckets-hot",hostname="ceph-01",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '1x10'
+      - series: 'ceph_pool_metadata{job="ceph",pool_id="10",name="h0me-rgw-buckets-hot",hostname="ceph-03",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '1x10'
+      - series: 'ceph_pool_stored{job="ceph",pool_id="10",hostname="ceph-01",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '50x10'
+      - series: 'ceph_pool_stored{job="ceph",pool_id="10",hostname="ceph-03",region="de-muc-1",availability_zone="de-muc-1a"}'
+        values: '90x10'
+    promql_expr_test:
+      - expr: >-
+          max by (name) (max by (pool_id, hostname,region,availability_zone) (ceph_pool_stored and on(hostname,region,availability_zone) max by (hostname,region,availability_zone) ((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=~"h0me-rgw-buckets-hot|h0me-rgw-buckets-cold"})))
+        eval_time: 6m
+        exp_samples:
+          - labels: '{name="h0me-rgw-buckets-hot"}'
+            value: 90

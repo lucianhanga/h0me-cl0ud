@@ -59,18 +59,80 @@ def service_differences(current, desired):
                 return
             for key, value in expected.items():
                 compare(value, actual.get(key), f"{path}.{key}" if path else key)
+        elif path == "spec.rgw_frontend_ssl_certificate" and isinstance(expected, str) and isinstance(actual, str):
+            if "".join(expected.split()) != "".join(actual.split()):
+                differences.append(path)
         elif expected != actual:
             differences.append(path)
 
+    for key in current[0]:
+        if key not in set(desired) | {"events", "status"}:
+            differences.append(key)
+    for key in current[0].get("spec", {}):
+        if key not in set(desired.get("spec", {})) | {"rgw_exit_timeout_secs"}:
+            differences.append(f"spec.{key}")
     compare(desired, current[0], "")
-    return differences
+    return sorted(differences)
+
+
+def validate_runtime(document):
+    expected_hosts = {
+        "ceph-01": "192.168.10.13",
+        "ceph-02": "192.168.10.14",
+        "ceph-03": "192.168.10.15",
+    }
+    services = document["services"]
+    if len(services) != 1:
+        raise ValueError("expected exactly one RGW service")
+    service = services[0]
+    if service.get("service_type") != "rgw" or service.get("service_name") != "rgw.h0me":
+        raise ValueError("unexpected RGW service identity")
+    if service.get("placement", {}).get("hosts", []) != list(expected_hosts):
+        raise ValueError("wrong RGW service hosts")
+    if service.get("networks") != ["192.168.10.0/24"]:
+        raise ValueError("wrong RGW service network")
+    spec = service.get("spec", {})
+    required = {
+        "rgw_realm": "default",
+        "rgw_zonegroup": "default",
+        "rgw_zone": "default",
+        "rgw_frontend_port": 9443,
+        "ssl": True,
+        "only_bind_port_on_networks": True,
+    }
+    for key, value in required.items():
+        if spec.get(key) != value:
+            raise ValueError(f"wrong RGW service {key}")
+    if not spec.get("rgw_frontend_ssl_certificate"):
+        raise ValueError("RGW TLS material is absent")
+    if set(spec) - set(required) - {"rgw_frontend_ssl_certificate", "rgw_exit_timeout_secs"}:
+        raise ValueError("unexpected RGW service field")
+
+    daemons = document["daemons"]
+    if len(daemons) != len(expected_hosts):
+        raise ValueError("wrong RGW daemon count")
+    if sorted(daemon.get("hostname") for daemon in daemons) != sorted(expected_hosts):
+        raise ValueError("wrong RGW daemon hosts")
+    for daemon in daemons:
+        if (
+            daemon.get("service_name") != "rgw.h0me" or
+            daemon.get("status_desc") != "running" or
+            daemon.get("ip") != expected_hosts[daemon["hostname"]] or
+            daemon.get("ports") != [9443]
+        ):
+            raise ValueError("wrong RGW daemon listener or state")
 
 
 def main():
     service_diff = "--service-diff" in sys.argv
+    runtime = "--runtime" in sys.argv
+    if service_diff and runtime:
+        raise SystemExit("choose at most one validation mode")
     try:
         document = json.load(sys.stdin)
-        if service_diff:
+        if runtime:
+            validate_runtime(document)
+        elif service_diff:
             differences = service_differences(document["current"], document["desired"])
             if differences:
                 print("RGW service differs: " + ", ".join(differences))
