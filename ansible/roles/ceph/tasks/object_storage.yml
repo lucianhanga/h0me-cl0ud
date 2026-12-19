@@ -341,3 +341,6 @@
   until: "ceph_object_storage_final_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK'"
   retries: 30
   delay: 5
+
+- name: Configure the protected RGW object owner
+  ansible.builtin.include_tasks: rgw_credentials.yml

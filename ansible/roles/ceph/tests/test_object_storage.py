@@ -176,6 +176,27 @@ class CephObjectStorageTest(unittest.TestCase):
         self.assertIn("--service-diff", self.tasks_text)
         self.assertIn("ceph_object_storage_service_diff.rc | int == 2", self.tasks_text)
 
+    def test_owner_credentials_are_generated_once_and_saved_without_secret_output(self):
+        path = ROLE / "tasks/rgw_credentials.yml"
+        self.assertTrue(path.exists())
+        text = path.read_text()
+        tasks = yaml.safe_load(text)
+        self.assertLess(text.index("radosgw-admin user info"), text.index("radosgw-admin user create"))
+        for forbidden in ["radosgw-admin user modify", "radosgw-admin key create", "--access-key", "--secret-key"]:
+            self.assertNotIn(forbidden, text)
+        for task in tasks:
+            if any(marker in str(task.get("ansible.builtin.command", "")) for marker in ["radosgw-admin user", "radosgw-admin key"]):
+                self.assertIs(task.get("no_log"), True, task["name"])
+        save = next(task for task in tasks if task.get("name") == "Save the protected RGW owner credentials")
+        self.assertEqual(save["ansible.builtin.copy"]["dest"], "{{ ceph_object_storage_credentials_file }}")
+        self.assertEqual(save["ansible.builtin.copy"]["mode"], "0600")
+        self.assertEqual(save["delegate_to"], "localhost")
+        self.assertIs(save.get("no_log"), True)
+        self.assertIn("access_key", str(save))
+        self.assertIn("secret_key", str(save))
+        self.assertIn("ceph_object_storage_s3_keys | length == 1", text)
+        self.assertLess(self.tasks_text.index("Require Ceph health after object storage"), self.tasks_text.index("include_tasks: rgw_credentials.yml"))
+
     def test_service_readback_requires_three_exact_running_daemons_and_health(self):
         wait = self.task("Wait for the exact running RGW daemon set")
         self.assertIn("ceph orch ps --daemon-type rgw --format json", wait["ansible.builtin.command"])
