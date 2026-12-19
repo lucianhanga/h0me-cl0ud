@@ -206,6 +206,43 @@ class CephObjectStorageTest(unittest.TestCase):
         self.assertIn("--service-diff", self.tasks_text)
         self.assertIn("ceph_object_storage_service_diff.rc | int == 2", self.tasks_text)
 
+    def test_object_dashboard_has_named_fresh_pools_and_rgw_inventory(self):
+        import json
+        path = ROOT / "ansible/roles/grafana/files/ceph-health.json"
+        dashboard = json.loads(path.read_text())
+        panels = dashboard["panels"]
+        expected_titles = {
+            "RGW daemon inventory",
+            "Hot object pool stored",
+            "Cold object pool stored",
+            "Hot object pool quota",
+            "Cold object pool quota",
+            "Hot object quota used",
+            "Cold object quota used",
+        }
+        selected = {panel["title"]: panel for panel in panels if panel.get("title") in expected_titles}
+        self.assertEqual(set(selected), expected_titles)
+        for panel in selected.values():
+            self.assertIn("time() - timestamp(up", panel["targets"][0]["expr"])
+        for title in ["Hot object pool stored", "Cold object pool stored", "Hot object pool quota", "Cold object pool quota", "Hot object quota used", "Cold object quota used"]:
+            self.assertEqual(selected[title]["targets"][0]["legendFormat"], "{{name}}")
+        self.assertEqual(selected["RGW daemon inventory"]["targets"][0]["legendFormat"], "{{ceph_daemon}}")
+        self.assertIn("25 GiB", selected["Hot object pool quota"]["description"])
+        self.assertIn("250 GiB", selected["Cold object pool quota"]["description"])
+        for panel in selected.values():
+            position = panel["gridPos"]
+            for other in panels:
+                if other is panel or "gridPos" not in other:
+                    continue
+                other_position = other["gridPos"]
+                overlaps = (
+                    position["x"] < other_position["x"] + other_position["w"] and
+                    position["x"] + position["w"] > other_position["x"] and
+                    position["y"] < other_position["y"] + other_position["h"] and
+                    position["y"] + position["h"] > other_position["y"]
+                )
+                self.assertFalse(overlaps, f"{panel['title']} overlaps {other.get('title')}")
+
     def test_localhost_tasks_disable_inventory_become(self):
         def walk(tasks):
             for task in tasks:

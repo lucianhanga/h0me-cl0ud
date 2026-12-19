@@ -297,3 +297,90 @@ tests:
               summary: "Ceph core health metrics are missing"
               description: "No manager has supplied Ceph core health telemetry for more than five minutes. Check the ceph job and active MGR module."
               dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+
+  - name: CephObjectPoolQuotaHigh waits fifteen minutes and recovers
+    interval: 1m
+    input_series:
+      - series: 'ceph_pool_metadata{job="ceph",pool_id="10",name="h0me-rgw-buckets-hot",hostname="ceph-01"}'
+        values: '1x18'
+      - series: 'ceph_pool_metadata{job="ceph",pool_id="10",name="h0me-rgw-buckets-hot",hostname="ceph-03"}'
+        values: '1x18'
+      - series: 'ceph_pool_stored{job="ceph",pool_id="10",hostname="ceph-01"}'
+        values: '70 85x15 70 70'
+      - series: 'ceph_pool_stored{job="ceph",pool_id="10",hostname="ceph-03"}'
+        values: '70 85x15 70 70'
+      - series: 'ceph_pool_quota_bytes{job="ceph",pool_id="10",hostname="ceph-01"}'
+        values: '100x18'
+      - series: 'ceph_pool_quota_bytes{job="ceph",pool_id="10",hostname="ceph-03"}'
+        values: '100x18'
+      - series: 'up{job="ceph",hostname="ceph-01",instance="192.168.10.13:9283"}'
+        values: '1x18'
+      - series: 'up{job="ceph",hostname="ceph-03",instance="192.168.10.15:9283"}'
+        values: '1x18'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CephObjectPoolQuotaHigh
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: CephObjectPoolQuotaHigh
+        exp_alerts:
+          - exp_labels:
+              name: h0me-rgw-buckets-hot
+              severity: warning
+            exp_annotations:
+              summary: "Ceph object pool h0me-rgw-buckets-hot exceeds 80% of quota"
+              description: "The logical object-data quota for h0me-rgw-buckets-hot has exceeded 80% for more than 15 minutes. Review shared class capacity and request a reviewed quota change; no automatic expansion occurs."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 17m
+        alertname: CephObjectPoolQuotaHigh
+        exp_alerts: []
+
+  - name: CephRGWMetricsMissing identifies one absent daemon and recovers
+    interval: 1m
+    input_series:
+      - series: 'up{job="ceph",hostname="ceph-03",instance="192.168.10.15:9283"}'
+        values: '1x10'
+      - series: 'ceph_rgw_metadata{job="ceph",hostname="ceph-01",ceph_daemon="rgw.h0me.ceph-01.one"}'
+        values: '1 1 _x6 1 1'
+      - series: 'ceph_rgw_metadata{job="ceph",hostname="ceph-02",ceph_daemon="rgw.h0me.ceph-02.two"}'
+        values: '1x10'
+      - series: 'ceph_rgw_metadata{job="ceph",hostname="ceph-03",ceph_daemon="rgw.h0me.ceph-03.three"}'
+        values: '1x10'
+    promql_expr_test:
+      - expr: 'max((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 6m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: 'absent_over_time(ceph_rgw_metadata{hostname="ceph-01"}[5m]) and on() max((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))'
+        eval_time: 7m
+        exp_samples:
+          - labels: '{hostname="ceph-01"}'
+            value: 1
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CephRGWMetricsMissing
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: CephRGWMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              hostname: ceph-01
+              severity: critical
+            exp_annotations:
+              summary: "Ceph RGW telemetry is missing on ceph-01"
+              description: "No active manager has supplied RGW metadata for ceph-01 for more than five minutes while manager telemetry remains fresh. Check the RGW daemon on that host; do not stop another daemon to test this alert."
+              dashboard_url: "http://localhost:3000/d/h0me-ceph-health/ceph-health"
+      - eval_time: 9m
+        alertname: CephRGWMetricsMissing
+        exp_alerts: []
+
+  - name: CephRGWMetricsMissing stays quiet without a fresh manager
+    interval: 1m
+    input_series:
+      - series: 'up{job="ceph",hostname="ceph-03",instance="192.168.10.15:9283"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: CephRGWMetricsMissing
+        exp_alerts: []

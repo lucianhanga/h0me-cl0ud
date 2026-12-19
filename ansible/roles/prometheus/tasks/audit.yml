@@ -251,6 +251,67 @@
     that: prometheus_expected_ceph_alerts | difference(prometheus_alert_rule_names) | length == 0
     fail_msg: "One or more Ceph alert rules are not loaded"
 
+- name: Select whether reviewed object storage is enabled
+  ansible.builtin.set_fact:
+    prometheus_object_storage_enabled: true
+  loop: "{{ groups['ceph'] | default([]) | sort }}"
+  when:
+    - item in groups['current']
+    - hostvars[item]['ceph_object_storage_enabled'] | default(false) | bool
+
+- name: Check that every object-storage alert rule is loaded
+  when: prometheus_object_storage_enabled | default(false) | bool
+  vars:
+    prometheus_expected_object_alerts:
+      - CephObjectPoolQuotaHigh
+      - CephRGWMetricsMissing
+  ansible.builtin.assert:
+    that: prometheus_expected_object_alerts | difference(prometheus_alert_rule_names) | length == 0
+    fail_msg: "One or more object-storage alert rules are not loaded"
+
+- name: Query fresh RGW daemon metadata
+  when: prometheus_object_storage_enabled | default(false) | bool
+  vars:
+    rgw_query: >-
+      ceph_rgw_metadata and on()
+      max((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/query?query={{ rgw_query | urlencode }}"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_rgw_samples
+
+- name: Require fresh metadata for every current RGW host
+  when: prometheus_object_storage_enabled | default(false) | bool
+  ansible.builtin.assert:
+    that:
+      - "(prometheus_rgw_samples.json.data.result | map(attribute='metric.hostname') | sort) == (prometheus_ceph_hosts | sort)"
+      - "(prometheus_rgw_samples.json.data.result | map(attribute='metric.ceph_daemon') | unique | length) == (prometheus_ceph_hosts | length)"
+    fail_msg: "Not every current Ceph host supplies fresh RGW metadata"
+
+- name: Query fresh hot and cold object-pool quotas
+  when: prometheus_object_storage_enabled | default(false) | bool
+  vars:
+    quota_query: >-
+      max by (name) (max by (pool_id) (ceph_pool_quota_bytes) * on(pool_id) group_left(name)
+      (max by (pool_id, name) (ceph_pool_metadata{name=~"h0me-rgw-buckets-hot|h0me-rgw-buckets-cold"})))
+      and on() max((up{job="ceph"} == 1) and (time() - timestamp(up{job="ceph"}) < 60))
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}:{{ prometheus_port }}/api/v1/query?query={{ quota_query | urlencode }}"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: prometheus_object_quota_samples
+
+- name: Require fresh exact hot and cold object-pool quotas
+  when: prometheus_object_storage_enabled | default(false) | bool
+  ansible.builtin.assert:
+    that:
+      - "(prometheus_object_quota_samples.json.data.result | map(attribute='metric.name') | sort) == ['h0me-rgw-buckets-cold', 'h0me-rgw-buckets-hot']"
+      - "prometheus_object_quota_samples.json.data.result | map(attribute='value') | map('last') | map('float') | list | sort == [26843545600, 268435456000]"
+    fail_msg: "Hot and cold object-pool quotas are missing, stale, or incorrect"
+
 - name: Check missing-series coverage for every current host
   ansible.builtin.assert:
     that:
