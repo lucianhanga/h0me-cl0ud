@@ -105,6 +105,11 @@ class CephObjectStorageTest(unittest.TestCase):
         self.assertIn("radosgw-admin realm create --rgw-realm {{ ceph_object_storage_realm }} --default", self.tasks_text)
         self.assertEqual(self.defaults["ceph_object_storage_realm"], "default")
         self.assertLess(self.tasks_text.index("radosgw-admin realm create"), self.tasks_text.index("radosgw-admin zonegroup create"))
+        create_realm = self.task("Create the default local RGW realm")
+        self.assertIn("No default realm is set", create_realm["when"])
+        self.assertIn("ceph_object_storage_realm_initial.stdout | trim in ['No default realm is set', '']", create_realm["when"])
+        conflict = self.task("Require no conflicting default RGW realm")["ansible.builtin.assert"]["that"]
+        self.assertIn("ceph_object_storage_realm_initial.stdout | trim in ['No default realm is set', '', ceph_object_storage_realm]", conflict)
         self.assertIn("radosgw-admin zonegroup get", self.tasks_text)
         self.assertIn("radosgw-admin zone get", self.tasks_text)
         self.assertIn("zonegroup placement", self.tasks_text)

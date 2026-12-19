@@ -32,8 +32,13 @@
   failed_when: false
   no_log: true
 
+- name: Require no conflicting default RGW realm
+  ansible.builtin.assert:
+    that:
+      - "ceph_object_storage_realm_initial.stdout | trim in ['No default realm is set', '', ceph_object_storage_realm]"
+
 - name: Create the default local RGW realm
-  when: ceph_object_storage_realm_initial.stdout | trim == ''
+  when: ceph_object_storage_realm_initial.stdout | trim in ['No default realm is set', '']
   ansible.builtin.command: "{{ ceph_cephadm_path }} shell -- radosgw-admin realm create --rgw-realm {{ ceph_object_storage_realm }} --default"
   register: ceph_object_storage_realm_create
   changed_when: true
