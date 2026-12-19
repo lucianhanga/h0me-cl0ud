@@ -55,9 +55,12 @@ A Ceph cluster uses several daemon and interface types:
 | MON | Maintains cluster maps and quorum |
 | MGR | Provides management functions, metrics, and dashboard modules |
 | MDS | Supplies metadata services for CephFS; not required for RBD |
-| RBD | Provides the block-storage interface commonly used for virtual disks |
+| RBD | Provides the block-storage interface commonly used for virtual disks and VM images |
+| RGW | Provides S3-compatible object storage through the Ceph Object Gateway; no MDS is required |
 
 A provider may expose different storage classes, for example NVMe-backed storage for latency-sensitive workloads, SSD-backed storage for general use, and HDD-backed storage for capacity-oriented data. These are examples, not prescribed SCS classes.
+
+RBD block storage, VM images, RGW object data, and CephFS files can share the same physical OSD capacity; their logical pool limits are not independent free-space reservations. The current lab maps hot S3 `STANDARD` objects to SSD and cold `STANDARD_IA` objects to HDD, with owner-controlled lifecycle rules and no automatic transition by default. See [Ceph cluster architecture and operations](ceph-cluster.md#s3-compatible-object-storage) for deployed quotas and access boundaries.
 
 ### Redundancy and failure domains
 

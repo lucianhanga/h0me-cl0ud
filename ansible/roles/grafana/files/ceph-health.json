@@ -152,7 +152,7 @@
       "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
       "gridPos": {"h": 8, "w": 8, "x": 0, "y": 30},
       "options": {"colorMode": "value", "textMode": "value_and_name", "noValue": "NO FRESH CEPH DATA"},
-      "targets": [{"editorMode": "code", "expr": "max by (ceph_daemon,hostname) (ceph_rgw_metadata) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{ceph_daemon}}", "instant": true, "range": false, "refId": "A"}],
+      "targets": [{"editorMode": "code", "expr": "max by (ceph_daemon,hostname) (ceph_rgw_metadata{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{ceph_daemon}}", "instant": true, "range": false, "refId": "A"}],
       "title": "RGW daemon inventory",
       "type": "stat"
     },
@@ -162,7 +162,7 @@
       "fieldConfig": {"defaults": {"unit": "percent", "max": 100}, "overrides": []},
       "gridPos": {"h": 8, "w": 8, "x": 8, "y": 30},
       "options": {"colorMode": "value", "textMode": "value_and_name", "noValue": "NO FRESH CEPH DATA"},
-      "targets": [{"editorMode": "code", "expr": "100 * (max by (name) (max by (pool_id) (ceph_pool_stored) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-hot\"}))) / max by (name) (max by (pool_id) (ceph_pool_quota_bytes) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-hot\"})))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
+      "targets": [{"editorMode": "code", "expr": "100 * (max by (name) (max by (pool_id) (ceph_pool_stored{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-hot\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}))) / max by (name) (max by (pool_id) (ceph_pool_quota_bytes{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-hot\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
       "title": "Hot object quota used",
       "type": "stat"
     },
@@ -172,7 +172,7 @@
       "fieldConfig": {"defaults": {"unit": "percent", "max": 100}, "overrides": []},
       "gridPos": {"h": 8, "w": 8, "x": 16, "y": 30},
       "options": {"colorMode": "value", "textMode": "value_and_name", "noValue": "NO FRESH CEPH DATA"},
-      "targets": [{"editorMode": "code", "expr": "100 * (max by (name) (max by (pool_id) (ceph_pool_stored) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-cold\"}))) / max by (name) (max by (pool_id) (ceph_pool_quota_bytes) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-cold\"})))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
+      "targets": [{"editorMode": "code", "expr": "100 * (max by (name) (max by (pool_id) (ceph_pool_stored{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-cold\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}))) / max by (name) (max by (pool_id) (ceph_pool_quota_bytes{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-cold\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
       "title": "Cold object quota used",
       "type": "stat"
     },
@@ -182,7 +182,7 @@
       "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
       "gridPos": {"h": 8, "w": 6, "x": 0, "y": 38},
       "options": {"colorMode": "value", "textMode": "value_and_name", "noValue": "NO FRESH CEPH DATA"},
-      "targets": [{"editorMode": "code", "expr": "max by (name) (max by (pool_id) (ceph_pool_stored) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-hot\"}))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
+      "targets": [{"editorMode": "code", "expr": "max by (name) (max by (pool_id) (ceph_pool_stored{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-hot\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
       "title": "Hot object pool stored",
       "type": "stat"
     },
@@ -192,7 +192,7 @@
       "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
       "gridPos": {"h": 8, "w": 6, "x": 6, "y": 38},
       "options": {"colorMode": "value", "textMode": "value_and_name", "noValue": "NO FRESH CEPH DATA"},
-      "targets": [{"editorMode": "code", "expr": "max by (name) (max by (pool_id) (ceph_pool_stored) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-cold\"}))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
+      "targets": [{"editorMode": "code", "expr": "max by (name) (max by (pool_id) (ceph_pool_stored{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-cold\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
       "title": "Cold object pool stored",
       "type": "stat"
     },
@@ -202,7 +202,7 @@
       "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
       "gridPos": {"h": 8, "w": 6, "x": 12, "y": 38},
       "options": {"colorMode": "value", "textMode": "value_and_name", "noValue": "NO FRESH CEPH DATA"},
-      "targets": [{"editorMode": "code", "expr": "max by (name) (max by (pool_id) (ceph_pool_quota_bytes) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-hot\"}))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
+      "targets": [{"editorMode": "code", "expr": "max by (name) (max by (pool_id) (ceph_pool_quota_bytes{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-hot\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
       "title": "Hot object pool quota",
       "type": "stat"
     },
@@ -212,7 +212,7 @@
       "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
       "gridPos": {"h": 8, "w": 6, "x": 18, "y": 38},
       "options": {"colorMode": "value", "textMode": "value_and_name", "noValue": "NO FRESH CEPH DATA"},
-      "targets": [{"editorMode": "code", "expr": "max by (name) (max by (pool_id) (ceph_pool_quota_bytes) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-cold\"}))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
+      "targets": [{"editorMode": "code", "expr": "max by (name) (max by (pool_id) (ceph_pool_quota_bytes{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) * on(pool_id) group_left(name) (max by (pool_id, name) (ceph_pool_metadata{name=\"h0me-rgw-buckets-cold\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}))) and on() max((up{job=\"ceph\"} == 1) and (time() - timestamp(up{job=\"ceph\"}) < 60))", "legendFormat": "{{name}}", "instant": true, "range": false, "refId": "A"}],
       "title": "Cold object pool quota",
       "type": "stat"
     }

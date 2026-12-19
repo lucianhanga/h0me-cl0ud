@@ -43,6 +43,9 @@ ruby script/validate-docs.rb
 ruby -c autoinstall/validate.rb
 ruby -c autoinstall/verify-host.rb
 ruby -c ansible/h0me-host
+ruby -c ansible/h0me-ceph
+ruby test/h0me_ceph_test.rb
+python3 -m unittest discover -s test -p 'ceph_s3_acceptance_test.py'
 bash -n ansible/roles/common/files/h0me-health
 ```
 

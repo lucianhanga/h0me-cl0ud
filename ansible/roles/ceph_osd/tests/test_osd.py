@@ -65,10 +65,10 @@ class CephOsdSafetyTest(unittest.TestCase):
         self.assertEqual(ceph02["ceph_osd_baseline_osds"], 3)
         self.assertEqual(ceph02["ceph_osd_expected_cluster_osds"], 7)
         expected = [
-            ("pci-0000:00:14.0-usb-0:1.1:1.0-scsi-0:0:0:0", "Samsung SSD 850 EVO 500GB", "ssd"),
-            ("pci-0000:00:14.0-usb-0:1.4:1.0-scsi-0:0:0:0", "WDC WD5000LPVT-08G33T1", "hdd"),
-            ("pci-0000:00:14.0-usb-0:1.2:1.0-scsi-0:0:0:0", "ST9500420ASG", "hdd"),
-            ("pci-0000:00:14.0-usb-0:1.3:1.0-scsi-0:0:0:0", "ST500LM021-1KJ152", "hdd"),
+            ("pci-0000:00:14.0-usb-0:2.1:1.0-scsi-0:0:0:0", "Samsung SSD 850 EVO 500GB", "ssd"),
+            ("pci-0000:00:14.0-usb-0:2.4:1.0-scsi-0:0:0:0", "WDC WD5000LPVT-08G33T1", "hdd"),
+            ("pci-0000:00:14.0-usb-0:2.2:1.0-scsi-0:0:0:0", "ST9500420ASG", "hdd"),
+            ("pci-0000:00:14.0-usb-0:2.3:1.0-scsi-0:0:0:0", "ST500LM021-1KJ152", "hdd"),
         ]
         self.assertEqual(len(ceph02["ceph_osd_devices"]), 4)
         for device, (path, model, device_class) in zip(ceph02["ceph_osd_devices"], expected):

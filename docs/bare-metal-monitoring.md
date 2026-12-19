@@ -55,7 +55,7 @@ The wrapper targets only current inventory hosts. See the [Ansible operations gu
 ./h0me-host audit all
 ```
 
-Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, assigned cloud release, health-metrics timer, generated metric file, and textfile export. On `mgmt-01` it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, host-health freshness, local Grafana health and authentication, loopback listeners, all seven provisioned dashboards, and Grafana-to-Prometheus queries. When Ceph observability is enabled, it requires every configured `ceph` target, at least one fresh active core-health sample, and all seven Ceph alert rules. It does not change host configuration.
+Every current host must pass without unreachable or failed tasks. The audit checks the common baseline, node-exporter package and service, exporter HTTP endpoint, effective journald and reboot settings, assigned cloud release, health-metrics timer, generated metric file, and textfile export. On `mgmt-01` it also checks local Prometheus readiness, target labels, alert rules and synthetic tests, host-health freshness, local Grafana health and authentication, loopback listeners, all seven provisioned dashboards, and Grafana-to-Prometheus queries. When Ceph observability is enabled, it requires every configured `ceph` target, at least one fresh active core-health sample, and all seven core Ceph alert rules. With object storage enabled, it also requires the two object-service alert types, exact fresh hot/cold quotas, and fresh metadata from every RGW host. It does not change host configuration.
 
 After a reviewed change to the inventory's `cloud_release`, first run `./h0me-host apply all` to update the host release records. The audit intentionally reports a stale record until the hosts have converged.
 
@@ -156,7 +156,7 @@ All seven provisioned dashboards are in the **Bare metal** folder and are manage
 | **Bare-metal resources** | Load, pressure stalls, swap, disk utilization/latency/IOPS, network errors/drops, hardware temperatures, clock synchronization, service health, SMART, reboot/update state, and health-collector age |
 | **Backup health** | Local and Azure recovery-point age, attempt state, recovery-point size, attempt duration, firing backup alerts, and age/result history |
 | **UPS power health** | Utility/battery/low-battery state, charge, estimated runtime, load, supported real power, collection age, and voltage/frequency/power-state history |
-| **Ceph health** | Overall cluster health, scrape freshness, MON quorum, OSD up/in/down/out state, raw and pool capacity, per-OSD apply/commit latency, recovering PGs, and active health-check history |
+| **Ceph health** | Overall cluster health, scrape freshness, MON quorum, OSD up/in/down/out state, raw and pool capacity, per-OSD apply/commit latency, recovering PGs, active health-check history, named hot/cold object quotas and usage, and RGW daemon inventory |
 | **Node Exporter Full** | Pinned revision 42 with deep single-host CPU, memory, process, timing, systemd, filesystem, storage, network, socket, and node-exporter diagnostics |
 
 **Cloud health** is the executive starting point. Its **Active alerts** panel shows current firing and pending instances with evaluated hostnames and summaries, rather than raw annotation templates from the rule-management screen. Open **Bare-metal hosts** for availability and utilization, **Bare-metal resources** for hardware and collector diagnosis, **Backup health** for recovery-point freshness, **Ceph health** at **http://localhost:3000/d/h0me-ceph-health/ceph-health** for cluster state, and **Node Exporter Full** for deep single-host troubleshooting.
@@ -194,6 +194,8 @@ Expanding an alert rule and then an instance exposes its current state, host lab
 ![Ceph health dashboard showing HEALTH_OK, fresh telemetry, MON quorum, nine up/in OSDs, zero down/out OSDs, neutral-blue capacity values, and per-OSD apply/commit latency.](images/grafana-ceph-health-screenshot.png)
 
 Only the active MGR supplies cluster telemetry. `CephScrapeFailing` identifies an individual failed target, while `CephMetricsMissing` reports the absence of fresh core health from every manager rather than treating an empty standby response as a total outage. During the supervised 2026-12-18 MGR failover, fresh core health continued from the new active ceph-03 manager without a Ceph alert; host, MON, and OSD failure scenarios remain untested. Dashboards do not provide centralized logs, external notifications, or backup recovery by themselves.
+
+The same view also includes named hot/cold object-pool stored bytes, 25/250 GiB logical quotas, quota percentages, and per-host RGW metadata. `CephObjectPoolQuotaHigh` warns above 80% for 15 minutes. `CephRGWMetricsMissing` uses a five-minute `absent_over_time` window and requires fresh manager telemetry; it does not infer failure from idle request counters. The 2026-12-19 audit verified both alert types, exact quotas, and all three RGW metadata series without filling a pool or stopping a daemon.
 
 ## Dashboard hierarchy and executive cloud health
 
@@ -299,6 +301,8 @@ Prometheus loads `ansible/roles/prometheus/templates/host-alerts.yml.j2` into `/
 | `CephScrapeFailing` | Any configured MGR scrape is failing | 2 minutes | Critical |
 | `CephMetricsMissing` | No Ceph `up` series exists, or no active manager supplies core `ceph_health_status` | 5 minutes | Critical |
 | `CephUnexpectedDaemonVersion` | An OSD version does not contain the declared Ceph release | 15 minutes | Warning |
+| `CephObjectPoolQuotaHigh` | A hot/cold object-data pool exceeds 80% of its logical quota | 15 minutes | Warning |
+| `CephRGWMetricsMissing` | A current Ceph host has supplied no RGW metadata for five minutes while manager telemetry is fresh | Five-minute absence window | Critical |
 | `MonitoringBackupFailed` | A local/offsite backup attempt is unsuccessful | 15 minutes | Warning |
 | `MonitoringBackupStale` | A local/offsite last success exceeds 25 hours | 30 minutes beyond the threshold | Critical |
 | `MonitoringBackupMetricsMissing` | A management target has no backup samples | 30 minutes | Warning |
@@ -352,7 +356,7 @@ No host or service state is changed.
      'sudo promtool test rules /etc/prometheus/tests/host-alerts.test.yml && sudo promtool test rules /etc/prometheus/tests/ceph-alerts.test.yml'
    ```
 
-   Expected: `SUCCESS` for both suites. The tests cover pending/firing timing and labels for host downtime, clock synchronization, filesystem pressure, failed services, and all seven Ceph alerts, including missing telemetry and recovery. No OSD, host, or power interruption is required.
+   Expected: `SUCCESS` for both suites. The tests cover pending/firing timing and labels for host downtime, clock synchronization, filesystem pressure, failed services, and all core and object-storage Ceph alerts, including quota pressure, missing telemetry, and recovery. No OSD, host, or power interruption is required.
 
 3. Validate the deployed Prometheus and Alertmanager configuration without restarting anything:
 

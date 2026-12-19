@@ -55,6 +55,8 @@ Three cephadm-managed RGW daemons serve the same default single-site realm/zone 
 | Hot | `STANDARD` | `h0me-rgw-buckets-hot` | SSD | 25 GiB |
 | Cold | `STANDARD_IA` | `h0me-rgw-buckets-cold` | HDD | 250 GiB |
 
+![Object owner using a verified SSH tunnel to three RGW daemons, with hot STANDARD SSD and cold STANDARD_IA HDD pools, existing monitoring, and optional owner lifecycle rules.](images/ceph-object-storage.svg)
+
 New objects default to hot `STANDARD`. An owner selects cold storage explicitly with the S3 storage-class request header or equivalent SDK setting. An existing object can be moved deliberately with an S3 copy/replace operation selecting the other class.
 
 **Objects do not transition or expire by default.** Ansible manages RGW infrastructure, not owner lifecycle policies. A bucket owner may use the S3 lifecycle API to create rules for a whole bucket or for objects selected by prefix/tags. Tags select matching rules; tagging alone does not transition anything. Without an owner-created rule, the object stays in its current tier. Lifecycle rules are bucket configuration, not independent policies embedded in each object.
