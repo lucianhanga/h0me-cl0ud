@@ -212,6 +212,8 @@
     mode: "0700"
   delegate_to: localhost
   become: false
+  vars:
+    ansible_become: false
 
 - name: Read local RGW TLS private key
   ansible.builtin.stat:
@@ -219,6 +221,8 @@
   register: ceph_object_storage_tls_key_stat
   delegate_to: localhost
   become: false
+  vars:
+    ansible_become: false
   no_log: true
 
 - name: Read local RGW TLS certificate
@@ -227,6 +231,8 @@
   register: ceph_object_storage_tls_certificate_stat
   delegate_to: localhost
   become: false
+  vars:
+    ansible_become: false
   no_log: true
 
 - name: Require a complete RGW TLS keypair or a completely absent pair
@@ -247,6 +253,8 @@
     -out {{ ceph_object_storage_tls_certificate_file }}
   delegate_to: localhost
   become: false
+  vars:
+    ansible_become: false
   changed_when: true
   no_log: true
 
@@ -256,12 +264,16 @@
     mode: "0600"
   delegate_to: localhost
   become: false
+  vars:
+    ansible_become: false
   no_log: true
 
 - name: Verify the RGW certificate remains valid
   ansible.builtin.command: "openssl x509 -checkend 0 -noout -in {{ ceph_object_storage_tls_certificate_file }}"
   delegate_to: localhost
   become: false
+  vars:
+    ansible_become: false
   changed_when: false
 
 - name: Read the current RGW service specification

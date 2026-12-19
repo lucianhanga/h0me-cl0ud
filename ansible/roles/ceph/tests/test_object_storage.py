@@ -185,6 +185,20 @@ class CephObjectStorageTest(unittest.TestCase):
         self.assertIn("--service-diff", self.tasks_text)
         self.assertIn("ceph_object_storage_service_diff.rc | int == 2", self.tasks_text)
 
+    def test_localhost_tasks_disable_inventory_become(self):
+        def walk(tasks):
+            for task in tasks:
+                yield task
+                for block in ["block", "rescue", "always"]:
+                    yield from walk(task.get(block, []))
+        credential_path = ROLE / "tasks/rgw_credentials.yml"
+        credential_tasks = yaml.safe_load(credential_path.read_text()) if credential_path.exists() else []
+        for task in list(walk(self.tasks)) + credential_tasks:
+            if task.get("delegate_to") == "localhost":
+                with self.subTest(task=task.get("name")):
+                    self.assertIs(task.get("become"), False)
+                    self.assertIs(task.get("vars", {}).get("ansible_become"), False)
+
     def test_owner_credentials_are_generated_once_and_saved_without_secret_output(self):
         path = ROLE / "tasks/rgw_credentials.yml"
         self.assertTrue(path.exists())
