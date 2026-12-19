@@ -192,6 +192,9 @@ class CephClusterConfigTest(unittest.TestCase):
             {"name": "h0me-rgw-buckets-non-ec", "device_class": "ssd", **common, "application": "rgw"},
             {"name": "h0me-rgw-buckets-hot", "device_class": "ssd", **common, "application": "rgw", "quota_max_bytes": 26843545600},
             {"name": "h0me-rgw-buckets-cold", "device_class": "hdd", **common, "application": "rgw", "quota_max_bytes": 268435456000},
+            {"name": "default.rgw.control", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "default.rgw.meta", "device_class": "ssd", **common, "application": "rgw"},
+            {"name": "default.rgw.log", "device_class": "ssd", **common, "application": "rgw"},
         ])
         self.assertFalse(defaults["ceph_object_storage_enabled"])
         self.assertTrue(ceph01["ceph_object_storage_enabled"])

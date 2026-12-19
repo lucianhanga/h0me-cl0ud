@@ -92,6 +92,27 @@ ceph_pools:
     pg_autoscale_mode: "off"
     application: rgw
     quota_max_bytes: 268435456000
+  - name: default.rgw.control
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rgw
+  - name: default.rgw.meta
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rgw
+  - name: default.rgw.log
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rgw
 ceph_osd_devices:
   - path: /dev/disk/by-path/pci-0000:00:15.0-usb-0:1.1:1.0-scsi-0:0:0:0
     expected_model: WDC WD10JFCX-68N6GN0
