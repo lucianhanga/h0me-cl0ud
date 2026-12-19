@@ -39,6 +39,13 @@ def validate(document):
 
 
 def service_differences(current, desired):
+    if isinstance(current, str):
+        if current.strip() in ["", "No services reported"]:
+            current = []
+        else:
+            current = json.loads(current)
+    if not isinstance(current, list):
+        raise ValueError("RGW service list must be a JSON array")
     if not current:
         return ["service"]
     if len(current) != 1:

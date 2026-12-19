@@ -306,7 +306,7 @@
   vars:
     ansible_become: false
     service_document:
-      current: "{{ ceph_object_storage_current_service.stdout | from_json }}"
+      current: "{{ ceph_object_storage_current_service.stdout }}"
       desired: "{{ lookup('ansible.builtin.template', 'rgw-service.yml.j2') | from_yaml }}"
   ansible.builtin.command:
     cmd: "{{ role_path }}/files/validate_rgw_placement.py --service-diff"

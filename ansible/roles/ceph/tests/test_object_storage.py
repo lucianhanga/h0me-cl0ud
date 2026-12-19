@@ -184,6 +184,9 @@ class CephObjectStorageTest(unittest.TestCase):
         changed[0]["placement"]["hosts"] = ["ceph-01"]
         self.assertEqual(validator.service_differences(changed, desired), ["placement.hosts", "spec.rgw_frontend_port"])
         self.assertEqual(validator.service_differences([], desired), ["service"])
+        self.assertEqual(validator.service_differences("\nNo services reported\n", desired), ["service"])
+        with self.assertRaises(ValueError):
+            validator.service_differences("not json", desired)
         self.assertIn("--service-diff", self.tasks_text)
         self.assertIn("ceph_object_storage_service_diff.rc | int == 2", self.tasks_text)
 
