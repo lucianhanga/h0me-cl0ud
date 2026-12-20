@@ -1,0 +1,8 @@
+---
+- name: Launch and validate the first OpenStack VM
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  serial: 1
+  roles:
+    - openstack_first_vm

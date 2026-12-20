@@ -1,0 +1,17 @@
+---
+- name: Reconcile and validate the first VM without lifecycle disruption
+  ansible.builtin.command:
+    argv:
+      - ruby
+      - "{{ playbook_dir }}/../../script/openstack-first-vm.rb"
+      - apply
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_connection: local
+    ansible_become: false
+    ansible_user: "{{ lookup('env', 'USER') }}"
+  environment:
+    H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+  changed_when: false
+  no_log: true
