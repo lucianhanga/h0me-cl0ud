@@ -1,5 +1,6 @@
 require "minitest/autorun"
 require "pathname"
+require "rexml/document"
 
 class CurrentStateDocsTest < Minitest::Test
   ROOT = Pathname.new(File.expand_path("..", __dir__))
@@ -64,5 +65,27 @@ class CurrentStateDocsTest < Minitest::Test
     refute_match(/serial(?: number)?\s*[:=]/i, @document)
     refute_match(/BEGIN (?:RSA )?PRIVATE KEY/, @document)
     refute_match(/password\s*[:=]\s*\S+/i, @document)
+  end
+
+  def test_current_state_svg_is_accessible_and_matches_verified_scope
+    assert_includes @document, "images/cloud-current-state.svg"
+    path = ROOT.join("docs/images/cloud-current-state.svg")
+    assert File.exist?(path), "current-state SVG must exist"
+    text = path.read
+    document = REXML::Document.new(text)
+    root = document.root
+    assert_equal "img", root.attributes["role"]
+    assert_equal "1200", root.attributes["width"]
+    assert_equal "760", root.attributes["height"]
+    assert_equal "0 0 1200 760", root.attributes["viewBox"]
+    labelled = root.attributes["aria-labelledby"].to_s.split
+    assert_equal 2, labelled.length
+    labelled.each { |identifier| assert_includes text, %(id="#{identifier}") }
+    assert_includes text, "prefers-color-scheme: dark"
+    ["5 current hosts", "sw-01", "HEALTH_OK", "5.0 TiB", "STANDARD", "STANDARD_IA", "Prometheus", "Grafana", "backup", "UPS", "snapshot"].each do |value|
+      assert_includes text, value
+    end
+    refute_match(/BEGIN (?:RSA )?PRIVATE KEY|serial(?: number)?\s*[:=]/i, text)
+    refute_match(/\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b/i, text)
   end
 end

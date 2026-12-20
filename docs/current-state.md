@@ -15,6 +15,8 @@
 | UPS | Utility power online (`on_battery=0`); fresh collection at 09:34 CET; estimated runtime was 2351 seconds (about 39 minutes), not a measured full-load guarantee |
 | Cloud release | `cloud-2026.12.11`, declared in the [release manifest](../releases/manifest.yml) |
 
+![Current cloud state snapshot showing five current hosts, sw-01, healthy Ceph with 5.0 TiB raw capacity, hot and cold object tiers, monitoring, fresh backups, UPS, one active mgmt-01 service alert, and the documented failure and availability limitations.](images/cloud-current-state.svg)
+
 ## Infrastructure and access
 
 The authoritative host, role, region, zone, and current/planned assignments are in [the Ansible inventory](../ansible/inventory/hosts.yml). The current region is `de-muc-1` with simulated zone `de-muc-1a`; these logical labels do not create independent physical failure domains. Timișoara remains planned with no deployed hosts.

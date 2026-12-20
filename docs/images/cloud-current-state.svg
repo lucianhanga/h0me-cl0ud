@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="state-title state-description">
+  <title id="state-title">Current h0me-cl0ud state snapshot</title>
+  <desc id="state-description">Verified 2026-12-20: five current hosts and sw-01; Ceph HEALTH_OK with 5.0 TiB raw and 886 MiB used; hot STANDARD and cold STANDARD_IA object tiers; Prometheus, Grafana, backups, UPS, and switch. One critical nut-monitor.service alert on mgmt-01. This is a snapshot, not live monitoring; host, MON, and OSD failure remain untested.</desc>
+  <defs>
+    <style>
+      .canvas { fill: #f4f7fb; }
+      .card { fill: #ffffff; stroke: #b8c9da; stroke-width: 2; }
+      .ceph { fill: #eaf3fc; stroke: #5289bd; }
+      .ops { fill: #f0ecfa; stroke: #9277b5; }
+      .warning { fill: #fff3df; stroke: #b36a12; }
+      .limits { fill: #edf2f6; stroke: #7b91a4; }
+      .title { fill: #10243a; font: 700 30px Inter, system-ui, sans-serif; }
+      .section { fill: #10243a; font: 700 20px Inter, system-ui, sans-serif; }
+      .text { fill: #243c52; font: 400 15px Inter, system-ui, sans-serif; }
+      .small { fill: #496278; font: 400 13px Inter, system-ui, sans-serif; }
+      .code { fill: #173c60; font: 600 14px ui-monospace, SFMono-Regular, Consolas, monospace; }
+      .alert-title { fill: #82490b; font: 700 18px Inter, system-ui, sans-serif; }
+      .arrow { fill: none; stroke: #587d9a; stroke-width: 3; marker-end: url(#state-arrow); }
+      @media (prefers-color-scheme: dark) {
+        .canvas { fill: #101923; }
+        .card, .limits { fill: #192735; stroke: #7892a8; }
+        .ceph { fill: #172d42; stroke: #80b3e1; }
+        .ops { fill: #2b233b; stroke: #b49ad6; }
+        .warning { fill: #3e2c15; stroke: #e2a956; }
+        .title, .section { fill: #eef5fb; }
+        .text { fill: #d4e1ec; }
+        .small { fill: #b8c9d7; }
+        .code { fill: #b6d9f4; }
+        .alert-title { fill: #f4c98b; }
+      }
+    </style>
+    <marker id="state-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0 0L10 4L0 8Z" fill="#587d9a"/>
+    </marker>
+  </defs>
+
+  <rect class="canvas" width="1200" height="760"/>
+  <text class="title" x="40" y="48">Current cloud state</text>
+  <text class="text" x="40" y="78">Verified 2026-12-20 · snapshot, not live monitoring</text>
+
+  <rect class="card" x="40" y="104" width="1120" height="62" rx="16"/>
+  <text class="section" x="66" y="143">5 current hosts · sw-01 · Ceph HEALTH_OK · 5.0 TiB raw · 886 MiB used</text>
+
+  <rect class="card" x="40" y="194" width="310" height="246" rx="18"/>
+  <text class="section" x="66" y="230">Infrastructure</text>
+  <text class="code" x="66" y="262">mgmt-01 · management</text>
+  <text class="code" x="66" y="290">cmp-01 · compute</text>
+  <text class="code" x="66" y="318">ceph-01/02/03 · storage</text>
+  <text class="text" x="66" y="352">All five current hosts online</text>
+  <text class="small" x="66" y="380">Planned: mgmt-02, cmp-02</text>
+  <text class="small" x="66" y="404">Switch: sw-01 · FRITZ!Box upstream</text>
+
+  <rect class="ceph" x="378" y="194" width="430" height="246" rx="18"/>
+  <text class="section" x="404" y="230">Ceph storage</text>
+  <text class="text" x="404" y="262">3 MONs · 3 MGRs · 9 OSDs · 3 RGWs</text>
+  <text class="text" x="404" y="290">14 pools · 105 active+clean PGs</text>
+  <text class="code" x="404" y="324">STANDARD · hot SSD · 25 GiB</text>
+  <text class="code" x="404" y="352">STANDARD_IA · cold HDD · 250 GiB</text>
+  <text class="small" x="404" y="380">RBD: two copies on different hosts</text>
+  <text class="small" x="404" y="404">CephFS not deployed · RBD client open</text>
+
+  <rect class="ops" x="836" y="194" width="324" height="246" rx="18"/>
+  <text class="section" x="862" y="230">Operations</text>
+  <text class="code" x="862" y="262">Prometheus → Grafana</text>
+  <text class="text" x="862" y="290">Host, Ceph, and object metrics</text>
+  <text class="text" x="862" y="324">Local + offsite backup fresh</text>
+  <text class="text" x="862" y="352">UPS online · runtime estimate 39m</text>
+  <text class="small" x="862" y="380">Backup is not Ceph data backup</text>
+  <text class="small" x="862" y="404">Live view: Cloud health in Grafana</text>
+
+  <path class="arrow" d="M350 318H374"/>
+  <path class="arrow" d="M808 318H832"/>
+
+  <rect class="warning" x="40" y="468" width="1120" height="86" rx="18"/>
+  <text class="alert-title" x="66" y="504">1 active critical alert · nut-monitor.service failed on mgmt-01</text>
+  <text class="text" x="66" y="532">Investigate the service; the rest of the snapshot does not hide this alert.</text>
+
+  <rect class="limits" x="40" y="580" width="1120" height="140" rx="18"/>
+  <text class="section" x="66" y="616">Boundaries</text>
+  <text class="text" x="66" y="646">MGR-only failover tested · host/MON/OSD failure untested · no transparent tunnel failover</text>
+  <text class="text" x="66" y="674">Shared USB enclosures · size 2/min-size 1 · one monitoring host · one switch</text>
+  <text class="small" x="66" y="702">Snapshot values do not update themselves; use Grafana for live health.</text>
+</svg>
