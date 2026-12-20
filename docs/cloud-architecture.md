@@ -162,6 +162,8 @@ Technologies often involved include:
 
 Their presence in this list describes the production landscape; it does not select the future h0me-cl0ud toolchain.
 
+For the first persistent controller, the laboratory selected Kolla-Ansible because it combines repeatable Ansible lifecycle operations with versioned OpenStack containers. The [OpenStack controller guide](openstack-controller.md) records the actual single-controller scope and explains why this choice does not itself provide HA.
+
 The broader principle is **Infrastructure as Code**: configuration is represented in version-controlled definitions that can be reviewed, tested, and applied repeatedly.
 
 ## Physical reliability

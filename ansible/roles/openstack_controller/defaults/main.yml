@@ -1,0 +1,12 @@
+---
+openstack_controller_wrapper: "{{ playbook_dir }}/../h0me-openstack"
+openstack_controller_management_address: "{{ wired_management_address.split('/')[0] }}"
+openstack_controller_ovn_databases:
+  - name: ovn_nb_db
+    cli: ovn-nbctl
+    socket: ovnnb_db.sock
+    port: 6641
+  - name: ovn_sb_db
+    cli: ovn-sbctl
+    socket: ovnsb_db.sock
+    port: 6642

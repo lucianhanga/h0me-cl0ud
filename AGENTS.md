@@ -11,6 +11,7 @@ h0me-cl0ud is a documentation-first home laboratory for learning how cloud infra
 - `docs/mikrotik-switching.md`: MikroTik discovery, management access, recovery, and switching rules.
 - `docs/local-development-environment.md`: persistent private data, local setup, dongles, and archive backup/recovery.
 - `docs/ups-power-protection.md`: Eaton USB/NUT discovery evidence, safe management, and measured-capacity limitations.
+- `docs/openstack-controller.md`: Kolla-Ansible concepts, single-controller operations, private configuration, and current limitations.
 - `docs/versioning.md`: component versions, release strategy, and lifecycle policy.
 - `docs/documentation-conventions.md`: documentation evidence, safety, links, and SVG requirements.
 - `releases/manifest.yml`: declared cloud release and component versions.
@@ -46,6 +47,9 @@ ruby -c autoinstall/validate.rb
 ruby -c autoinstall/verify-host.rb
 ruby -c ansible/h0me-host
 ruby -c ansible/h0me-ceph
+ruby -c ansible/h0me-openstack
+ruby test/h0me_openstack_test.rb
+ruby test/openstack_controller_check_test.rb
 ruby test/h0me_ceph_test.rb
 python3 -m unittest discover -s test -p 'ceph_s3_acceptance_test.py'
 bash -n ansible/roles/common/files/h0me-health
@@ -58,6 +62,8 @@ ansible-inventory --graph
 ansible-playbook playbooks/common.yml --syntax-check
 ansible-playbook playbooks/site.yml --syntax-check
 ansible-playbook playbooks/ups.yml --syntax-check
+ansible-playbook playbooks/openstack-prerequisites.yml --syntax-check
+ansible-playbook playbooks/openstack.yml --syntax-check
 ansible-playbook playbooks/audit.yml --syntax-check
 ansible-playbook playbooks/switches.yml --syntax-check
 ansible-playbook playbooks/switch-upstream.yml --syntax-check
@@ -68,7 +74,7 @@ ansible-playbook playbooks/ceph.yml --syntax-check
 ansible-playbook playbooks/ceph-osds.yml --syntax-check
 ansible-playbook playbooks/network-audit.yml --syntax-check
 ansible-playbook playbooks/switch-backup.yml --syntax-check
-ansible-lint playbooks/common.yml playbooks/site.yml playbooks/ups.yml playbooks/audit.yml playbooks/switches.yml playbooks/switch-upstream.yml playbooks/wired-management.yml playbooks/compute-network.yml playbooks/storage-network.yml playbooks/ceph.yml playbooks/ceph-osds.yml playbooks/network-audit.yml playbooks/switch-backup.yml
+ansible-lint playbooks/common.yml playbooks/site.yml playbooks/ups.yml playbooks/openstack-prerequisites.yml playbooks/openstack.yml playbooks/audit.yml playbooks/switches.yml playbooks/switch-upstream.yml playbooks/wired-management.yml playbooks/compute-network.yml playbooks/storage-network.yml playbooks/ceph.yml playbooks/ceph-osds.yml playbooks/network-audit.yml playbooks/switch-backup.yml
 ```
 
 Use existing host validators for provisioning changes and test on one current host before expanding. Never contact planned hosts.

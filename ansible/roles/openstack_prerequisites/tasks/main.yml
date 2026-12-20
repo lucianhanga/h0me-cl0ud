@@ -1,0 +1,65 @@
+---
+- name: Select the root mount
+  ansible.builtin.set_fact:
+    openstack_prerequisites_root_mount: "{{ ansible_mounts | selectattr('mount', 'equalto', '/') | first }}"
+
+- name: Require supported capacity and operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == 'Ubuntu'
+      - ansible_distribution_version == '24.04'
+      - ansible_processor_vcpus >= 4
+      - ansible_memtotal_mb >= 8192
+      - openstack_prerequisites_root_mount.size_available >= 40 * 1024 * 1024 * 1024
+    fail_msg: "The controller needs Ubuntu 24.04, four CPUs, 8 GiB RAM, and 40 GiB free root space."
+
+- name: Read time synchronization
+  ansible.builtin.command: timedatectl show -p NTPSynchronized --value
+  register: openstack_prerequisites_time_sync
+  changed_when: false
+
+- name: Require synchronized time
+  ansible.builtin.assert:
+    that: openstack_prerequisites_time_sync.stdout | trim == 'yes'
+
+- name: Read the management interface address
+  ansible.builtin.command: "ip -br -4 address show dev {{ wired_management_interface }}.{{ wired_management_vlan_id }}"
+  register: openstack_prerequisites_management_address
+  changed_when: false
+
+- name: Read the default route
+  ansible.builtin.command: ip -4 route show default
+  register: openstack_prerequisites_default_route
+  changed_when: false
+
+- name: Require stable management and Wi-Fi recovery networking
+  ansible.builtin.assert:
+    that:
+      - "'{{ wired_management_address }}' in openstack_prerequisites_management_address.stdout"
+      - "'default via 192.168.1.1 dev {{ host_wifi_interface }}' in openstack_prerequisites_default_route.stdout"
+
+- name: Inspect the dummy Neutron external interface
+  ansible.builtin.command: ip -json link show dev kolla-external
+  register: openstack_prerequisites_external
+  changed_when: false
+  failed_when: false
+
+- name: Create the dummy Neutron external interface when absent
+  ansible.builtin.command: ip link add dev kolla-external type dummy
+  when: openstack_prerequisites_external.rc != 0
+  changed_when: true
+
+- name: Bring up the dummy Neutron external interface when needed
+  ansible.builtin.command: ip link set dev kolla-external up
+  when: openstack_prerequisites_external.rc != 0 or 'UP' not in ((openstack_prerequisites_external.stdout | from_json | first).flags | default([]))
+  changed_when: true
+
+- name: Read the dummy interface addresses
+  ansible.builtin.command: ip -br -4 address show dev kolla-external
+  register: openstack_prerequisites_external_addresses
+  changed_when: false
+
+- name: Require an unnumbered dummy interface
+  ansible.builtin.assert:
+    that: openstack_prerequisites_external_addresses.stdout | regex_search('[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+') is none
+    fail_msg: "kolla-external must not have an IP address in the controller-only increment."

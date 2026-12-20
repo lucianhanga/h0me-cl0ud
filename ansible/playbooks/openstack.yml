@@ -1,0 +1,9 @@
+---
+- name: Deploy and validate current OpenStack management hosts
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  serial: 1
+  roles:
+    - openstack_prerequisites
+    - openstack_controller
