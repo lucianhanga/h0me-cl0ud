@@ -42,7 +42,7 @@ Replace the controller-only dummy external interface during #159 with a reviewed
 - Neutron external network: `192.168.100.0/28`, gateway `192.168.100.1`, router gateway `192.168.100.2`, and a bounded floating-IP pool `192.168.100.10`–`192.168.100.14`.
 - Scoped forwarding/NAT only between `kolla-nat` and the existing Wi-Fi interface; preserve the default route through `192.168.1.1` and do not expose management services.
 
-This path supplies outbound DNS/internet and floating-IP access through `mgmt-01`. Operators can SSH to the VM using `mgmt-01` as the reviewed ProxyJump path. The NAT/forwarding change requires explicit implementation review in #159; it is not authorized or applied by this assessment ticket.
+This path supplies outbound DNS/internet and floating-IP access through `mgmt-01`. Operators can SSH to the VM using `mgmt-01` as the reviewed ProxyJump path. The #159 implementation applies the scoped NAT/forwarding service; #157 applied no host changes. OVN reports its router HA attribute as enabled, but one network node provides no failover or HA claim.
 
 ## Safety and acceptance interfaces
 

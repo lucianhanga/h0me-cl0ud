@@ -30,9 +30,9 @@ Kolla's documented minimum is two network interfaces, 8 GiB RAM, and 40 GiB disk
 
 The controller runs MariaDB, RabbitMQ, Memcached, Keystone, Glance, Placement, Nova API/conductor/scheduler, Neutron/OVN, and Horizon. Heat, Cinder, Kolla monitoring, central logging, HAProxy, ProxySQL, and keepalived are disabled. Kolla 2025.2 enables ProxySQL with MariaDB by default, so `enable_proxysql: "no"` is explicit; otherwise its load-balancer role also starts HAProxy and conflicts with MariaDB on port 3306.
 
-OpenStack management traffic uses `enp2s0.10`. The physical `enp2s0` trunk is never attached to OVS because it carries management VLAN 10. Neutron instead uses the unnumbered dummy `kolla-external` interface. This satisfies the controller's external-bridge requirement without changing physical networking, but it provides no tenant or external connectivity.
+OpenStack management traffic uses `enp2s0.10`. The physical `enp2s0` trunk is never attached to OVS because it carries management VLAN 10. Neutron uses a persistent `kolla-external` veth in `br-ex`, paired with `kolla-nat` for the reviewed laboratory external path. This preserves physical networking while providing bounded tenant/external connectivity through #159; it is not provider-network redundancy.
 
-`cmp-01` is the reviewed current compute member. Ticket #158 configures its API, Geneve, and migration interfaces and enables Nova libvirt/compute containers. Controller health accepts only reviewed current compute enrollment; no image, tenant/provider network, external NAT, or VM exists yet. See [OpenStack compute and first VM](openstack-compute.md).
+`cmp-01` is the reviewed current compute member. Ticket #158 configures its API, Geneve, and migration interfaces and enables Nova libvirt/compute containers. Ticket #159 adds the verified image, flavor, tenant/external networks, router, scoped lab NAT, security group, and SSH key pair. No VM or assigned floating IP exists yet. See [OpenStack compute and first VM](openstack-compute.md).
 
 ## Configuration and secrets
 
@@ -116,7 +116,7 @@ Controller-only validation on 2026-12-20, before the #158 compute increment:
 
 - One controller is a single point of failure; there is no floating VIP, HAProxy, ProxySQL, keepalived, or tested failover.
 - Initial API/Horizon traffic uses the trusted management VLAN without Kolla TLS. Browser access is through SSH forwarding. This is an explicit lab limitation, not production security guidance.
-- The dummy external interface provides no working provider/tenant/external network.
+- External access uses a single management-host veth/NAT path with no provider-network redundancy or production security claim.
 - No VM, live migration, image upload, tenant/provider network, or workload acceptance has been performed.
 - Glance and Nova are not integrated with Ceph. RBD client integration remains #96 and requires separate least-privilege CephX identities.
 - Existing Ceph clusters, pools, RGWs, and object credentials are untouched.

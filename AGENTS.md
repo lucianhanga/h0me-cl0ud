@@ -53,6 +53,7 @@ ruby -c ansible/h0me-openstack
 ruby test/h0me_openstack_test.rb
 ruby test/openstack_controller_check_test.rb
 ruby test/openstack_compute_check_test.rb
+ruby test/openstack_vm_resources_test.rb
 ruby test/h0me_ceph_test.rb
 python3 -m unittest discover -s ansible/roles/grafana/tests -p 'test_*.py'
 python3 -m unittest discover -s test -p 'ceph_s3_acceptance_test.py'
@@ -71,6 +72,7 @@ ansible-playbook playbooks/openstack.yml --syntax-check
 ansible-playbook playbooks/openstack-compute-assessment.yml --syntax-check
 ansible-playbook playbooks/openstack-network-node.yml --syntax-check
 ansible-playbook playbooks/openstack-compute.yml --syntax-check
+ansible-playbook playbooks/openstack-vm-resources.yml --syntax-check
 ansible-playbook playbooks/audit.yml --syntax-check
 ansible-playbook playbooks/switches.yml --syntax-check
 ansible-playbook playbooks/switch-upstream.yml --syntax-check
@@ -81,7 +83,7 @@ ansible-playbook playbooks/ceph.yml --syntax-check
 ansible-playbook playbooks/ceph-osds.yml --syntax-check
 ansible-playbook playbooks/network-audit.yml --syntax-check
 ansible-playbook playbooks/switch-backup.yml --syntax-check
-ansible-lint playbooks/common.yml playbooks/site.yml playbooks/ups.yml playbooks/openstack-prerequisites.yml playbooks/openstack.yml playbooks/openstack-compute-assessment.yml playbooks/openstack-network-node.yml playbooks/openstack-compute.yml playbooks/audit.yml playbooks/switches.yml playbooks/switch-upstream.yml playbooks/wired-management.yml playbooks/compute-network.yml playbooks/storage-network.yml playbooks/ceph.yml playbooks/ceph-osds.yml playbooks/network-audit.yml playbooks/switch-backup.yml
+ansible-lint playbooks/common.yml playbooks/site.yml playbooks/ups.yml playbooks/openstack-prerequisites.yml playbooks/openstack.yml playbooks/openstack-compute-assessment.yml playbooks/openstack-network-node.yml playbooks/openstack-compute.yml playbooks/openstack-vm-resources.yml playbooks/audit.yml playbooks/switches.yml playbooks/switch-upstream.yml playbooks/wired-management.yml playbooks/compute-network.yml playbooks/storage-network.yml playbooks/ceph.yml playbooks/ceph-osds.yml playbooks/network-audit.yml playbooks/switch-backup.yml
 ```
 
 Use existing host validators for provisioning changes and test on one current host before expanding. Never contact planned hosts.

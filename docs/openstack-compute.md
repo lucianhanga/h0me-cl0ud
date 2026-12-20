@@ -1,6 +1,6 @@
 # OpenStack compute and first VM
 
-Epic #156 enables the first useful VM on `cmp-01`. Ticket #157 provided the read-only assessment and design. Ticket #158 deploys and validates Nova compute/KVM/libvirt/OVN. **VM images, tenant/external networking, and VMs are not deployed yet; they remain #159/#160.**
+Epic #156 enables the first useful VM on `cmp-01`. Tickets #157–#159 provide assessment/design, validated Nova compute/KVM/libvirt/OVN, and the verified VM resources/network. **No VM or assigned floating IP exists yet; the launch and acceptance test remain #160.**
 
 ## Assessment
 
@@ -53,15 +53,39 @@ Live validation on 2026-12-20 found all 10 compute containers running, none exit
 
 A repeated full `apply cmp-01` completed `ok=18`, `changed=2`, `failed=0` and preserved password/CLI-credential hashes. Raw convergence inspection found only expected upstream operations: apt-cache/Docker mask-start assertions, one-shot libvirt version/image probes, Neutron service-user reconciliation, and the delegated Neutron bootstrap container. The raw deployment completed `ok=103`, `changed=4`, `failed=0`; final compute and controller checks again reported zero changes and no failures. These explained reconciliation tasks must not be mistaken for credential rotation or network drift.
 
+## VM resources and external network
+
+Provision or reconcile everything needed before launch with:
+
+```bash
+./h0me-openstack resources
+```
+
+This converges the persistent external service on `mgmt-01`, downloads and verifies the image, then reconciles resources through the Kolla toolbox. It never creates a server or assigns a floating IP.
+
+| Resource | Reviewed state |
+| --- | --- |
+| Image | Private, active `h0me-cirros-0.6.3`; official [CirrOS 0.6.3](https://download.cirros-cloud.net/0.6.3/) x86_64 disk with SHA256 `7d6355852aeb6dbcd191bcda7cd74f1536cfe5cbf8a10495a7283a8396e4b75b` from [SHA256SUMS](https://download.cirros-cloud.net/0.6.3/SHA256SUMS) |
+| Flavor | `h0me-small`: 1 vCPU, 1 GiB RAM, 10 GiB disk |
+| Tenant | `h0me-tenant` / `h0me-tenant-subnet`, `192.168.200.0/24`, gateway `.1`, DHCP `.100`–`.200`, DNS `192.168.1.1` |
+| External | `h0me-external` / `h0me-external-subnet`, flat `physnet1`, `192.168.100.0/28`, host gateway `.1`, floating pool `.10`–`.14` |
+| Router | `h0me-router`, external fixed IP `192.168.100.2`, tenant interface `192.168.200.1` |
+| Security group | `h0me-vm-access`: inbound SSH and ICMP only from `192.168.100.1/32` |
+| Key pair | `h0me-admin`; private key `~/private/h0me-cl0ud/credentials/h0me-openstack-vm` mode `0600` |
+
+The persistent `h0me-openstack-external` service maintains `kolla-external` as a veth in `br-ex`, `kolla-nat` at `192.168.100.1/28`, IPv4 forwarding, and dedicated `H0ME_OS_EXT` filter/NAT chains. Only the external `/28` is forwarded between `kolla-nat` and Wi-Fi; management, physical trunk, and Wi-Fi interfaces are never added to OVS. OVN reports its router HA attribute as enabled, but one network node provides no failover and no HA claim is made.
+
+A temporary OVS-attached namespace verified outbound ICMP, DNS through `192.168.1.1`, and HTTPS (`HTTP/2 200`), then was removed. The OVN gateway `192.168.100.2` responds with zero packet loss. Resource convergence completed `ok=13`, `changed=0`, `failed=0`; OpenStack credentials and the private VM key hashes were unchanged. Direct reconciliation reported no duplicate creates, and server/floating-IP lists were empty. Controller (`ok=39`) and compute (`ok=19`) health remained green.
+
 ## Selected first-VM design
 
 - **Storage:** Nova local ephemeral disks on `cmp-01`; begin with one vCPU, 1 GiB RAM, and a 10 GiB root disk. Ceph-backed storage and live migration remain separate work.
 - **Overlay:** OVN Geneve over VLAN 20. Ticket #158 adds the `mgmt-01` tunnel endpoint at `192.168.20.11/24` and RouterOS VLAN membership while preserving VLAN 10 management and Wi-Fi recovery.
 - **Tenant network:** `192.168.200.0/24` with bounded DHCP allocation.
-- **External access:** replace the controller-only dummy with a veth pair in #159. `kolla-external` remains unnumbered in OVS; `kolla-nat` uses `192.168.100.1/28`. Neutron receives a bounded external network and floating-IP pool, with scoped forwarding/NAT through the existing management host Wi-Fi.
+- **External access:** a persistent veth pair connects Neutron to the management host. `kolla-external` remains unnumbered in OVS; `kolla-nat` uses `192.168.100.1/28`. Neutron uses the bounded external network and floating-IP pool above, with scoped forwarding/NAT through the existing management host Wi-Fi.
 - **Operator access:** SSH key authentication through the reviewed `mgmt-01` ProxyJump path after the external path is validated.
 
-The full addressing and alternatives are in the [first-VM design](superpowers/specs/2026-12-20-first-vm-design.md). The NAT/forwarding and RouterOS/VLAN changes are **not applied by #157** and require their ticket-specific implementation review.
+The full addressing and alternatives are in the [first-VM design](superpowers/specs/2026-12-20-first-vm-design.md). The #157 assessment applied none of these changes; #159 implements the reviewed NAT/forwarding path without touching management VLAN assignments.
 
 ## Epic sequence
 
