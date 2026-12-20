@@ -70,6 +70,20 @@ class MikrotikConnectionsDocsTest < Minitest::Test
     end
   end
 
+  def test_independent_connection_paths_do_not_intersect
+    routed_paths = connection_paths.map do |path|
+      [path.attributes["id"] || path.attributes["d"], parse_connection_path(path.attributes["d"])]
+    end
+
+    routed_paths.combination(2) do |(first_name, first), (second_name, second)|
+      first.each do |first_segment|
+        second.each do |second_segment|
+          assert !segments_intersect?(first_segment, second_segment), "#{first_name} intersects #{second_name}: #{first_segment.inspect} / #{second_segment.inspect}"
+        end
+      end
+    end
+  end
+
   def test_accessible_descriptions_separate_wifi_from_switch_links
     description = REXML::XPath.first(@svg, "//desc").text
     assert_includes description, "Wi-Fi/OOB"
@@ -116,5 +130,24 @@ class MikrotikConnectionsDocsTest < Minitest::Test
     end
 
     segments
+  end
+
+  def segments_intersect?(first, second)
+    (first_x, first_y), (first_end_x, first_end_y) = first
+    (second_x, second_y), (second_end_x, second_end_y) = second
+    first_horizontal = first_y == first_end_y
+    second_horizontal = second_y == second_end_y
+
+    if first_horizontal && second_horizontal
+      first_y == second_y && [first_x, first_end_x].max >= [second_x, second_end_x].min && [first_x, first_end_x].min <= [second_x, second_end_x].max
+    elsif !first_horizontal && !second_horizontal
+      first_x == second_x && [first_y, first_end_y].max >= [second_y, second_end_y].min && [first_y, first_end_y].min <= [second_y, second_end_y].max
+    else
+      horizontal, vertical = first_horizontal ? [first, second] : [second, first]
+      (horizontal_x, horizontal_y), (horizontal_end_x, _) = horizontal
+      (vertical_x, vertical_y), (_, vertical_end_y) = vertical
+      vertical_x.between?([horizontal_x, horizontal_end_x].min, [horizontal_x, horizontal_end_x].max) &&
+        horizontal_y.between?([vertical_y, vertical_end_y].min, [vertical_y, vertical_end_y].max)
+    end
   end
 end

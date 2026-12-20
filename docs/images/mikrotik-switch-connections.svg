@@ -104,7 +104,7 @@
   <text x="974" y="447" class="wifi-text">Wi-Fi/OOB 192.168.1.208</text>
   <path d="M800 385 H950" class="line-host"/>
   <text x="862" y="371" class="code">ether2</text>
-  <path id="wifi-mgmt-01" d="M1350 385 H1360 V250 H1280 V240" class="line-wifi"/>
+  <path id="wifi-mgmt-01" d="M1350 385 H1360 V290 H1040 V240" class="line-wifi"/>
 
   <rect x="950" y="510" width="400" height="170" rx="18" class="card host"/>
   <text x="974" y="542" class="status">VALIDATED HOST LINK</text>
@@ -114,7 +114,7 @@
   <text x="974" y="657" class="wifi-text">Wi-Fi/OOB 192.168.1.202</text>
   <path d="M800 505 H870 V595 H950" class="line-host"/>
   <text x="880" y="581" class="code">ether9</text>
-  <path id="wifi-cmp-01" d="M1350 595 H1375 V260 H1220 V240" class="line-wifi"/>
+  <path id="wifi-cmp-01" d="M1350 595 H1375 V280 H1100 V240" class="line-wifi"/>
 
   <rect x="950" y="720" width="400" height="170" rx="18" class="card host"/>
   <text x="974" y="752" class="status">VALIDATED HOST LINK</text>
@@ -134,7 +134,7 @@
   <text x="974" y="1077" class="wifi-text">Wi-Fi/OOB 192.168.1.205</text>
   <path d="M800 745 H840 V1015 H950" class="line-host"/>
   <text x="860" y="1001" class="code">ether18</text>
-  <path id="wifi-ceph-02" d="M1350 1015 H1405 V280 H1100 V240" class="line-wifi"/>
+  <path id="wifi-ceph-02" d="M1350 1015 H1405 V260 H1220 V240" class="line-wifi"/>
 
   <rect x="950" y="1140" width="400" height="170" rx="18" class="card host"/>
   <text x="974" y="1172" class="status">VALIDATED HOST LINK</text>
@@ -144,7 +144,7 @@
   <text x="974" y="1287" class="wifi-text">Wi-Fi/OOB 192.168.1.207</text>
   <path d="M800 865 H825 V1225 H950" class="line-host"/>
   <text x="850" y="1211" class="code">ether19</text>
-  <path id="wifi-ceph-03" d="M1350 1225 H1420 V290 H1040 V240" class="line-wifi"/>
+  <path id="wifi-ceph-03" d="M1350 1225 H1420 V250 H1280 V240" class="line-wifi"/>
 
   <rect x="60" y="690" width="350" height="190" rx="18" class="card"/>
   <text x="84" y="727" class="heading">Address shorthand</text>

@@ -50,7 +50,7 @@ Use these rules when changing architecture, onboarding, operations, recovery, or
 - Avoid non-connected crossings wherever possible. If one is unavoidable, use a documented bridge or gap rather than implying a join. Reserve junction dots and shared segments for intentional connections.
 - Keep labels horizontal and next to a straight segment with clear space around the full text. Use meaningful connection or net labels instead of unnecessarily long routes when that makes the picture clearer.
 - Explain every line style in a legend and do not rely on color alone. Physical links, wireless/recovery paths, and logical relationships must remain distinguishable in grayscale.
-- Where practical, add geometry checks for axis-only paths and label clearance. Always supplement them with native-size light/dark visual inspection for crossings, implied junctions, clipping, and contrast.
+- Where practical, add geometry checks for axis-only paths, label clearance, and pairwise intersections between independent paths. Always supplement them with native-size light/dark visual inspection for crossings, implied junctions, clipping, and contrast.
 
 These rules adapt established schematic and diagramming practices: [KiCad documents 90-degree wiring, grid alignment, and explicit junctions](https://docs.kicad.org/9.0/en/eeschema/eeschema.html); [SparkFun explains junction semantics, clear labels, functional blocks, and avoiding non-connected overlaps](https://learn.sparkfun.com/tutorials/how-to-read-a-schematic/all); and [DHTMLX describes orthogonal layouts with minimal crossings, overlaps, and bends](https://dhtmlx.com/blog/using-layout-algorithms-arrange-diagram-shapes-automatically/).
 
