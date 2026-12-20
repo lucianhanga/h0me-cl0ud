@@ -90,7 +90,7 @@ class OpenstackControllerCheckTest < Minitest::Test
     stdout, stderr, status = Open3.capture3(environment, "ruby", SCRIPT)
     assert status.success?, stderr
     assert_includes stdout, "PASS: Keystone token and service catalog"
-    assert_includes stdout, "PASS: Nova control services without compute enrollment"
+    assert_includes stdout, "PASS: Nova control services and reviewed compute enrollment"
     assert_includes stdout, "PASS: Neutron OVN agents"
     assert_includes stdout, "PASS: Management-only OVN listeners"
     assert_includes stdout, "PASS: Glance and Placement APIs"
@@ -109,6 +109,15 @@ class OpenstackControllerCheckTest < Minitest::Test
     assert_includes commands, "catalog show placement -f json"
     assert_includes commands, "placement resource_providers"
     assert_includes commands, "http://192.168.10.11/"
+  end
+
+  def test_reviewed_compute_enrollment_is_allowed
+    path = File.join(@bin, "ssh")
+    original = '[{"Binary":"nova-scheduler","Status":"enabled","State":"up"},{"Binary":"nova-conductor","Status":"enabled","State":"up"}]'
+    replacement = '[{"Binary":"nova-scheduler","Status":"enabled","State":"up"},{"Binary":"nova-conductor","Status":"enabled","State":"up"},{"Binary":"nova-compute","Host":"cmp-01","Status":"enabled","State":"up"}]'
+    File.write(path, File.read(path).sub(original, replacement))
+    _stdout, stderr, status = Open3.capture3(environment, "ruby", SCRIPT)
+    assert status.success?, stderr
   end
 
   def test_planned_management_target_is_rejected_before_ssh

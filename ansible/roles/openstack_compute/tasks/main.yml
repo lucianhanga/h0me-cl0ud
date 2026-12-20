@@ -1,0 +1,75 @@
+---
+- name: Deploy and validate compute through Kolla
+  when: not ansible_check_mode
+  block:
+    - name: Install the isolated Kolla toolchain
+      ansible.builtin.command:
+        argv: ["{{ openstack_compute_wrapper }}", "setup"]
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_become: false
+        ansible_user: "{{ lookup('env', 'USER') }}"
+      environment:
+        H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+      changed_when: false
+      no_log: true
+
+    - name: Bootstrap Kolla compute dependencies
+      ansible.builtin.command:
+        argv: ["{{ openstack_compute_wrapper }}", "bootstrap"]
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_become: false
+        ansible_user: "{{ lookup('env', 'USER') }}"
+      environment:
+        H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+      register: openstack_compute_bootstrap
+      changed_when: openstack_compute_bootstrap.stdout is search('changed=[1-9][0-9]*')
+      no_log: true
+
+    - name: Run Kolla compute prechecks
+      ansible.builtin.command:
+        argv: ["{{ openstack_compute_wrapper }}", "prechecks"]
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_become: false
+        ansible_user: "{{ lookup('env', 'USER') }}"
+      environment:
+        H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+      changed_when: false
+      no_log: true
+
+    - name: Deploy or converge Kolla compute services
+      ansible.builtin.command:
+        argv: ["{{ openstack_compute_wrapper }}", "deploy"]
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_become: false
+        ansible_user: "{{ lookup('env', 'USER') }}"
+      environment:
+        H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+      register: openstack_compute_deploy
+      changed_when: openstack_compute_deploy.stdout is search('changed=[1-9][0-9]*')
+      no_log: true
+
+    - name: Validate compute containers and control-plane registration
+      ansible.builtin.command:
+        argv: ["{{ openstack_compute_wrapper }}", "check"]
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_become: false
+        ansible_user: "{{ lookup('env', 'USER') }}"
+      environment:
+        H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+      changed_when: false
+      no_log: true

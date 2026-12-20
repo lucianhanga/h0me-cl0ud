@@ -1,0 +1,2 @@
+---
+openstack_compute_wrapper: "{{ playbook_dir }}/../h0me-openstack"
