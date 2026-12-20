@@ -15,7 +15,6 @@
       .small { fill: #496278; font: 400 13px Inter, system-ui, sans-serif; }
       .code { fill: #173c60; font: 600 14px ui-monospace, SFMono-Regular, Consolas, monospace; }
       .alert-title { fill: #82490b; font: 700 18px Inter, system-ui, sans-serif; }
-      .arrow { fill: none; stroke: #587d9a; stroke-width: 3; marker-end: url(#state-arrow); }
       @media (prefers-color-scheme: dark) {
         .canvas { fill: #101923; }
         .card, .limits { fill: #192735; stroke: #7892a8; }
@@ -29,9 +28,6 @@
         .alert-title { fill: #f4c98b; }
       }
     </style>
-    <marker id="state-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
-      <path d="M0 0L10 4L0 8Z" fill="#587d9a"/>
-    </marker>
   </defs>
 
   <rect class="canvas" width="1200" height="760"/>
@@ -67,9 +63,6 @@
   <text class="text" x="862" y="352">UPS online · runtime estimate 39m</text>
   <text class="small" x="862" y="380">Backup is not Ceph data backup</text>
   <text class="small" x="862" y="404">Live view: Cloud health in Grafana</text>
-
-  <path class="arrow" d="M350 318H374"/>
-  <path class="arrow" d="M808 318H832"/>
 
   <rect class="warning" x="40" y="468" width="1120" height="86" rx="18"/>
   <text class="alert-title" x="66" y="504">1 active critical alert · nut-monitor.service failed on mgmt-01</text>

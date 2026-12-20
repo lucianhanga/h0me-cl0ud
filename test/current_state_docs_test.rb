@@ -77,6 +77,8 @@ class CurrentStateDocsTest < Minitest::Test
     assert_match(/host.*MON.*OSD.*untested|host failure.*untested/i, readme)
     refute_match(/seven Ceph alerts/i, readme)
     refute_match(/object gateway.*undeployed/i, readme)
+    refute_match(/Ceph has three MONs|nine up\/in OSDs|five monitored hosts/i, readme)
+    assert_includes readme, "Dated health and capacity observations"
     assert_includes readme, "h0me-ceph object-tunnel ceph-01"
     assert_includes readme, "credentials/ceph-rgw-h0me-lab-credentials.json"
     refute_match(/BEGIN (?:RSA )?PRIVATE KEY/, readme)
@@ -123,6 +125,7 @@ class CurrentStateDocsTest < Minitest::Test
     assert_equal 2, labelled.length
     labelled.each { |identifier| assert_includes text, %(id="#{identifier}") }
     assert_includes text, "prefers-color-scheme: dark"
+    refute_includes text, 'class="arrow"'
     ["5 current hosts", "sw-01", "HEALTH_OK", "5.0 TiB", "STANDARD", "STANDARD_IA", "Prometheus", "Grafana", "backup", "UPS", "snapshot"].each do |value|
       assert_includes text, value
     end

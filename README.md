@@ -79,7 +79,7 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Iteration 1 implementation is in progress.**
 
-See [Current cloud state](docs/current-state.md) for the dated, verified snapshot, including any active alerts. The current deployment provides five monitored hosts, a validated CRS326 network with FRITZ!Box upstream, encrypted monitoring backups, UPS telemetry, and a three-host Ceph Tentacle cluster. Ceph has three MONs in quorum, one active/two standby MGRs, nine up/in OSDs, and three HTTPS RGW daemons serving hot SSD and cold HDD S3-compatible object storage. Existing Grafana dashboards cover host, Ceph, object, backup, and UPS health.
+See [Current cloud state](docs/current-state.md) for the dated, verified snapshot, including active alerts. **Dated health and capacity observations** live there rather than being repeated as permanently current README claims. The deployment provides host monitoring, a validated CRS326 network with FRITZ!Box upstream, encrypted monitoring backups, UPS telemetry, and a three-host Ceph Tentacle cluster with S3-compatible hot SSD and cold HDD object storage. Grafana dashboards cover host, Ceph, object, backup, and UPS health.
 
 The supervised MGR-only failover was verified. Host failure, MON quorum loss, OSD recovery, and transparent client/tunnel failover remain untested. RBD compute-client integration and CephFS remain unfinished; shared USB enclosures, size 2/min-size 1, one monitoring host, and one switch remain lab limitations. No production-grade availability or SCS certification is implied.
 
