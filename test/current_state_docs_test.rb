@@ -1,0 +1,68 @@
+require "minitest/autorun"
+require "pathname"
+
+class CurrentStateDocsTest < Minitest::Test
+  ROOT = Pathname.new(File.expand_path("..", __dir__))
+  DOCUMENT = ROOT.join("docs/current-state.md")
+
+  def setup
+    assert File.exist?(DOCUMENT), "docs/current-state.md must exist"
+    @document = DOCUMENT.read
+  end
+
+  def test_snapshot_has_explicit_evidence_boundary_and_live_monitoring_link
+    assert_match(/Verified on 2026-12-20/i, @document)
+    assert_match(/snapshot/i, @document)
+    assert_match(/not (?:a )?live|not continuously updated/i, @document)
+    assert_match(%r{localhost:3000/d/h0me-cloud-health/cloud-health}, @document)
+    assert_match(/current hosts/i, @document)
+    assert_match(/planned hosts/i, @document)
+    assert_match(/read-only/i, @document)
+  end
+
+  def test_storage_options_do_not_overstate_readiness
+    ["STANDARD", "STANDARD_IA", "25 GiB", "250 GiB", "h0me-rgw-buckets-hot", "h0me-rgw-buckets-cold"].each do |value|
+      assert_includes @document, value
+    end
+    assert_match(/RBD.*not (?:yet )?(?:connected|integrated)|compute.*not (?:yet )?(?:connected|integrated)/i, @document)
+    assert_match(/CephFS.*not deployed/i, @document)
+    assert_match(/VM images.*RBD|virtual-machine images.*RBD/i, @document)
+    assert_match(/no automatic (?:transition|tier transition)/i, @document)
+  end
+
+  def test_capacity_and_replication_do_not_double_count_space
+    assert_match(/5\.0 TiB/i, @document)
+    assert_match(/shared/i, @document)
+    assert_match(/not additive|must not be added|not add/i, @document)
+    assert_match(/size 2/i, @document)
+    assert_match(/min[_ -]?size 1/i, @document)
+    assert_match(/10 GiB.*20 GiB/i, @document)
+    assert_match(/different hosts/i, @document)
+    assert_match(/not (?:a )?backup/i, @document)
+  end
+
+  def test_required_sources_and_open_work_are_linked
+    [
+      "../ansible/inventory/hosts.yml",
+      "../releases/manifest.yml",
+      "cloud-architecture.md",
+      "ceph-cluster.md",
+      "bare-metal-monitoring.md",
+      "monitoring-backup-recovery.md",
+      "ups-power-protection.md",
+      "mikrotik-switching.md",
+      "https://github.com/lucianhanga/h0me-cl0ud/issues/96",
+      "https://github.com/lucianhanga/h0me-cl0ud/issues/98",
+      "https://github.com/lucianhanga/h0me-cl0ud/issues/99"
+    ].each { |link| assert_includes @document, link }
+    assert_match(/limitation/i, @document)
+    assert_match(/untested/i, @document)
+  end
+
+  def test_no_sensitive_hardware_identifiers_or_private_values
+    refute_match(/\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b/i, @document, "MAC-like identifier")
+    refute_match(/serial(?: number)?\s*[:=]/i, @document)
+    refute_match(/BEGIN (?:RSA )?PRIVATE KEY/, @document)
+    refute_match(/password\s*[:=]\s*\S+/i, @document)
+  end
+end
