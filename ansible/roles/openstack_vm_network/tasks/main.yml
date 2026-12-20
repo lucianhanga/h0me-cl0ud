@@ -1,0 +1,68 @@
+---
+- name: Install the persistent external network script
+  ansible.builtin.template:
+    src: h0me-openstack-external-network.j2
+    dest: /usr/local/sbin/h0me-openstack-external-network
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Apply OpenStack VM external network
+
+- name: Install the external network systemd service
+  ansible.builtin.template:
+    src: h0me-openstack-external.service.j2
+    dest: /etc/systemd/system/h0me-openstack-external.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply OpenStack VM external network
+
+- name: Install the IPv4 forwarding policy
+  ansible.builtin.template:
+    src: 90-h0me-openstack-forward.conf.j2
+    dest: /etc/sysctl.d/90-h0me-openstack-forward.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply OpenStack VM external network
+
+- name: Read current IPv4 forwarding
+  ansible.builtin.command: sysctl -n net.ipv4.ip_forward
+  register: openstack_vm_network_ip_forward
+  changed_when: false
+
+- name: Enable IPv4 forwarding immediately when needed
+  ansible.builtin.command: sysctl -w net.ipv4.ip_forward=1
+  when: openstack_vm_network_ip_forward.stdout | trim != '1'
+  changed_when: true
+
+- name: Flush external network handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the persistent external network service
+  ansible.builtin.service:
+    name: h0me-openstack-external
+    enabled: true
+    state: started
+
+- name: Read external veth and NAT evidence
+  ansible.builtin.command: "{{ item }}"
+  register: openstack_vm_network_evidence
+  changed_when: false
+  loop:
+    - ip -d link show kolla-external
+    - ip -br -4 address show kolla-nat
+    - docker exec openvswitch_vswitchd ovs-vsctl port-to-br kolla-external
+    - ip -4 route show default
+    - iptables -t nat -S H0ME_OS_EXT
+    - iptables -S H0ME_OS_EXT
+
+- name: Require the reviewed external network state
+  ansible.builtin.assert:
+    that:
+      - "'veth' in openstack_vm_network_evidence.results[0].stdout"
+      - "'192.168.100.1/28' in openstack_vm_network_evidence.results[1].stdout"
+      - "openstack_vm_network_evidence.results[2].stdout | trim == 'br-ex'"
+      - "'default via 192.168.1.1 dev {{ host_wifi_interface }} ' in openstack_vm_network_evidence.results[3].stdout"
+      - "'MASQUERADE' in openstack_vm_network_evidence.results[4].stdout"
+      - "'192.168.100.0/28' in openstack_vm_network_evidence.results[5].stdout"

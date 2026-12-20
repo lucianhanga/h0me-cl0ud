@@ -1,0 +1,55 @@
+---
+- name: Create the protected image directory
+  ansible.builtin.file:
+    path: "{{ openstack_vm_resources_image_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Download the checksum-pinned CirrOS image
+  ansible.builtin.get_url:
+    url: "{{ openstack_vm_resources_image_url }}"
+    dest: "{{ openstack_vm_resources_image_directory }}/{{ openstack_vm_resources_image_name }}"
+    checksum: "sha256:{{ openstack_vm_resources_image_sha256 }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Copy the verified image into the Kolla toolbox
+  ansible.builtin.command:
+    argv:
+      - docker
+      - cp
+      - "{{ openstack_vm_resources_image_directory }}/{{ openstack_vm_resources_image_name }}"
+      - "kolla_toolbox:/tmp/{{ openstack_vm_resources_image_name }}"
+  changed_when: false
+
+- name: Allow the toolbox user to read the public image
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - --user
+      - root
+      - kolla_toolbox
+      - chmod
+      - "0644"
+      - "/tmp/{{ openstack_vm_resources_image_name }}"
+  changed_when: false
+
+- name: Reconcile the VM resources without creating a server
+  ansible.builtin.command:
+    argv:
+      - ruby
+      - "{{ playbook_dir }}/../../script/openstack-vm-resources.rb"
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_connection: local
+    ansible_become: false
+    ansible_user: "{{ lookup('env', 'USER') }}"
+  environment:
+    H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+  changed_when: false
+  no_log: true

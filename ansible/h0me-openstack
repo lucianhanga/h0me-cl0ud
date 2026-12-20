@@ -42,6 +42,7 @@ def usage
 
     Actions:
       apply HOST   Run the complete focused management or compute playbook
+      resources    Provision and verify the first VM resources without a server
       setup        Install the isolated Kolla toolchain and private configuration
       prepare      Assess the target host and create management prerequisites
       bootstrap    Install Kolla host dependencies, including Docker
@@ -121,11 +122,14 @@ if action.nil? || %w[help --help -h].include?(action)
   exit(action.nil? ? 1 : 0)
 end
 abort "usage: h0me-openstack ACTION" unless action == "apply" ? ARGV.length == 1 : ARGV.empty?
-abort "Unknown action: #{action}" unless %w[apply setup prepare bootstrap prechecks deploy post-deploy check tunnel].include?(action)
-abort "SSH private key not found: #{KEY_PATH}" if %w[apply prepare bootstrap prechecks deploy check tunnel].include?(action) && !File.file?(KEY_PATH)
+abort "Unknown action: #{action}" unless %w[apply resources setup prepare bootstrap prechecks deploy post-deploy check tunnel].include?(action)
+abort "SSH private key not found: #{KEY_PATH}" if %w[apply resources prepare bootstrap prechecks deploy check tunnel].include?(action) && !File.file?(KEY_PATH)
 ENV["H0ME_OPENSTACK_TARGET"] = TARGET
 
 case action
+when "resources"
+  abort "VM resources require a management host" unless TARGET_ROLE == "management"
+  exec("ansible-playbook", "playbooks/openstack-vm-resources.yml", "--limit", TARGET, "--private-key", KEY_PATH, chdir: File.join(ROOT, "ansible"))
 when "apply"
   if TARGET_ROLE == "management"
     exec("ansible-playbook", "playbooks/openstack.yml", "--limit", TARGET, "--private-key", KEY_PATH, chdir: File.join(ROOT, "ansible"))

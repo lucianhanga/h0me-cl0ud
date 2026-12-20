@@ -1,0 +1,12 @@
+[Unit]
+Description=h0me-cl0ud OpenStack external veth and scoped NAT
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/h0me-openstack-external-network
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
