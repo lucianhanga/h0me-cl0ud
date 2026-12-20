@@ -1,8 +1,6 @@
 {
   "annotations": {
-    "list": [
-
-    ]
+    "list": []
   },
   "editable": false,
   "graphTooltip": 1,
@@ -12,9 +10,7 @@
       "icon": "external link",
       "includeVars": true,
       "keepTime": true,
-      "tags": [
-
-      ],
+      "tags": [],
       "targetBlank": false,
       "title": "Bare-metal overview",
       "type": "link",
@@ -24,9 +20,7 @@
       "icon": "external link",
       "includeVars": false,
       "keepTime": true,
-      "tags": [
-
-      ],
+      "tags": [],
       "targetBlank": false,
       "title": "Full host details",
       "type": "link",
@@ -57,9 +51,7 @@
             ]
           }
         },
-        "overrides": [
-
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 6,
@@ -104,9 +96,7 @@
         "defaults": {
           "unit": "short"
         },
-        "overrides": [
-
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 6,
@@ -164,9 +154,7 @@
             ]
           }
         },
-        "overrides": [
-
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 6,
@@ -224,9 +212,7 @@
             ]
           }
         },
-        "overrides": [
-
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 6,
@@ -288,9 +274,7 @@
             ]
           }
         },
-        "overrides": [
-
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 6,
@@ -348,9 +332,7 @@
             ]
           }
         },
-        "overrides": [
-
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 6,
@@ -408,9 +390,7 @@
             ]
           }
         },
-        "overrides": [
-
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 6,
@@ -468,9 +448,7 @@
             ]
           }
         },
-        "overrides": [
-
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 6,
@@ -532,9 +510,7 @@
             ]
           }
         },
-        "overrides": [
-
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 4,
@@ -614,7 +590,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "UP/DOWN status for each selected host.",
+          "description": "Current UP/DOWN node-exporter scrape state for each selected host. Scrape success proves monitoring visibility, not application or workload health.",
           "fieldConfig": {
             "defaults": {
               "unit": "short",
@@ -647,9 +623,7 @@
                 ]
               }
             },
-            "overrides": [
-
-            ]
+            "overrides": []
           },
           "gridPos": {
             "h": 6,
@@ -707,9 +681,7 @@
                 ]
               }
             },
-            "overrides": [
-
-            ]
+            "overrides": []
           },
           "gridPos": {
             "h": 6,
@@ -771,9 +743,7 @@
                 ]
               }
             },
-            "overrides": [
-
-            ]
+            "overrides": []
           },
           "gridPos": {
             "h": 6,
@@ -835,9 +805,7 @@
                 ]
               }
             },
-            "overrides": [
-
-            ]
+            "overrides": []
           },
           "gridPos": {
             "h": 6,
@@ -899,9 +867,7 @@
                 ]
               }
             },
-            "overrides": [
-
-            ]
+            "overrides": []
           },
           "gridPos": {
             "h": 6,
@@ -970,9 +936,7 @@
         "label": "Host",
         "multi": true,
         "name": "hostname",
-        "options": [
-
-        ],
+        "options": [],
         "query": {
           "query": "label_values(up{job=\"node\"}, hostname)",
           "refId": "StandardVariableQuery"
@@ -1001,9 +965,7 @@
         "label": "Region",
         "multi": true,
         "name": "region",
-        "options": [
-
-        ],
+        "options": [],
         "query": {
           "query": "label_values(up{job=\"node\",hostname=~\"$hostname\"}, region)",
           "refId": "StandardVariableQuery"
@@ -1032,9 +994,7 @@
         "label": "Availability zone",
         "multi": true,
         "name": "availability_zone",
-        "options": [
-
-        ],
+        "options": [],
         "query": {
           "query": "label_values(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\"}, availability_zone)",
           "refId": "StandardVariableQuery"
@@ -1045,8 +1005,7 @@
         "type": "query"
       },
       {
-        "current": {
-        },
+        "current": {},
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
@@ -1056,9 +1015,7 @@
         "label": "Detail host",
         "multi": false,
         "name": "detail_hostname",
-        "options": [
-
-        ],
+        "options": [],
         "query": {
           "query": "label_values(up{job=\"node\"}, hostname)",
           "refId": "StandardVariableQuery"
@@ -1074,11 +1031,11 @@
     "from": "now-6h",
     "to": "now"
   },
-  "timepicker": {
-  },
+  "timepicker": {},
   "timezone": "browser",
   "title": "Cloud health",
   "uid": "h0me-cloud-health",
   "version": 1,
-  "weekStart": ""
+  "weekStart": "",
+  "description": "Live executive health for current hosts, alerts, managed services, and essential resources, with drill-down links into detailed dashboards. Declared versions and cloud releases are configuration targets, not proof of runtime health or convergence."
 }

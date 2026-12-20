@@ -3,6 +3,8 @@ import math
 from pathlib import Path
 import unittest
 
+from ansible.roles.grafana.tests.test_dashboard_content import content_panels
+
 
 FILES = Path(__file__).resolve().parents[1] / "files"
 SELECTORS = 'hostname=~"$hostname",region=~"$region",availability_zone=~"$availability_zone"'
@@ -15,7 +17,7 @@ class DashboardAvailabilityTest(unittest.TestCase):
         self.full = json.loads((FILES / "node-exporter-full.json").read_text())
 
     def panel(self, dashboard, title):
-        return next(panel for panel in dashboard["panels"] if panel.get("title") == title)
+        return next(panel for panel in content_panels(dashboard) if panel.get("title") == title)
 
     def target(self, dashboard, title):
         return self.panel(dashboard, title)["targets"][0]

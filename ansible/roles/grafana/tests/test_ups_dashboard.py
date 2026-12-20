@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 import unittest
 
+from ansible.roles.grafana.tests.test_dashboard_content import content_panels
+
 
 ROOT = Path(__file__).resolve().parents[4]
 DASHBOARD = ROOT / "ansible" / "roles" / "grafana" / "files" / "ups-health.json"
@@ -17,7 +19,7 @@ class UpsDashboardTest(unittest.TestCase):
         self.assertEqual(self.dashboard["title"], "UPS power health")
         self.assertFalse(self.dashboard["editable"])
 
-        titles = {panel["title"] for panel in self.dashboard["panels"]}
+        titles = {panel["title"] for panel in content_panels(self.dashboard)}
         self.assertEqual(titles, {
             "Utility power",
             "On battery",
@@ -31,7 +33,7 @@ class UpsDashboardTest(unittest.TestCase):
             "Frequency history",
             "Power state history",
         })
-        runtime = next(panel for panel in self.dashboard["panels"] if panel["title"] == "Estimated runtime")
+        runtime = next(panel for panel in content_panels(self.dashboard) if panel["title"] == "Estimated runtime")
         self.assertIn("estimate", runtime["description"].lower())
 
     def test_queries_use_inventory_selectors_and_no_sensitive_identifiers(self):
@@ -39,7 +41,7 @@ class UpsDashboardTest(unittest.TestCase):
         self.assertNotIn("serial", serialized.lower())
         self.assertNotIn("credential", serialized.lower())
 
-        for panel in self.dashboard["panels"]:
+        for panel in content_panels(self.dashboard):
             for target in panel["targets"]:
                 self.assertEqual(target["datasource"]["uid"], "prometheus")
                 self.assertIn(SELECTORS, target["expr"])
@@ -49,7 +51,7 @@ class UpsDashboardTest(unittest.TestCase):
 
     def test_status_tiles_have_explicit_text_as_well_as_color(self):
         for title in ["Utility power", "On battery", "Low battery"]:
-            panel = next(panel for panel in self.dashboard["panels"] if panel["title"] == title)
+            panel = next(panel for panel in content_panels(self.dashboard) if panel["title"] == title)
             mappings = panel["fieldConfig"]["defaults"]["mappings"]
             options = mappings[0]["options"]
             self.assertTrue(options["0"]["text"])

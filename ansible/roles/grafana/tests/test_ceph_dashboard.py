@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 import unittest
 
+from ansible.roles.grafana.tests.test_dashboard_content import content_panels
+
 
 ROOT = Path(__file__).resolve().parents[4]
 DASHBOARD = ROOT / "ansible/roles/grafana/files/ceph-health.json"
@@ -42,7 +44,7 @@ class CephDashboardTest(unittest.TestCase):
             "Hot object quota used",
             "Cold object quota used",
         }
-        titles = {panel["title"] for panel in self.dashboard.get("panels", [])}
+        titles = {panel["title"] for panel in content_panels(self.dashboard)}
         self.assertEqual(titles, expected)
 
         serialized = json.dumps(self.dashboard)
@@ -55,7 +57,7 @@ class CephDashboardTest(unittest.TestCase):
             self.assertNotIn(prohibited, serialized.lower())
 
         self.assertIn("min by (hostname,region,availability_zone) (ceph_mon_quorum_status", serialized)
-        for panel in self.dashboard.get("panels", []):
+        for panel in content_panels(self.dashboard):
             if panel["type"] == "stat":
                 self.assertEqual(panel["options"].get("noValue"), "NO FRESH CEPH DATA")
             if panel["title"] in {"Raw capacity", "Raw used", "Pool capacity"}:
@@ -69,7 +71,7 @@ class CephDashboardTest(unittest.TestCase):
                 self.assertIn("time() - timestamp(up{job=", target["expr"])
 
     def test_pool_capacity_displays_pool_names(self):
-        panel = next(panel for panel in self.dashboard["panels"] if panel["title"] == "Pool capacity")
+        panel = next(panel for panel in content_panels(self.dashboard) if panel["title"] == "Pool capacity")
         self.assertEqual(panel["options"]["textMode"], "value_and_name")
         self.assertEqual(panel["targets"][0]["legendFormat"], "{{name}}")
 

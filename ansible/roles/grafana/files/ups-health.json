@@ -1,6 +1,8 @@
 {
-  "annotations": { "list": [] },
-  "description": "Current Eaton UPS state, battery, estimated runtime, load, collection freshness, and power history. Runtime and load are UPS-reported estimates until measured validation completes.",
+  "annotations": {
+    "list": []
+  },
+  "description": "Live Eaton UPS utility, battery, load, telemetry freshness, and power-history indicators from the management host. Estimated runtime is not a measured full-load shutdown guarantee, and automatic host shutdown remains disabled.",
   "editable": false,
   "graphTooltip": 1,
   "id": null,
@@ -16,430 +18,776 @@
   ],
   "panels": [
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "description": "Utility power presence reported by the UPS.",
-      "fieldConfig": {
-        "defaults": {
-          "mappings": [
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Utility power presence reported by the UPS.",
+          "fieldConfig": {
+            "defaults": {
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "NO UTILITY",
+                      "color": "red"
+                    },
+                    "1": {
+                      "text": "ONLINE",
+                      "color": "green"
+                    }
+                  }
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 4,
+            "x": 0,
+            "y": 0
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value"
+          },
+          "targets": [
             {
-              "type": "value",
-              "options": {
-                "0": { "text": "NO UTILITY", "color": "red" },
-                "1": { "text": "ONLINE", "color": "green" }
-              }
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_line_power{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "instant": true,
+              "range": false,
+              "refId": "A"
             }
-          ]
+          ],
+          "title": "Utility power",
+          "type": "stat"
         },
-        "overrides": []
-      },
-      "gridPos": { "h": 6, "w": 4, "x": 0, "y": 0 },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
-        "textMode": "value"
-      },
-      "targets": [
         {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_line_power{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "instant": true,
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Utility power",
-      "type": "stat"
-    },
-    {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "description": "Whether the UPS is running on battery.",
-      "fieldConfig": {
-        "defaults": {
-          "mappings": [
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Whether the UPS currently reports battery-powered operation. ON BATTERY means utility power is not supplying the load; check collection freshness and estimated runtime before taking action.",
+          "fieldConfig": {
+            "defaults": {
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "NO",
+                      "color": "green"
+                    },
+                    "1": {
+                      "text": "ON BATTERY",
+                      "color": "orange"
+                    }
+                  }
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 4,
+            "x": 4,
+            "y": 0
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value"
+          },
+          "targets": [
             {
-              "type": "value",
-              "options": {
-                "0": { "text": "NO", "color": "green" },
-                "1": { "text": "ON BATTERY", "color": "orange" }
-              }
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_on_battery{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "instant": true,
+              "range": false,
+              "refId": "A"
             }
-          ]
+          ],
+          "title": "On battery",
+          "type": "stat"
         },
-        "overrides": []
-      },
-      "gridPos": { "h": 6, "w": 4, "x": 4, "y": 0 },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
-        "textMode": "value"
-      },
-      "targets": [
         {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_on_battery{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "instant": true,
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "On battery",
-      "type": "stat"
-    },
-    {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "description": "Whether the UPS reports a low-battery condition.",
-      "fieldConfig": {
-        "defaults": {
-          "mappings": [
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Whether the UPS reports a low-battery condition.",
+          "fieldConfig": {
+            "defaults": {
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "NORMAL",
+                      "color": "green"
+                    },
+                    "1": {
+                      "text": "LOW BATTERY",
+                      "color": "red"
+                    }
+                  }
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 4,
+            "x": 8,
+            "y": 0
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value"
+          },
+          "targets": [
             {
-              "type": "value",
-              "options": {
-                "0": { "text": "NORMAL", "color": "green" },
-                "1": { "text": "LOW BATTERY", "color": "red" }
-              }
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_low_battery{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "instant": true,
+              "range": false,
+              "refId": "A"
             }
-          ]
+          ],
+          "title": "Low battery",
+          "type": "stat"
         },
-        "overrides": []
-      },
-      "gridPos": { "h": 6, "w": 4, "x": 8, "y": 0 },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
-        "textMode": "value"
-      },
-      "targets": [
         {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_low_battery{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "instant": true,
-          "range": false,
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Time since the last successful local NUT collection. Amber at 60 seconds and red at 90 seconds.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 60
+                  },
+                  {
+                    "color": "red",
+                    "value": 90
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 4,
+            "x": 0,
+            "y": 6
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "time() - h0me_ups_last_success_timestamp_seconds{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "instant": true,
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Collection age",
+          "type": "stat"
         }
       ],
-      "title": "Low battery",
-      "type": "stat"
+      "title": "Current power status",
+      "type": "row"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "description": "UPS-reported battery charge percentage.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "max": 100,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              { "color": "red", "value": null },
-              { "color": "orange", "value": 20 },
-              { "color": "green", "value": 80 }
-            ]
-          }
-        },
-        "overrides": []
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
       },
-      "gridPos": { "h": 6, "w": 4, "x": 12, "y": 0 },
-      "options": {
-        "orientation": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
-        "showThresholdMarkers": true
-      },
-      "targets": [
+      "panels": [
         {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_battery_charge_percent{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "instant": true,
-          "range": false,
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Most recently reported UPS battery charge percentage. Charge does not guarantee runtime under load; use the separately labeled estimate and current power state.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 20
+                  },
+                  {
+                    "color": "green",
+                    "value": 80
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 4,
+            "x": 12,
+            "y": 0
+          },
+          "options": {
+            "orientation": "auto",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdMarkers": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_battery_charge_percent{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "instant": true,
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Battery charge",
+          "type": "gauge"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "UPS-estimated runtime, not a measured guarantee. Actual load and battery condition can change it substantially.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 4,
+            "x": 16,
+            "y": 0
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_battery_runtime_seconds{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "instant": true,
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Estimated runtime",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "UPS-reported load percentage. No wattage is inferred when the UPS does not expose real power.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 85
+                  },
+                  {
+                    "color": "red",
+                    "value": 95
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 4,
+            "x": 20,
+            "y": 0
+          },
+          "options": {
+            "orientation": "auto",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdMarkers": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_load_percent{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "instant": true,
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "UPS load",
+          "type": "gauge"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "UPS-reported real power in watts. The current zero-load reading is not representative of the intended equipment.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "watt"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 4,
+            "x": 4,
+            "y": 6
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_power_watts{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "instant": true,
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Real power",
+          "type": "stat"
         }
       ],
-      "title": "Battery charge",
-      "type": "gauge"
+      "title": "Battery and load",
+      "type": "row"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "description": "UPS-estimated runtime, not a measured guarantee. Actual load and battery condition can change it substantially.",
-      "fieldConfig": {
-        "defaults": { "unit": "s" },
-        "overrides": []
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 6
       },
-      "gridPos": { "h": 6, "w": 4, "x": 16, "y": 0 },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
-        "textMode": "value"
-      },
-      "targets": [
+      "panels": [
         {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_battery_runtime_seconds{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "instant": true,
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Estimated runtime",
-      "type": "stat"
-    },
-    {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "description": "UPS-reported load percentage. No wattage is inferred when the UPS does not expose real power.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "max": 100,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              { "color": "green", "value": null },
-              { "color": "orange", "value": 85 },
-              { "color": "red", "value": 95 }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": { "h": 6, "w": 4, "x": 20, "y": 0 },
-      "options": {
-        "orientation": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
-        "showThresholdMarkers": true
-      },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_load_percent{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "instant": true,
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "UPS load",
-      "type": "gauge"
-    },
-    {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "description": "Time since the last successful local NUT collection. Amber at 60 seconds and red at 90 seconds.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              { "color": "green", "value": null },
-              { "color": "orange", "value": 60 },
-              { "color": "red", "value": 90 }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": { "h": 7, "w": 4, "x": 0, "y": 6 },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "time() - h0me_ups_last_success_timestamp_seconds{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "instant": true,
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Collection age",
-      "type": "stat"
-    },
-    {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "description": "UPS-reported real power in watts. The current zero-load reading is not representative of the intended equipment.",
-      "fieldConfig": {
-        "defaults": { "unit": "watt" },
-        "overrides": []
-      },
-      "gridPos": { "h": 7, "w": 4, "x": 4, "y": 6 },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_power_watts{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "instant": true,
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Real power",
-      "type": "stat"
-    },
-    {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "description": "UPS input and output voltage over the selected time range.",
-      "fieldConfig": {
-        "defaults": { "unit": "volt" },
-        "overrides": []
-      },
-      "gridPos": { "h": 9, "w": 10, "x": 8, "y": 6 },
-      "options": {
-        "legend": { "calcs": ["lastNotNull", "mean"], "displayMode": "table", "placement": "bottom" },
-        "tooltip": { "mode": "multi", "sort": "none" }
-      },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_input_voltage_volts{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "legendFormat": "Input · {{hostname}}",
-          "range": true,
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "UPS input and output voltage over the selected time range.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "volt"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 9,
+            "w": 10,
+            "x": 8,
+            "y": 6
+          },
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "mean"
+              ],
+              "displayMode": "table",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_input_voltage_volts{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "legendFormat": "Input \u00b7 {{hostname}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_output_voltage_volts{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "legendFormat": "Output \u00b7 {{hostname}}",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "title": "Voltage history",
+          "type": "timeseries"
         },
         {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_output_voltage_volts{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "legendFormat": "Output · {{hostname}}",
-          "range": true,
-          "refId": "B"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "UPS output frequency over the selected time range.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "hertz"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 9,
+            "w": 6,
+            "x": 18,
+            "y": 6
+          },
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "mean"
+              ],
+              "displayMode": "table",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_output_frequency_hertz{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "legendFormat": "Output \u00b7 {{hostname}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Frequency history",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Utility, battery, low-battery, and charging states over time. One means the named state is active.",
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "max": 1,
+              "custom": {
+                "fillOpacity": 12,
+                "lineWidth": 2,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 15
+          },
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "table",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_line_power{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "legendFormat": "Utility power \u00b7 {{hostname}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_on_battery{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "legendFormat": "On battery \u00b7 {{hostname}}",
+              "range": true,
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_low_battery{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "legendFormat": "Low battery \u00b7 {{hostname}}",
+              "range": true,
+              "refId": "C"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "h0me_ups_charging{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
+              "legendFormat": "Charging \u00b7 {{hostname}}",
+              "range": true,
+              "refId": "D"
+            }
+          ],
+          "title": "Power state history",
+          "type": "timeseries"
         }
       ],
-      "title": "Voltage history",
-      "type": "timeseries"
-    },
-    {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "description": "UPS output frequency over the selected time range.",
-      "fieldConfig": {
-        "defaults": { "unit": "hertz" },
-        "overrides": []
-      },
-      "gridPos": { "h": 9, "w": 6, "x": 18, "y": 6 },
-      "options": {
-        "legend": { "calcs": ["lastNotNull", "mean"], "displayMode": "table", "placement": "bottom" },
-        "tooltip": { "mode": "multi", "sort": "none" }
-      },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_output_frequency_hertz{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "legendFormat": "Output · {{hostname}}",
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "title": "Frequency history",
-      "type": "timeseries"
-    },
-    {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "description": "Utility, battery, low-battery, and charging states over time. One means the named state is active.",
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "max": 1,
-          "custom": {
-            "fillOpacity": 12,
-            "lineWidth": 2,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 15 },
-      "options": {
-        "legend": { "calcs": [], "displayMode": "table", "placement": "bottom" },
-        "tooltip": { "mode": "multi", "sort": "none" }
-      },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_line_power{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "legendFormat": "Utility power · {{hostname}}",
-          "range": true,
-          "refId": "A"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_on_battery{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "legendFormat": "On battery · {{hostname}}",
-          "range": true,
-          "refId": "B"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_low_battery{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "legendFormat": "Low battery · {{hostname}}",
-          "range": true,
-          "refId": "C"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "h0me_ups_charging{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}",
-          "legendFormat": "Charging · {{hostname}}",
-          "range": true,
-          "refId": "D"
-        }
-      ],
-      "title": "Power state history",
-      "type": "timeseries"
+      "title": "Power history",
+      "type": "row"
     }
   ],
   "refresh": "15s",
   "schemaVersion": 41,
-  "tags": ["h0me-cl0ud", "ups", "power"],
+  "tags": [
+    "h0me-cl0ud",
+    "ups",
+    "power"
+  ],
   "templating": {
     "list": [
       {
-        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
-        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
         "definition": "label_values(h0me_ups_collection_success, hostname)",
         "includeAll": true,
         "label": "Host",
         "multi": true,
         "name": "hostname",
         "options": [],
-        "query": { "query": "label_values(h0me_ups_collection_success, hostname)", "refId": "StandardVariableQuery" },
+        "query": {
+          "query": "label_values(h0me_ups_collection_success, hostname)",
+          "refId": "StandardVariableQuery"
+        },
         "refresh": 1,
         "regex": "",
         "sort": 1,
         "type": "query"
       },
       {
-        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
-        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
         "definition": "label_values(h0me_ups_collection_success{hostname=~\"$hostname\"}, region)",
         "includeAll": true,
         "label": "Region",
         "multi": true,
         "name": "region",
         "options": [],
-        "query": { "query": "label_values(h0me_ups_collection_success{hostname=~\"$hostname\"}, region)", "refId": "StandardVariableQuery" },
+        "query": {
+          "query": "label_values(h0me_ups_collection_success{hostname=~\"$hostname\"}, region)",
+          "refId": "StandardVariableQuery"
+        },
         "refresh": 1,
         "regex": "",
         "sort": 1,
         "type": "query"
       },
       {
-        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
-        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
         "definition": "label_values(h0me_ups_collection_success{hostname=~\"$hostname\",region=~\"$region\"}, availability_zone)",
         "includeAll": true,
         "label": "Availability zone",
         "multi": true,
         "name": "availability_zone",
         "options": [],
-        "query": { "query": "label_values(h0me_ups_collection_success{hostname=~\"$hostname\",region=~\"$region\"}, availability_zone)", "refId": "StandardVariableQuery" },
+        "query": {
+          "query": "label_values(h0me_ups_collection_success{hostname=~\"$hostname\",region=~\"$region\"}, availability_zone)",
+          "refId": "StandardVariableQuery"
+        },
         "refresh": 1,
         "regex": "",
         "sort": 1,
@@ -447,7 +795,10 @@
       }
     ]
   },
-  "time": { "from": "now-6h", "to": "now" },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
   "timepicker": {},
   "timezone": "browser",
   "title": "UPS power health",
