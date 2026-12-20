@@ -165,10 +165,22 @@ All seven provisioned dashboards are in the **Bare metal** folder and are manage
 
 These screenshots are examples captured from the provisioned dashboards; live values and active alerts change over time.
 
-**Cloud health** provides the executive summary and links into host details. The Active alerts panel is below the summary tiles.
+**Cloud health** provides the executive summary and links into host details. The **Issues requiring attention** section follows the status badges, with collapsed host and component sections below.
 
 <a href="images/grafana-cloud-health-screenshot.png">
-  <img src="images/grafana-cloud-health-screenshot.png" alt="Cloud health dashboard showing five hosts up, alert and health summary tiles, monitoring-service count, and the Active alerts panel." width="560">
+  <img src="images/grafana-cloud-health-screenshot.png" alt="Cloud health dashboard showing five hosts up, critical and warning badges, current availability, maintenance indicators, active alerts, and collapsed sections for all five hosts and declared component versions." width="560">
+</a>
+
+Expanding a host reveals its availability, active-alert count, managed active units, failed-unit state, and resource badges. Zero counts are emitted only for currently scrapeable hosts; missing telemetry remains NO DATA.
+
+<a href="images/grafana-cloud-host-drilldown-screenshot.png">
+  <img src="images/grafana-cloud-host-drilldown-screenshot.png" alt="Expanded Cloud health host rows showing host availability, per-host alert counts, active managed-service badges, failed-service state, and CPU, memory, and root-filesystem gauges." width="560">
+</a>
+
+Every content panel provides information (`i`) help describing the signal and its limitations. Hover or focus the panel's information control to reveal the description.
+
+<a href="images/grafana-panel-information-screenshot.png">
+  <img src="images/grafana-panel-information-screenshot.png" alt="Cloud health Hosts UP panel with its information tooltip open, explaining that the value counts current hosts with successful node-exporter scrapes." width="560">
 </a>
 
 Expanding an alert rule and then an instance exposes its current state, host labels, and evaluated annotations without relying on the raw rule template.
