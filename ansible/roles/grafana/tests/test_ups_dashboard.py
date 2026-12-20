@@ -36,6 +36,12 @@ class UpsDashboardTest(unittest.TestCase):
         runtime = next(panel for panel in content_panels(self.dashboard) if panel["title"] == "Estimated runtime")
         self.assertIn("estimate", runtime["description"].lower())
 
+    def test_current_and_battery_sections_have_readable_width(self):
+        for section_title in ["Current power status", "Battery and load"]:
+            section = next(row for row in self.dashboard["panels"] if row.get("title") == section_title)
+            for panel in section["panels"]:
+                self.assertGreaterEqual(panel["gridPos"]["w"], 6, panel["title"])
+
     def test_queries_use_inventory_selectors_and_no_sensitive_identifiers(self):
         serialized = json.dumps(self.dashboard)
         self.assertNotIn("serial", serialized.lower())

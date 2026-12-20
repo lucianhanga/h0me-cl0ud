@@ -74,7 +74,7 @@
           },
           "gridPos": {
             "h": 4,
-            "w": 4,
+            "w": 6,
             "x": 0,
             "y": 0
           },
@@ -110,51 +110,6 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Current hosts configured as Prometheus node targets.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 4,
-            "x": 4,
-            "y": 0
-          },
-          "options": {
-            "colorMode": "value",
-            "graphMode": "none",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "showThresholdLabels": false,
-            "showThresholdMarkers": true,
-            "textMode": "value"
-          },
-          "targets": [
-            {
-              "editorMode": "code",
-              "expr": "count(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
-              "instant": false,
-              "legendFormat": "{{hostname}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Total hosts",
-          "type": "stat"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
           "description": "Currently firing alerts with critical severity.",
           "fieldConfig": {
             "defaults": {
@@ -177,8 +132,8 @@
           },
           "gridPos": {
             "h": 4,
-            "w": 4,
-            "x": 8,
+            "w": 6,
+            "x": 6,
             "y": 0
           },
           "options": {
@@ -235,7 +190,7 @@
           },
           "gridPos": {
             "h": 4,
-            "w": 4,
+            "w": 6,
             "x": 12,
             "y": 0
           },
@@ -297,8 +252,8 @@
           },
           "gridPos": {
             "h": 4,
-            "w": 4,
-            "x": 16,
+            "w": 6,
+            "x": 18,
             "y": 0
           },
           "options": {
@@ -326,79 +281,6 @@
             }
           ],
           "title": "Current availability",
-          "type": "stat"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "description": "Declared cloud CalVer release shared by the reviewed inventory and release manifest. This target does not prove that every host has converged; use the host audit to verify the recorded release.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "red",
-                    "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 2
-                  },
-                  {
-                    "color": "green",
-                    "value": 3
-                  }
-                ]
-              },
-              "mappings": [
-                {
-                  "options": {
-                    "1": {
-                      "color": "blue",
-                      "text": "2026.12.11"
-                    }
-                  },
-                  "type": "value"
-                }
-              ]
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 4,
-            "x": 20,
-            "y": 0
-          },
-          "options": {
-            "colorMode": "background",
-            "graphMode": "none",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "showThresholdLabels": false,
-            "showThresholdMarkers": true,
-            "textMode": "value"
-          },
-          "targets": [
-            {
-              "editorMode": "code",
-              "expr": "vector(1)",
-              "instant": true,
-              "legendFormat": "Cloud release",
-              "range": false,
-              "refId": "A"
-            }
-          ],
-          "title": "Declared cloud release",
           "type": "stat"
         },
         {
@@ -634,7 +516,7 @@
               "refId": "A"
             }
           ],
-          "title": "Monitoring services active",
+          "title": "Monitoring active",
           "type": "stat"
         }
       ],
@@ -734,7 +616,7 @@
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "red",
+                    "color": "text",
                     "value": null
                   },
                   {
@@ -785,7 +667,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Firing alerts for each selected host; zero is explicit.",
+          "description": "Firing alerts for each selected host. A zero fallback is emitted only for a currently scrapeable host; missing telemetry remains NO DATA rather than being reported as a healthy zero.",
           "fieldConfig": {
             "defaults": {
               "unit": "short",
@@ -828,7 +710,7 @@
           "targets": [
             {
               "editorMode": "code",
-              "expr": "count by (hostname) (ALERTS{alertstate=\"firing\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) or vector(0)",
+              "expr": "count by (hostname) (ALERTS{alertstate=\"firing\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) or (h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} * 0) and on(hostname) (up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1)",
               "instant": true,
               "legendFormat": "{{hostname}}",
               "range": false,
@@ -862,7 +744,7 @@
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "red",
+                    "color": "text",
                     "value": null
                   },
                   {
@@ -913,13 +795,17 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Every systemd unit currently reporting failed state on the selected host, including oneshot collectors. No reported units means no current failure series; combine this with active alerts and telemetry freshness rather than treating absent data as application proof.",
+          "description": "Failed systemd units on the selected host, including oneshot collectors. NO FAILED UNITS is emitted only when the host is currently scrapeable; missing telemetry remains neutral NO DATA rather than proof of health.",
           "fieldConfig": {
             "defaults": {
               "unit": "short",
               "mappings": [
                 {
                   "options": {
+                    "0": {
+                      "color": "green",
+                      "text": "NO FAILED UNITS"
+                    },
                     "1": {
                       "color": "red",
                       "text": "FAILED"
@@ -932,11 +818,11 @@
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "red",
+                    "color": "text",
                     "value": null
                   },
                   {
-                    "color": "green",
+                    "color": "red",
                     "value": 1
                   }
                 ]
@@ -968,7 +854,7 @@
           "targets": [
             {
               "editorMode": "code",
-              "expr": "node_systemd_unit_state{job=\"node\",state=\"failed\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1",
+              "expr": "sum by (hostname) (node_systemd_unit_state{job=\"node\",state=\"failed\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1) or (h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} * 0) and on(hostname) (up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1)",
               "instant": true,
               "legendFormat": "{{name}}",
               "range": false,
@@ -1179,11 +1065,84 @@
       },
       "panels": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Declared cloud CalVer release shared by the reviewed inventory and release manifest. This target does not prove that every host has converged; use the host audit to verify the recorded release.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 2
+                  },
+                  {
+                    "color": "green",
+                    "value": 3
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "options": {
+                    "1": {
+                      "color": "blue",
+                      "text": "2026.12.11"
+                    }
+                  },
+                  "type": "value"
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 0,
+            "y": 39
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "vector(1)",
+              "instant": true,
+              "legendFormat": "Cloud release",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Declared cloud release",
+          "type": "stat"
+        },
+        {
           "description": "Managed component lifecycle, declared versions, and deployment scope from releases/manifest.yml. These are reviewed configuration targets, not live runtime-version or health evidence. Planned components have no deployment and no health badge.",
           "gridPos": {
             "h": 16,
-            "w": 24,
-            "x": 0,
+            "w": 18,
+            "x": 6,
             "y": 39
           },
           "options": {

@@ -55,10 +55,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 6,
+            "h": 5,
             "w": 6,
             "x": 0,
-            "y": 0
+            "y": 1
           },
           "options": {
             "colorMode": "value",
@@ -115,10 +115,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 6,
+            "h": 5,
             "w": 6,
             "x": 6,
-            "y": 0
+            "y": 1
           },
           "options": {
             "colorMode": "value",
@@ -161,10 +161,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 7,
-            "w": 12,
-            "x": 0,
-            "y": 6
+            "h": 5,
+            "w": 6,
+            "x": 18,
+            "y": 1
           },
           "options": {
             "displayMode": "gradient",
@@ -220,10 +220,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 6,
+            "h": 5,
             "w": 6,
-            "x": 0,
-            "y": 13
+            "x": 12,
+            "y": 1
           },
           "options": {
             "colorMode": "value",
@@ -259,7 +259,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 0
+        "y": 6
       },
       "panels": [
         {
@@ -302,10 +302,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 6,
-            "w": 6,
-            "x": 12,
-            "y": 0
+            "h": 5,
+            "w": 8,
+            "x": 0,
+            "y": 7
           },
           "options": {
             "colorMode": "value",
@@ -371,10 +371,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 6,
-            "w": 6,
-            "x": 18,
-            "y": 0
+            "h": 5,
+            "w": 8,
+            "x": 8,
+            "y": 7
           },
           "options": {
             "colorMode": "value",
@@ -416,10 +416,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 7,
-            "w": 12,
-            "x": 12,
-            "y": 6
+            "h": 5,
+            "w": 8,
+            "x": 16,
+            "y": 7
           },
           "options": {
             "displayMode": "gradient",
@@ -459,7 +459,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 13
+        "y": 12
       },
       "panels": [
         {
@@ -496,9 +496,9 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 12,
-            "w": 18,
-            "x": 6,
+            "h": 8,
+            "w": 12,
+            "x": 0,
             "y": 13
           },
           "options": {
@@ -564,10 +564,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 7,
-            "w": 24,
-            "x": 0,
-            "y": 25
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 13
           },
           "options": {
             "legend": {

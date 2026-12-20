@@ -130,6 +130,21 @@ class DashboardAvailabilityTest(unittest.TestCase):
         self.assertNotIn("label_values", variable.get("definition", ""))
         self.assertEqual(self.panel(self.cloud, "Host status")["options"]["noValue"], "NO DATA")
 
+    def test_cloud_status_badges_have_readable_width(self):
+        section = next(row for row in rows(self.cloud) if row.get("title") == "Cloud status")
+        self.assertEqual([panel["title"] for panel in section["panels"]], [
+            "Hosts UP",
+            "Critical alerts",
+            "Warning alerts",
+            "Current availability",
+            "Disks to check",
+            "Reboots required",
+            "Hosts with updates",
+            "Monitoring active",
+        ])
+        for panel in section["panels"]:
+            self.assertGreaterEqual(panel["gridPos"]["w"], 6, panel["title"])
+
     def test_cloud_health_service_badges_cover_managed_units_and_all_failures(self):
         active = self.target(self.cloud, "Managed services active").get("expr", "")
         for unit in [
@@ -171,6 +186,21 @@ class DashboardAvailabilityTest(unittest.TestCase):
         self.assertTrue(links["Resource diagnostics"]["includeVars"])
         self.assertTrue(links["Resource diagnostics"]["keepTime"])
         self.assertIn("var-node=$detail_hostname", links["Full host details"]["url"])
+
+    def test_per_host_zero_fallbacks_require_current_telemetry(self):
+        for title in ["Active alerts per host", "Failed services"]:
+            expression = self.target(self.cloud, title).get("expr", "")
+            self.assertIn("h0me_host:availability", expression)
+            self.assertIn('up{job="node"', expression)
+            self.assertNotIn("vector(0)", expression)
+
+    def test_service_no_data_states_are_neutral_and_failed_zero_is_explicit(self):
+        for title in ["Host status", "Managed services active", "Failed services"]:
+            panel = self.panel(self.cloud, title)
+            self.assertEqual(panel["fieldConfig"]["defaults"]["thresholds"]["steps"][0]["color"], "text")
+        failed = self.panel(self.cloud, "Failed services")
+        options = failed["fieldConfig"]["defaults"]["mappings"][0]["options"]
+        self.assertEqual(options["0"]["text"], "NO FAILED UNITS")
 
     def test_stable_dashboard_uids(self):
         self.assertEqual(self.bare["uid"], "h0me-bare-metal-hosts")

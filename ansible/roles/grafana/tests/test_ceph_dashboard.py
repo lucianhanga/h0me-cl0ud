@@ -70,6 +70,19 @@ class CephDashboardTest(unittest.TestCase):
                 self.assertIn('availability_zone=~"$availability_zone"', target["expr"])
                 self.assertIn("time() - timestamp(up{job=", target["expr"])
 
+    def test_cluster_status_badges_have_readable_width(self):
+        section = next(row for row in self.dashboard["panels"] if row.get("title") == "Cluster status")
+        expected_widths = {
+            "Cluster health": 8,
+            "Telemetry freshness": 8,
+            "MON quorum": 8,
+            "OSDs up": 6,
+            "OSDs in": 6,
+            "OSDs down": 6,
+            "OSDs out": 6,
+        }
+        self.assertEqual({panel["title"]: panel["gridPos"]["w"] for panel in section["panels"]}, expected_widths)
+
     def test_pool_capacity_displays_pool_names(self):
         panel = next(panel for panel in content_panels(self.dashboard) if panel["title"] == "Pool capacity")
         self.assertEqual(panel["options"]["textMode"], "value_and_name")
