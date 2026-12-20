@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+for attempt in {1..30}; do
+  if docker exec openvswitch_vswitchd ovs-vsctl show >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
+docker exec openvswitch_vswitchd ovs-vsctl show >/dev/null
+
+if ip -d link show kolla-external 2>/dev/null | grep -q 'dummy'; then
+  docker exec openvswitch_vswitchd ovs-vsctl --if-exists del-port br-ex kolla-external
+  ip link del kolla-external
+fi
+if ! ip link show kolla-external >/dev/null 2>&1; then
+  ip link add kolla-external type veth peer name kolla-nat
+fi
+ip link set kolla-external up
+ip link set kolla-nat up
+ip address replace 192.168.100.1/28 dev kolla-nat
+if ! docker exec openvswitch_vswitchd ovs-vsctl port-to-br kolla-external 2>/dev/null | grep -Fxq 'br-ex'; then
+  docker exec openvswitch_vswitchd ovs-vsctl add-port br-ex kolla-external
+fi
+
+iptables -t nat -N H0ME_OS_EXT 2>/dev/null || true
+iptables -t nat -F H0ME_OS_EXT
+iptables -t nat -A H0ME_OS_EXT -o {{ host_wifi_interface }} -j MASQUERADE
+iptables -t nat -C POSTROUTING -s 192.168.100.0/28 -j H0ME_OS_EXT 2>/dev/null || \
+  iptables -t nat -A POSTROUTING -s 192.168.100.0/28 -j H0ME_OS_EXT
+
+iptables -N H0ME_OS_EXT 2>/dev/null || true
+iptables -F H0ME_OS_EXT
+iptables -A H0ME_OS_EXT -i kolla-nat -o {{ host_wifi_interface }} -s 192.168.100.0/28 -j ACCEPT
+iptables -A H0ME_OS_EXT -i {{ host_wifi_interface }} -o kolla-nat -d 192.168.100.0/28 \
+  -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -C FORWARD -j H0ME_OS_EXT 2>/dev/null || iptables -A FORWARD -j H0ME_OS_EXT

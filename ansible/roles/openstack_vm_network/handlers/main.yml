@@ -1,0 +1,11 @@
+---
+- name: Reload systemd units
+  listen: Apply OpenStack VM external network
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart the external network service
+  listen: Apply OpenStack VM external network
+  ansible.builtin.service:
+    name: h0me-openstack-external
+    state: restarted

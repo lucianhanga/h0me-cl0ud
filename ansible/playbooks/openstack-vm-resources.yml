@@ -1,0 +1,8 @@
+---
+- name: Provision the first OpenStack VM resources
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  serial: 1
+  roles:
+    - openstack_vm_network
