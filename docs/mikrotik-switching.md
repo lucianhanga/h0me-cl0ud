@@ -4,7 +4,9 @@ This document records the discovery and initial management bootstrap for [epic #
 
 The initial environment is one switch. It does not provide a redundant fabric or production-grade availability.
 
-![MikroTik switch connections and VLAN assignments](images/mikrotik-switch-connections.svg)
+![Complete MikroTik lab connection map showing the development laptop on ether1, FRITZ!Box upstream on ether24, five wired host links with VLAN assignments, separate dashed Wi-Fi/OOB recovery paths, and disabled or reserved switch ports.](images/mikrotik-switch-connections.svg)
+
+Solid lines are physical Ethernet links into `sw-01`; dashed lines are Wi-Fi/OOB recovery paths through the FRITZ!Box. Host Wi-Fi/OOB paths use the FRITZ!Box directly and do not pass through the MikroTik. Host default routes remain on Wi-Fi, while the wired VLANs carry their assigned lab traffic.
 
 The detailed implementation design is recorded in [CRS326 Layer 2 VLAN design](superpowers/specs/2026-12-09-mikrotik-switch-vlan-design.md).
 
