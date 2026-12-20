@@ -7,6 +7,7 @@ mgmt-01 ansible_host=192.168.1.208 ansible_user=cloudadmin ansible_become=true
 mgmt-01
 
 [compute]
+cmp-01 ansible_host=192.168.1.202 ansible_user=cloudadmin ansible_become=true
 
 [storage]
 mgmt-01
@@ -15,7 +16,7 @@ mgmt-01
 mgmt-01
 
 [deployment]
-localhost       ansible_connection=local
+localhost       ansible_connection=local ansible_become=false
 
 # You can explicitly specify which hosts run each project by updating the
 # groups in the sections below. Common services are grouped together.
