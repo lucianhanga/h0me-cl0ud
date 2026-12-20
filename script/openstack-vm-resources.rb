@@ -32,7 +32,12 @@ EXPORTS = {
 def ensure_vm_key
   FileUtils.mkdir_p(File.dirname(VM_KEY), mode: 0o700)
   FileUtils.chmod(0o700, File.dirname(VM_KEY))
-  unless File.file?(VM_KEY) && File.file?("#{VM_KEY}.pub")
+  if File.file?(VM_KEY) && !File.file?("#{VM_KEY}.pub")
+    public_key, status = Open3.capture2("ssh-keygen", "-y", "-f", VM_KEY)
+    abort "Unable to derive the VM public key" unless status.success? && public_key.start_with?("ssh-")
+    File.write("#{VM_KEY}.pub", public_key)
+  elsif !File.file?(VM_KEY)
+    abort "A public key exists without its private key" if File.exist?("#{VM_KEY}.pub")
     system("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "h0me-cl0ud-openstack-vm", "-f", VM_KEY, out: File::NULL, err: File::NULL) || abort("Unable to generate the VM SSH identity")
   end
   FileUtils.chmod(0o600, VM_KEY)

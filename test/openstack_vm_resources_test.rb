@@ -83,6 +83,21 @@ class OpenstackVmResourcesTest < Minitest::Test
     refute_includes commands, "floating ip create"
   end
 
+  def test_missing_public_key_is_derived_without_rotating_private_key
+    File.delete("#{@vm_key}.pub")
+    path = File.join(@bin, "ssh-keygen")
+    File.write(path, <<~SH)
+      #!/bin/sh
+      if [ "$1" = -y ]; then printf 'ssh-ed25519 derived-public-key h0me-cl0ud\\n'; exit 0; fi
+      exit 1
+    SH
+    FileUtils.chmod(0o755, path)
+    _stdout, stderr, status = Open3.capture3(environment, "ruby", SCRIPT)
+    assert status.success?, stderr
+    assert_equal "preserve-private-key", File.read(@vm_key)
+    assert_includes File.read("#{@vm_key}.pub"), "derived-public-key"
+  end
+
   def test_missing_credentials_fail_before_ssh
     File.delete(@clouds)
     _stdout, stderr, status = Open3.capture3(environment, "ruby", SCRIPT)
