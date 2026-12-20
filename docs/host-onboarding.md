@@ -100,6 +100,8 @@ The initial CRS326 assignments are VLAN 10 for management and metrics on dedicat
 
 After this networking baseline is verified, Ceph hosts use the guarded cephadm prerequisites, control-plane, and OSD initialization process in [Ceph cluster architecture and operations](ceph-cluster.md). New storage hosts must become current through the normal onboarding process before any contact and require separate disk discovery and destructive approval.
 
+Management hosts assigned the OpenStack controller role use the focused `openstack.yml` workflow in [OpenStack controller](openstack-controller.md). After the host is current and its reviewed Kolla controller/network/storage/monitoring role mappings exist, `./h0me-openstack apply HOST` performs prerequisites, Kolla deployment, credential protection, listener hardening, and validation. The command does not replace the separate multi-controller HA design.
+
 **Subnet-assignment warning:** never assign the same IP subnet to a host's Wi-Fi/OOB interface and a wired management VLAN. The overlapping connected routes cause ambiguous source/interface selection, failed ARP and return traffic, and apparent OOB loss. Assign a distinct subnet to each management path and add routes only through an explicit gateway design.
 
 Remaining decisions for later host roles include final trunk/access-port behavior for additional services, WLAN integration details, and shared interfaces. Each host should receive only the connectivity required by its assigned role and approved shared services.

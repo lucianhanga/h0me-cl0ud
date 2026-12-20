@@ -15,7 +15,7 @@
 - Pin `kolla-ansible==21.3.0` and `openstack_release: "2025.2"`; never track master.
 - Target only current `mgmt-01`; leave `cmp-01`, all Ceph hosts, and planned hosts unchanged.
 - Keep existing monitoring, backup, and NUT services outside Kolla.
-- Keep `[compute]` empty and do not run `init-runonce`.
+- Declare `cmp-01` only as the future compute inventory member, but limit all Kolla host actions to `mgmt-01` and never configure compute; do not run `init-runonce`.
 - Never attach physical `enp2s0` or Wi-Fi to OVS; use only dummy `kolla-external` for the initial external bridge.
 - Store private configuration under `~/private/h0me-cl0ud/openstack/` with directory mode 0700 and secret files mode 0600.
 - Never print or commit passwords, cloud credentials, or generated secret-bearing configuration.
@@ -23,7 +23,7 @@
 
 ## Review Focus
 
-- Accidental local deployment on the laptop: tests assert remote `mgmt-01` SSH inventory and an empty compute group.
+- Accidental local deployment on the laptop: tests assert remote `mgmt-01` SSH inventory, a future-only compute declaration, and explicit Kolla host limits.
 - Loss of management networking: tests prohibit physical/Wi-Fi external interfaces and require the unnumbered dummy.
 - Secret disclosure or rotation: wrapper tests cover private paths, modes, non-replacement, and no secret output.
 - Unsupported local Python/Ansible: setup tests require Python 3.12 and the pinned Kolla package.
@@ -43,14 +43,14 @@
 
 **Interfaces:**
 - Produces: `h0me-openstack setup|prepare|bootstrap|prechecks|deploy|post-deploy|check|tunnel`.
-- Private paths: `OPENSTACK_ROOT=~/private/h0me-cl0ud/openstack`, with `globals.yml`, `passwords.yml`, and `clouds.yaml`.
-- Public inventory: `openstack/inventory/controller` uses remote `cloudadmin@192.168.1.208`; `[compute]` is empty.
+- Private paths: `OPENSTACK_ROOT=~/private/h0me-cl0ud/openstack`, with `globals.yml`, `passwords.yml`, `clouds.yaml`, and four `*-openrc*.sh` credential files.
+- Public inventory: `openstack/inventory/controller` uses remote `cloudadmin@192.168.1.208`; `[compute]` declares `cmp-01` only for Kolla's required future-compute prechecks while host actions remain limited to `mgmt-01`.
 
 - [ ] Write wrapper tests using fake executables to assert action command lines, pinned setup, private paths/modes, inventory contents, no secret output, and rejection of unknown actions.
 - [ ] Run `ruby test/h0me_openstack_test.rb`; expect missing-wrapper/configuration failures.
 - [ ] Implement setup with Python 3.12 `uv` venv, `uv pip install -r openstack/requirements.txt`, Kolla dependency installation, non-replacing password generation, and exact private permissions.
 - [ ] Implement action dispatch for prepare, Kolla bootstrap/prechecks/deploy/post-deploy/check, and loopback-only Horizon forwarding.
-- [ ] Add globals pinned to 2025.2, Ubuntu, OVN, no HAProxy/keepalived/Heat/Cinder/Kolla monitoring, `enp2s0.10`, `kolla-external`, and `192.168.10.11`.
+- [ ] Add globals pinned to 2025.2, Ubuntu, OVN, no HAProxy/ProxySQL/keepalived/Heat/Cinder/Kolla monitoring or controller-stage Nova libvirt, `enp2s0.10`, `kolla-external`, and `192.168.10.11`.
 - [ ] Rerun wrapper tests and `ruby -c ansible/h0me-openstack`; expect PASS.
 - [ ] Commit `feat: add guarded OpenStack controller tooling`.
 
@@ -93,7 +93,34 @@
 - [ ] Repeat deployment/validation and require no credential rotation or unexplained configuration changes.
 - [ ] Commit `feat: deploy and validate the OpenStack controller`.
 
-### Task 4: Documentation, release evidence, and delivery
+### Task 4: Ceph-style management-node deployment workflow
+
+**Files:**
+- Create: `ansible/playbooks/openstack.yml`
+- Create: `ansible/roles/openstack_controller/tasks/main.yml`
+- Create: `ansible/roles/openstack_controller/defaults/main.yml`
+- Create: `ansible/roles/openstack_controller/tests/test_controller.py`
+- Modify: `ansible/playbooks/openstack-prerequisites.yml`
+- Modify: `ansible/roles/openstack_prerequisites/tasks/main.yml`
+- Modify: `ansible/roles/openstack_prerequisites/tests/test_prerequisites.py`
+- Modify: `ansible/h0me-openstack`
+- Modify: `script/openstack-controller-check.rb`
+- Modify: `test/h0me_openstack_test.rb`
+- Modify: `test/openstack_controller_check_test.rb`
+
+**Interfaces:**
+- Consumes: wrapper actions from Tasks 1–3 and reviewed `wired_management_*`/`host_wifi_interface` host variables.
+- Produces: `ansible-playbook playbooks/openstack.yml --limit HOST` and `h0me-openstack apply HOST`, both performing the complete serial workflow for one reviewed current management host.
+
+- [ ] Write failing tests for current-management targeting, serial execution, ordered Kolla stages, per-host limits, protected credentials, management-only listener hardening, and final health checks.
+- [ ] Implement `openstack.yml` and the role by orchestrating Kolla rather than duplicating its service installation.
+- [ ] Add `h0me-openstack apply HOST` and per-host target validation; never contact planned hosts.
+- [ ] Generalize prerequisite addressing from reviewed host variables without changing physical networking.
+- [ ] Run focused tests, syntax, and production lint; expect PASS.
+- [ ] Run the full `apply mgmt-01` workflow and require successful validation with no credential rotation.
+- [ ] Commit `feat: add repeatable OpenStack management-node deployment`.
+
+### Task 5: Documentation, release evidence, and delivery
 
 **Files:**
 - Create: `docs/openstack-controller.md`
