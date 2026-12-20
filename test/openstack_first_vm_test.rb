@@ -71,6 +71,7 @@ class OpenstackFirstVmTest < Minitest::Test
       "H0ME_OPENSTACK_VM_KEY" => @vm_key,
       "H0ME_OPENSTACK_VM_KNOWN_HOSTS" => File.join(@directory, "known_hosts"),
       "H0ME_TEST_LOG" => @log,
+      "H0ME_OPENSTACK_RETRY_DELAY" => "0",
       "PATH" => "#{@bin}:#{ENV.fetch('PATH')}"
     }
   end
@@ -94,6 +95,15 @@ class OpenstackFirstVmTest < Minitest::Test
     assert_includes commands, "server reboot --soft --wait h0me-test-01"
     refute_includes commands, "systemctl reboot"
     refute_includes commands, "shutdown"
+  end
+
+  def test_recovery_requires_nova_to_be_up
+    path = File.join(@bin, "ssh")
+    fake = File.read(path).sub('"Host":"cmp-01","Status":"enabled","State":"up"', '"Host":"cmp-01","Status":"enabled","State":"down"')
+    File.write(path, fake)
+    _stdout, stderr, status = Open3.capture3(environment, "ruby", SCRIPT, "recover")
+    refute status.success?
+    assert_includes stderr, "Nova compute did not recover"
   end
 
   def test_missing_credentials_fail_before_ssh

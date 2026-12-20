@@ -11,6 +11,7 @@ SSH_KEY = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me_
 VM_KEY = File.expand_path(ENV.fetch("H0ME_OPENSTACK_VM_KEY", "~/private/h0me-cl0ud/credentials/h0me-openstack-vm"))
 KNOWN_HOSTS = File.expand_path(ENV.fetch("H0ME_OPENSTACK_VM_KNOWN_HOSTS", "~/private/h0me-cl0ud/known-hosts/openstack-vms"))
 SERVER_NAME = "h0me-test-01"
+RETRY_DELAY = ENV.fetch("H0ME_OPENSTACK_RETRY_DELAY", "2").to_f
 SSH_OPTIONS = ["-i", SSH_KEY, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes"].freeze
 
 abort "Administrative CLI configuration is missing: #{CLOUDS}" unless File.file?(CLOUDS)
@@ -57,7 +58,7 @@ def wait_for_server
   90.times do
     return current if current && current["status"] == "ACTIVE"
     abort "Nova server entered ERROR state" if current && current["status"] == "ERROR"
-    sleep 2
+    sleep RETRY_DELAY
     current = server
   end
   abort "Nova server did not become ACTIVE"
@@ -94,7 +95,7 @@ def vm_ssh(floating, command, retries: 1)
   retries.times do |attempt|
     stdout, _stderr, status = Open3.capture3(*arguments)
     return stdout if status.success?
-    sleep 2 if attempt + 1 < retries
+    sleep RETRY_DELAY if attempt + 1 < retries
   end
   abort "VM SSH command failed"
 end
@@ -150,12 +151,17 @@ when "reboot"
 when "recover"
   _stdout, _stderr, status = Open3.capture3("ssh", *SSH_OPTIONS, "cloudadmin@192.168.1.202", "sudo docker restart nova_compute")
   abort "Nova compute container restart failed" unless status.success?
+  recovered = false
   30.times do
     services = remote_json("openstack compute service list -f json", "Nova service query failed")
     compute = services.find { |entry| entry["Binary"] == "nova-compute" && entry["Host"] == "cmp-01" }
-    break if compute && compute["Status"] == "enabled" && compute["State"] == "up"
-    sleep 2
+    if compute && compute["Status"] == "enabled" && compute["State"] == "up"
+      recovered = true
+      break
+    end
+    sleep RETRY_DELAY
   end
+  abort "Nova compute did not recover" unless recovered
   check_vm
   puts "PASS: Nova compute recovery with VM accessible"
 end
