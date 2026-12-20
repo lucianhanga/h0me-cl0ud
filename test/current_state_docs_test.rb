@@ -67,6 +67,19 @@ class CurrentStateDocsTest < Minitest::Test
     refute_match(/password\s*[:=]\s*\S+/i, @document)
   end
 
+  def test_readme_links_current_state_and_corrects_stale_status
+    readme = ROOT.join("README.md").read
+    assert_includes readme, "[Current cloud state](docs/current-state.md)"
+    assert_match(/S3-compatible object storage|S3 object storage/i, readme)
+    assert_match(/MGR-only failover.*tested|MGR-only.*verified/i, readme)
+    assert_match(/host.*MON.*OSD.*untested|host failure.*untested/i, readme)
+    refute_match(/seven Ceph alerts/i, readme)
+    refute_match(/object gateway.*undeployed/i, readme)
+    assert_includes readme, "h0me-ceph object-tunnel ceph-01"
+    assert_includes readme, "credentials/ceph-rgw-h0me-lab-credentials.json"
+    refute_match(/BEGIN (?:RSA )?PRIVATE KEY/, readme)
+  end
+
   def test_current_state_svg_is_accessible_and_matches_verified_scope
     assert_includes @document, "images/cloud-current-state.svg"
     path = ROOT.join("docs/images/cloud-current-state.svg")
