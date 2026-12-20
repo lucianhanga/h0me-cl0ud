@@ -1,0 +1,91 @@
+---
+- name: Select the root mount
+  ansible.builtin.set_fact:
+    openstack_compute_assessment_root_mount: "{{ ansible_mounts | selectattr('mount', 'equalto', '/') | first }}"
+
+- name: Require compute capacity and supported operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == 'Ubuntu'
+      - ansible_distribution_version == '24.04'
+      - ansible_processor_vcpus >= 4
+      - ansible_memtotal_mb >= 8192
+      - openstack_compute_assessment_root_mount.size_available >= 80 * 1024 * 1024 * 1024
+    fail_msg: "The first compute host needs Ubuntu 24.04, four CPUs, 8 GiB RAM, and 80 GiB free root space."
+
+- name: Inspect KVM device and loaded module
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /dev/kvm
+    - /sys/module/kvm
+  register: openstack_compute_assessment_kvm
+
+- name: Require usable KVM virtualization
+  ansible.builtin.assert:
+    that: item.stat.exists
+    fail_msg: "KVM must be loaded and /dev/kvm must exist before Nova compute deployment."
+  loop: "{{ openstack_compute_assessment_kvm.results }}"
+
+- name: Read time synchronization
+  ansible.builtin.command: timedatectl show -p NTPSynchronized --value
+  register: openstack_compute_assessment_time
+  changed_when: false
+
+- name: Require synchronized time
+  ansible.builtin.assert:
+    that: openstack_compute_assessment_time.stdout | trim == 'yes'
+
+- name: Read reviewed compute VLAN addresses
+  ansible.builtin.command: "ip -br -4 address show dev {{ compute_interface }}.{{ item.0 }}"
+  register: openstack_compute_assessment_vlan_addresses
+  changed_when: false
+  loop: "{{ compute_vlans | dictsort }}"
+  loop_control:
+    index_var: openstack_compute_assessment_vlan_index
+    label: "{{ compute_interface }}.{{ item.0 }}"
+
+- name: Require reviewed compute VLAN addresses
+  ansible.builtin.assert:
+    that: "'{{ item.1 }}' in openstack_compute_assessment_vlan_addresses.results[openstack_compute_assessment_vlan_index].stdout"
+    fail_msg: "A reviewed compute VLAN address is missing."
+  loop: "{{ compute_vlans | dictsort }}"
+  loop_control:
+    index_var: openstack_compute_assessment_vlan_index
+    label: "{{ compute_interface }}.{{ item.0 }}"
+
+- name: Read the IPv4 default route
+  ansible.builtin.command: ip -4 route show default
+  register: openstack_compute_assessment_default_route
+  changed_when: false
+
+- name: Require the preserved Wi-Fi recovery route
+  ansible.builtin.assert:
+    that:
+      - openstack_compute_assessment_default_route.stdout_lines | length == 1
+      - "'default via 192.168.1.1 dev {{ host_wifi_interface }} ' in openstack_compute_assessment_default_route.stdout"
+
+- name: Inspect container runtime executables
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+  loop:
+    - { name: docker, path: /usr/bin/docker }
+    - { name: podman, path: /usr/bin/podman }
+  register: openstack_compute_assessment_runtimes
+
+- name: Report non-sensitive assessment evidence
+  ansible.builtin.debug:
+    msg:
+      hostname: "{{ inventory_hostname }}"
+      operating_system: "{{ ansible_distribution }} {{ ansible_distribution_version }}"
+      cpu_threads: "{{ ansible_processor_vcpus }}"
+      memory_mb: "{{ ansible_memtotal_mb }}"
+      root_free_gib: "{{ (openstack_compute_assessment_root_mount.size_available / 1024 / 1024 / 1024) | round(1) }}"
+      kvm_ready: true
+      time_synchronized: true
+      container_runtimes_present: >-
+        {{ openstack_compute_assessment_runtimes.results |
+           selectattr('stat.exists', 'equalto', true) |
+           map(attribute='item.name') | list }}
+      reviewed_vlans: "{{ compute_vlans }}"
+      wifi_recovery_interface: "{{ host_wifi_interface }}"
