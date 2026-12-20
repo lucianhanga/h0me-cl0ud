@@ -1,6 +1,6 @@
 # OpenStack controller
 
-Ticket #148 establishes the first persistent OpenStack control plane on `mgmt-01`. The selected deployment uses **Kolla-Ansible 21.3.0** and **OpenStack 2025.2**. It is a single-controller increment: no compute host is configured, no VM is created, Ceph is not integrated, and high availability is not claimed.
+Ticket #148 establishes the first persistent OpenStack control plane on `mgmt-01`. The selected deployment uses **Kolla-Ansible 21.3.0** and **OpenStack 2025.2**. It is a single-controller increment with one reviewed compute node added by #158: no VM is created, Ceph is not integrated, and high availability is not claimed.
 
 ## What Kolla-Ansible is
 
@@ -32,7 +32,7 @@ The controller runs MariaDB, RabbitMQ, Memcached, Keystone, Glance, Placement, N
 
 OpenStack management traffic uses `enp2s0.10`. The physical `enp2s0` trunk is never attached to OVS because it carries management VLAN 10. Neutron instead uses the unnumbered dummy `kolla-external` interface. This satisfies the controller's external-bridge requirement without changing physical networking, but it provides no tenant or external connectivity.
 
-`cmp-01` appears only as the future compute member required by Kolla's Nova inventory prechecks. Kolla host actions are limited to `mgmt-01`; prechecks can perform a read-only delegated fact lookup for the declared compute member, but no compute configuration or enrollment is intended. Live checks require no `nova-compute` service or compute containers. `enable_nova_libvirt_container: "no"` also disables Kolla's delegated libvirt image probes during this controller-only stage; the later compute design must explicitly re-enable and validate the appropriate hypervisor services.
+`cmp-01` is the reviewed current compute member. Ticket #158 configures its API, Geneve, and migration interfaces and enables Nova libvirt/compute containers. Controller health accepts only reviewed current compute enrollment; no image, tenant/provider network, external NAT, or VM exists yet. See [OpenStack compute and first VM](openstack-compute.md).
 
 ## Configuration and secrets
 
@@ -104,7 +104,7 @@ Open **http://localhost:8080**. Sign in as `admin` using `keystone_admin_passwor
 
 ## Validation evidence
 
-Validated on 2026-12-20:
+Controller-only validation on 2026-12-20, before the #158 compute increment:
 
 - The successful controller deployment completed with `ok=294`, `failed=0`. The complete `apply mgmt-01` convergence then completed with `ok=23`, `changed=3`, `failed=0`; the three changes were Kolla convergence and the two expected OVN listener corrections. Password and CLI-credential hashes were unchanged.
 - The standalone check completed with `ok=39`, `changed=0`, `failed=0` and passed Keystone token/catalog, enabled/up Nova control services without compute enrollment, live Neutron OVN agents, management-only OVN listeners, Glance, authenticated Placement, and Horizon HTTP.
@@ -117,7 +117,7 @@ Validated on 2026-12-20:
 - One controller is a single point of failure; there is no floating VIP, HAProxy, ProxySQL, keepalived, or tested failover.
 - Initial API/Horizon traffic uses the trusted management VLAN without Kolla TLS. Browser access is through SSH forwarding. This is an explicit lab limitation, not production security guidance.
 - The dummy external interface provides no working provider/tenant/external network.
-- No compute service, VM, live migration, image upload, or workload acceptance has been performed.
+- No VM, live migration, image upload, tenant/provider network, or workload acceptance has been performed.
 - Glance and Nova are not integrated with Ceph. RBD client integration remains #96 and requires separate least-privilege CephX identities.
 - Existing Ceph clusters, pools, RGWs, and object credentials are untouched.
 - Existing monitoring backups do not cover Kolla/OpenStack databases and configuration; controller backup and recovery testing remain separate work.

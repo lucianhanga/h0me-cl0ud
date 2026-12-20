@@ -99,8 +99,8 @@
   <rect x="950" y="300" width="400" height="170" rx="18" class="card host"/>
   <text x="974" y="332" class="status">VALIDATED HOST LINK</text>
   <text x="974" y="364" class="heading">mgmt-01</text>
-  <text x="974" y="394" class="code">ether2 · VLAN 10</text>
-  <text x="974" y="420" class="small">Wired: 192.168.10.11</text>
+  <text x="974" y="394" class="code">ether2 · VLAN 10, 20</text>
+  <text x="974" y="420" class="small">Wired: 10.11 · 20.11</text>
   <text x="974" y="447" class="wifi-text">Wi-Fi/OOB 192.168.1.208</text>
   <path d="M800 385 H950" class="line-host"/>
   <text x="862" y="371" class="code">ether2</text>
