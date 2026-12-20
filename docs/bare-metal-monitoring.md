@@ -167,31 +167,45 @@ These screenshots are examples captured from the provisioned dashboards; live va
 
 **Cloud health** provides the executive summary and links into host details. The Active alerts panel is below the summary tiles.
 
-![Cloud health dashboard showing five hosts up, alert and health summary tiles, monitoring-service count, and the Active alerts panel.](images/grafana-cloud-health-screenshot.png)
+<a href="images/grafana-cloud-health-screenshot.png">
+  <img src="images/grafana-cloud-health-screenshot.png" alt="Cloud health dashboard showing five hosts up, alert and health summary tiles, monitoring-service count, and the Active alerts panel." width="560">
+</a>
 
 Expanding an alert rule and then an instance exposes its current state, host labels, and evaluated annotations without relying on the raw rule template.
 
-![Cloud health Active alerts panel with an expanded HostServiceFailed instance and its evaluated host, role, service, severity, and state labels.](images/grafana-active-alerts-screenshot.png)
+<a href="images/grafana-active-alerts-screenshot.png">
+  <img src="images/grafana-active-alerts-screenshot.png" alt="Cloud health Active alerts panel with an expanded HostServiceFailed instance and its evaluated host, role, service, severity, and state labels." width="560">
+</a>
 
 **Bare-metal hosts** combines host availability with current and historical utilization.
 
-![Bare-metal hosts dashboard with all five hosts up and CPU, memory, root filesystem, and inode utilization history.](images/grafana-bare-metal-hosts-screenshot.png)
+<a href="images/grafana-bare-metal-hosts-screenshot.png">
+  <img src="images/grafana-bare-metal-hosts-screenshot.png" alt="Bare-metal hosts dashboard with all five hosts up and CPU, memory, root filesystem, and inode utilization history." width="560">
+</a>
 
 **Bare-metal resources** exposes lower-level resource pressure, disk, and device behavior for diagnosis.
 
-![Bare-metal resources dashboard with per-host load, pressure stalls, swap, disk utilization, latency, and IOPS.](images/grafana-bare-metal-resources-screenshot.png)
+<a href="images/grafana-bare-metal-resources-screenshot.png">
+  <img src="images/grafana-bare-metal-resources-screenshot.png" alt="Bare-metal resources dashboard with per-host load, pressure stalls, swap, disk utilization, latency, and IOPS." width="560">
+</a>
 
 **Backup health** makes stale or failed recovery points visible instead of treating successful backup commands as proof of freshness.
 
-![Backup health dashboard with local and Azure recovery-point age, attempt results, recovery-point size, duration, firing alerts, and age history.](images/grafana-backup-health-screenshot.png)
+<a href="images/grafana-backup-health-screenshot.png">
+  <img src="images/grafana-backup-health-screenshot.png" alt="Backup health dashboard with local and Azure recovery-point age, attempt results, recovery-point size, duration, firing alerts, and age history." width="560">
+</a>
 
 **UPS power health** exposes current utility and battery state plus telemetry freshness. Estimated runtime is explicitly an estimate, not a measured shutdown guarantee.
 
-![UPS power health dashboard showing online utility power, battery state and charge, estimated runtime, load, collection age, real power, and voltage, frequency, and power-state history.](images/grafana-ups-health-screenshot.png)
+<a href="images/grafana-ups-health-screenshot.png">
+  <img src="images/grafana-ups-health-screenshot.png" alt="UPS power health dashboard showing online utility power, battery state and charge, estimated runtime, load, collection age, real power, and voltage, frequency, and power-state history." width="560">
+</a>
 
 **Ceph health** uses the supported MGR exporters on all three Ceph hosts to show cluster, OSD, capacity, latency, and recovery state from the active manager.
 
-![Ceph health dashboard showing HEALTH_OK, fresh telemetry, MON quorum, nine up/in OSDs, zero down/out OSDs, neutral-blue capacity values, and per-OSD apply/commit latency.](images/grafana-ceph-health-screenshot.png)
+<a href="images/grafana-ceph-health-screenshot.png">
+  <img src="images/grafana-ceph-health-screenshot.png" alt="Ceph health dashboard showing HEALTH_OK, fresh telemetry, MON quorum, nine up/in OSDs, zero down/out OSDs, neutral-blue capacity values, and per-OSD apply/commit latency." width="560">
+</a>
 
 Only the active MGR supplies cluster telemetry. `CephScrapeFailing` identifies an individual failed target, while `CephMetricsMissing` reports the absence of fresh core health from every manager rather than treating an empty standby response as a total outage. During the supervised 2026-12-18 MGR failover, fresh core health continued from the new active ceph-03 manager without a Ceph alert; host, MON, and OSD failure scenarios remain untested. Dashboards do not provide centralized logs, external notifications, or backup recovery by themselves.
 

@@ -91,7 +91,9 @@ Start the existing tunnels from `ansible/`:
 
 Open **http://localhost:3000/d/h0me-ups-health/ups-power-health**. The **UPS power health** dashboard contains utility/battery/low-battery text tiles, charge, estimated runtime, load, real power, collection age, voltage/frequency history, and power-state history. Host, region, and availability-zone selectors follow the inventory labels. Runtime remains explicitly labelled as an estimate.
 
-![UPS power health dashboard showing online utility power, battery state and charge, estimated runtime, load, collection age, real power, and voltage, frequency, and power-state history.](images/grafana-ups-health-screenshot.png)
+<a href="images/grafana-ups-health-screenshot.png">
+  <img src="images/grafana-ups-health-screenshot.png" alt="UPS power health dashboard showing online utility power, battery state and charge, estimated runtime, load, collection age, real power, and voltage, frequency, and power-state history." width="560">
+</a>
 
 NUT logs remain available through `journalctl`; Prometheus does not store those log messages. Centralized Loki/Alloy log collection remains a separate logging topic.
 

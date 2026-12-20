@@ -1,6 +1,8 @@
 require "minitest/autorun"
 require "pathname"
 require "rexml/document"
+require "digest"
+require "open3"
 
 class CurrentStateDocsTest < Minitest::Test
   ROOT = Pathname.new(File.expand_path("..", __dir__))
@@ -78,6 +80,32 @@ class CurrentStateDocsTest < Minitest::Test
     assert_includes readme, "h0me-ceph object-tunnel ceph-01"
     assert_includes readme, "credentials/ceph-rgw-h0me-lab-credentials.json"
     refute_match(/BEGIN (?:RSA )?PRIVATE KEY/, readme)
+  end
+
+  def test_screenshot_previews_link_to_unchanged_originals
+    expected = {
+      "docs/bare-metal-monitoring.md" => 7,
+      "docs/ups-power-protection.md" => 1
+    }
+    expected.each do |relative, count|
+      text = ROOT.join(relative).read
+      refute_match(/!\[[^\]]*\]\(images\/[^)]+\-screenshot\.png\)/, text, "#{relative} has an unlinked screenshot")
+      anchors = text.scan(/<a href="([^"]+\-screenshot\.png)">\s*<img\s+src="([^"]+)"\s+alt="([^"]+)"\s+width="(\d+)">\s*<\/a>/m)
+      assert_equal count, anchors.length, "#{relative} preview count"
+      anchors.each do |href, src, alt, width|
+        assert_equal href, src
+        refute_empty alt
+        assert_includes 480..640, width.to_i
+        path = ROOT.join("docs", href)
+        assert File.exist?(path), "missing original #{href}"
+        original, status = Open3.capture2("git", "show", "HEAD:docs/#{href}", chdir: ROOT)
+        assert status.success?
+        assert_equal Digest::SHA256.hexdigest(original), Digest::SHA256.file(path).hexdigest, "#{href} was modified"
+      end
+    end
+    convention = ROOT.join("docs/documentation-conventions.md").read
+    ["480", "640", "original", "native", "privacy", "alt"].each { |value| assert_includes convention.downcase, value.downcase }
+    assert_includes ROOT.join("AGENTS.md").read, "ruby test/current_state_docs_test.rb"
   end
 
   def test_current_state_svg_is_accessible_and_matches_verified_scope
