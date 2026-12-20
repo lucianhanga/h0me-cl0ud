@@ -40,6 +40,7 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [Monitoring backup and recovery policy](docs/monitoring-backup-recovery.md) — local and encrypted Azure recovery points, retention, isolated/controlled restoration, backup-health metrics and alerts, Grafana visibility, and operational runbooks.
 - [UPS power protection](docs/ups-power-protection.md) — Eaton 5E700UD USB/NUT discovery, Ansible management, read-only telemetry, and the remaining load/runtime evidence.
 - [OpenStack controller](docs/openstack-controller.md) — Kolla-Ansible's role, the one-command management-node playbook, private configuration, validation, and current limitations.
+- [OpenStack compute and first VM](docs/openstack-compute.md) — cmp-01's read-only assessment, the selected local-storage/network design, and the #156 implementation sequence.
 - [MikroTik switching](docs/mikrotik-switching.md) — CRS326 discovery, secure management bootstrap, recovery, and the direction for VLAN automation.
 - [Offline wired-network validation](docs/network-validation.md) — read-only host and RouterOS management, storage, isolation, and offline-route checks.
 - [Switch backup and recovery](docs/switch-backup-recovery.md) — private exports, encrypted backups, import dry-runs, retention, and restore limitations.
