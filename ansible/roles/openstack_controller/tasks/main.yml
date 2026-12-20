@@ -1,0 +1,157 @@
+---
+- name: Deploy and validate the controller through Kolla
+  when: not ansible_check_mode
+  block:
+    - name: Install the isolated Kolla toolchain
+      ansible.builtin.command:
+        argv: ["{{ openstack_controller_wrapper }}", "setup"]
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_become: false
+        ansible_user: "{{ lookup('env', 'USER') }}"
+      environment:
+        H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+      changed_when: false
+      no_log: true
+
+    - name: Bootstrap Kolla host dependencies
+      ansible.builtin.command:
+        argv: ["{{ openstack_controller_wrapper }}", "bootstrap"]
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_become: false
+        ansible_user: "{{ lookup('env', 'USER') }}"
+      environment:
+        H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+      register: openstack_controller_bootstrap
+      changed_when: openstack_controller_bootstrap.stdout is search('changed=[1-9][0-9]*')
+      no_log: true
+
+    - name: Run Kolla prechecks
+      ansible.builtin.command:
+        argv: ["{{ openstack_controller_wrapper }}", "prechecks"]
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_become: false
+        ansible_user: "{{ lookup('env', 'USER') }}"
+      environment:
+        H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+      changed_when: false
+      no_log: true
+
+    - name: Deploy or converge the Kolla controller
+      ansible.builtin.command:
+        argv: ["{{ openstack_controller_wrapper }}", "deploy"]
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_become: false
+        ansible_user: "{{ lookup('env', 'USER') }}"
+      environment:
+        H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+      register: openstack_controller_deploy
+      changed_when: openstack_controller_deploy.stdout is search('changed=[1-9][0-9]*')
+      no_log: true
+
+    - name: Generate protected administrative credentials
+      ansible.builtin.command:
+        argv: ["{{ openstack_controller_wrapper }}", "post-deploy"]
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_become: false
+        ansible_user: "{{ lookup('env', 'USER') }}"
+      environment:
+        H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+      register: openstack_controller_post_deploy
+      changed_when: openstack_controller_post_deploy.stdout is search('changed=[1-9][0-9]*')
+      no_log: true
+
+    - name: Read OVN database connection listeners
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ item.name }}"
+          - "{{ item.cli }}"
+          - --db
+          - "unix:/var/run/ovn/{{ item.socket }}"
+          - get-connection
+      loop: "{{ openstack_controller_ovn_databases }}"
+      register: openstack_controller_ovn_connections
+      changed_when: false
+
+    - name: Restrict OVN database listeners to management
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ item.name }}"
+          - "{{ item.cli }}"
+          - --db
+          - "unix:/var/run/ovn/{{ item.socket }}"
+          - set-connection
+          - "ptcp:{{ item.port }}:{{ openstack_controller_management_address }}"
+      loop: "{{ openstack_controller_ovn_databases }}"
+      loop_control:
+        index_var: openstack_controller_ovn_index
+      when: >-
+        ('ptcp:' ~ item.port ~ ':' ~ openstack_controller_management_address)
+        not in openstack_controller_ovn_connections.results[openstack_controller_ovn_index].stdout
+      changed_when: true
+
+    - name: Read back OVN database connection listeners
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ item.name }}"
+          - "{{ item.cli }}"
+          - --db
+          - "unix:/var/run/ovn/{{ item.socket }}"
+          - get-connection
+      loop: "{{ openstack_controller_ovn_databases }}"
+      register: openstack_controller_ovn_hardened_connections
+      changed_when: false
+
+    - name: Require management-only OVN database listeners
+      ansible.builtin.assert:
+        that:
+          - >-
+            ('ptcp:' ~ item.port ~ ':' ~ openstack_controller_management_address)
+            in openstack_controller_ovn_hardened_connections.results[openstack_controller_ovn_index].stdout
+          - "'0.0.0.0' not in openstack_controller_ovn_hardened_connections.results[openstack_controller_ovn_index].stdout"
+      loop: "{{ openstack_controller_ovn_databases }}"
+      loop_control:
+        index_var: openstack_controller_ovn_index
+
+    - name: Read the OVS manager setting
+      ansible.builtin.command: docker exec openvswitch_vswitchd ovs-vsctl get-manager
+      register: openstack_controller_ovs_manager
+      changed_when: false
+
+    - name: Require an unset OVS manager
+      ansible.builtin.assert:
+        that: openstack_controller_ovs_manager.stdout | trim == ''
+
+    - name: Validate containers and OpenStack APIs
+      ansible.builtin.command:
+        argv: ["{{ openstack_controller_wrapper }}", "check"]
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_become: false
+        ansible_user: "{{ lookup('env', 'USER') }}"
+      environment:
+        H0ME_OPENSTACK_TARGET: "{{ inventory_hostname }}"
+      changed_when: false
+      no_log: true

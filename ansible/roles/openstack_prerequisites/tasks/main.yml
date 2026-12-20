@@ -23,7 +23,7 @@
     that: openstack_prerequisites_time_sync.stdout | trim == 'yes'
 
 - name: Read the management interface address
-  ansible.builtin.command: ip -br -4 address show dev enp2s0.10
+  ansible.builtin.command: "ip -br -4 address show dev {{ wired_management_interface }}.{{ wired_management_vlan_id }}"
   register: openstack_prerequisites_management_address
   changed_when: false
 
@@ -35,8 +35,8 @@
 - name: Require stable management and Wi-Fi recovery networking
   ansible.builtin.assert:
     that:
-      - "'192.168.10.11/24' in openstack_prerequisites_management_address.stdout"
-      - "'default via 192.168.1.1 dev wlp3s0' in openstack_prerequisites_default_route.stdout"
+      - "'{{ wired_management_address }}' in openstack_prerequisites_management_address.stdout"
+      - "'default via 192.168.1.1 dev {{ host_wifi_interface }}' in openstack_prerequisites_default_route.stdout"
 
 - name: Inspect the dummy Neutron external interface
   ansible.builtin.command: ip -json link show dev kolla-external

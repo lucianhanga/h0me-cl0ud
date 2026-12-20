@@ -12,7 +12,7 @@ class OpenstackPrerequisitesTest(unittest.TestCase):
     def test_targets_only_the_current_management_controller(self):
         playbook = yaml.safe_load((ANSIBLE / "playbooks" / "openstack-prerequisites.yml").read_text())
         self.assertEqual(len(playbook), 1)
-        self.assertEqual(playbook[0]["hosts"], "mgmt-01")
+        self.assertEqual(playbook[0]["hosts"], "management:&current")
         self.assertEqual(playbook[0]["roles"], ["openstack_prerequisites"])
 
     def test_capacity_operating_system_and_network_evidence_is_required(self):
@@ -24,9 +24,10 @@ class OpenstackPrerequisitesTest(unittest.TestCase):
             "ansible_memtotal_mb >= 8192",
             "40 * 1024 * 1024 * 1024",
             "NTPSynchronized",
-            "enp2s0.10",
-            "192.168.10.11/24",
-            "default via 192.168.1.1 dev wlp3s0",
+            "wired_management_interface",
+            "wired_management_vlan_id",
+            "wired_management_address",
+            "host_wifi_interface",
         ]:
             self.assertIn(expected, tasks)
 
