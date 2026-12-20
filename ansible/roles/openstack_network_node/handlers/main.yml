@@ -1,0 +1,10 @@
+---
+- name: Reload networkd configuration
+  listen: Apply OpenStack overlay Netplan configuration
+  ansible.builtin.command: networkctl reload
+  changed_when: true
+
+- name: Reconfigure only the wired parent interface
+  listen: Apply OpenStack overlay Netplan configuration
+  ansible.builtin.command: "networkctl reconfigure {{ openstack_overlay_interface }}"
+  changed_when: true

@@ -1,0 +1,35 @@
+---
+- name: Install the OpenStack overlay Netplan configuration
+  ansible.builtin.template:
+    src: h0me-openstack-overlay.yaml.j2
+    dest: /etc/netplan/61-h0me-openstack-overlay.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Apply OpenStack overlay Netplan configuration
+
+- name: Validate Netplan configuration
+  ansible.builtin.command: netplan generate
+  changed_when: false
+
+- name: Flush Netplan handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the overlay address
+  when: not ansible_check_mode
+  ansible.builtin.command: "ip -br -4 address show dev {{ openstack_overlay_interface }}.{{ openstack_overlay_vlan_id }}"
+  register: openstack_network_node_overlay_address
+  changed_when: false
+
+- name: Read the default route
+  when: not ansible_check_mode
+  ansible.builtin.command: ip -4 route show default
+  register: openstack_network_node_default_route
+  changed_when: false
+
+- name: Require the overlay and preserved Wi-Fi recovery
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "'{{ openstack_overlay_address }}' in openstack_network_node_overlay_address.stdout"
+      - "'default via 192.168.1.1 dev {{ host_wifi_interface }} ' in openstack_network_node_default_route.stdout"

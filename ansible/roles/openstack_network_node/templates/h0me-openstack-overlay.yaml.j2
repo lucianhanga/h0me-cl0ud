@@ -1,0 +1,12 @@
+---
+network:
+  version: 2
+  vlans:
+    {{ openstack_overlay_interface }}.{{ openstack_overlay_vlan_id }}:
+      id: {{ openstack_overlay_vlan_id }}
+      link: {{ openstack_overlay_interface }}
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      addresses:
+        - {{ openstack_overlay_address }}

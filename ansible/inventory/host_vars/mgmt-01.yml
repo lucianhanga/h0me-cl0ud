@@ -6,3 +6,6 @@ wired_management_interface: enp2s0
 wired_management_vlan_id: 10
 wired_management_address: 192.168.10.11/24
 wired_management_switch_address: 192.168.10.2
+openstack_overlay_interface: enp2s0
+openstack_overlay_vlan_id: 20
+openstack_overlay_address: 192.168.20.11/24
