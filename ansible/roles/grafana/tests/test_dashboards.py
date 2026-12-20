@@ -190,7 +190,7 @@ class DashboardAvailabilityTest(unittest.TestCase):
     def test_per_host_zero_fallbacks_require_current_telemetry(self):
         for title in ["Active alerts per host", "Failed services"]:
             expression = self.target(self.cloud, title).get("expr", "")
-            self.assertIn("h0me_host:availability", expression)
+            self.assertIn("sum by (hostname) (h0me_host:availability", expression)
             self.assertIn('up{job="node"', expression)
             self.assertNotIn("vector(0)", expression)
 

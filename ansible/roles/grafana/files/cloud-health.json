@@ -710,7 +710,7 @@
           "targets": [
             {
               "editorMode": "code",
-              "expr": "count by (hostname) (ALERTS{alertstate=\"firing\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) or (h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} * 0) and on(hostname) (up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1)",
+              "expr": "count by (hostname) (ALERTS{alertstate=\"firing\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) or sum by (hostname) (h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} * 0) and on(hostname) (up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1)",
               "instant": true,
               "legendFormat": "{{hostname}}",
               "range": false,
@@ -854,7 +854,7 @@
           "targets": [
             {
               "editorMode": "code",
-              "expr": "sum by (hostname) (node_systemd_unit_state{job=\"node\",state=\"failed\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1) or (h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} * 0) and on(hostname) (up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1)",
+              "expr": "sum by (hostname) (node_systemd_unit_state{job=\"node\",state=\"failed\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1) or sum by (hostname) (h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} * 0) and on(hostname) (up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1)",
               "instant": true,
               "legendFormat": "{{name}}",
               "range": false,
