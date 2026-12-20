@@ -48,6 +48,7 @@ Use these rules when changing architecture, onboarding, operations, recovery, or
 - Include meaningful alt text and a textual explanation of the visual information. Inspect screenshots at native dimensions for readability and sensitive content before committing.
 - Do not capture credentials, tokens, private keys, serial numbers, MAC addresses, host fingerprints, private logs, or backup payloads. Prefer the smallest view that demonstrates the feature.
 - Treat live values as examples, not permanent health claims. The validator checks the PNG signature and dimensions; visual and privacy review remain mandatory.
+- Show screenshots as clickable previews when a smaller layout improves readability. Use an HTML anchor linking to the unchanged original PNG around an image with the same path, meaningful alt text, and width between 480 and 640 pixels. Do not resize or re-encode the original. Inspect the original at native resolution for readability, overlap, and privacy; the preview must not be the only place where essential information is explained.
 
 ## Validation
 
