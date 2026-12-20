@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1160" viewBox="0 0 1200 1160" role="img" aria-labelledby="title description">
-  <title id="title">MikroTik CRS326 connections and VLAN assignments</title>
-  <desc id="description">The development machine at 192.168.88.2 connects directly to the CRS326 switch's independent ether1 OOB management port at 192.168.88.1. The switch uses ether24 for validated FRITZ!Box upstream with static address 192.168.1.209, gateway and DNS 192.168.1.1, and VLAN 10 management at 192.168.10.2, ether2 for mgmt-01, ether9 for cmp-01, ether17 for ceph-01, ether18 for ceph-02, and ether19 for ceph-03. All five host links are connected and validated. Unused ports are disabled.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1450" viewBox="0 0 1500 1450" role="img" aria-labelledby="title description">
+  <title id="title">Complete MikroTik CRS326 lab connections and VLAN assignments</title>
+  <desc id="description">The development machine at 192.168.88.2 connects directly to the CRS326 switch's independent ether1 OOB management port at 192.168.88.1. The switch uses ether24 for validated FRITZ!Box upstream with static address 192.168.1.209, gateway and DNS 192.168.1.1, and VLAN 10 management at 192.168.10.2. Solid Ethernet links connect ether2 to mgmt-01, ether9 to cmp-01, ether17 to ceph-01, ether18 to ceph-02, and ether19 to ceph-03, with their wired VLANs and addresses shown on each host card. Dashed Wi-Fi/OOB paths connect every host through the FRITZ!Box using its documented 192.168.1.0/24 address. Host Wi-Fi/OOB paths do not pass through the MikroTik, and host default routes remain on Wi-Fi. Unused switch ports are disabled.</desc>
   <defs>
     <style>
       :root { color-scheme: light dark; }
@@ -10,11 +10,11 @@
       .oob { fill: #e7f6ed; stroke: #25854c; stroke-width: 2; }
       .upstream { fill: #e7f6ed; stroke: #25854c; stroke-width: 2; }
       .host { fill: #edf5ff; stroke: #3974ad; stroke-width: 1.5; }
-      .pending { stroke-dasharray: 8 6; }
       .line { fill: none; stroke: #54708e; stroke-width: 2; }
       .line-oob { fill: none; stroke: #25854c; stroke-width: 3; }
       .line-upstream { fill: none; stroke: #25854c; stroke-width: 3; }
       .line-host { fill: none; stroke: #3974ad; stroke-width: 2.5; }
+      .line-wifi { fill: none; stroke: #a56808; stroke-width: 2.5; stroke-dasharray: 8 6; }
       .title { fill: #12233a; font: 700 32px Inter, system-ui, sans-serif; }
       .subtitle { fill: #536a82; font: 400 17px Inter, system-ui, sans-serif; }
       .heading { fill: #12233a; font: 700 21px Inter, system-ui, sans-serif; }
@@ -24,7 +24,7 @@
       .vlan { font-size: 13px; }
       .small { fill: #536a82; font: 400 13px Inter, system-ui, sans-serif; }
       .status { fill: #25854c; font: 700 12px Inter, system-ui, sans-serif; letter-spacing: 1px; }
-      .pending-text { fill: #9a650f; font: 700 12px Inter, system-ui, sans-serif; letter-spacing: 1px; }
+      .wifi-text { fill: #8b570c; font: 500 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
       @media (prefers-color-scheme: dark) {
         .bg { fill: #111923; }
         .card { fill: #1b2735; stroke: #49637e; }
@@ -38,103 +38,126 @@
         .line-oob { stroke: #63c48a; }
         .line-upstream { stroke: #63c48a; }
         .line-host { stroke: #71a9db; }
+        .line-wifi { stroke: #e2b45c; }
         .status { fill: #63c48a; }
-        .pending-text { fill: #d5a44c; }
+        .wifi-text { fill: #e2b45c; }
       }
     </style>
   </defs>
 
-  <rect class="bg" width="1200" height="1160"/>
-  <text x="60" y="64" class="title">MikroTik switching connections</text>
-  <text x="60" y="96" class="subtitle">CRS326-24G-2S+ · de-muc-1a · single-switch laboratory topology</text>
+  <rect class="bg" width="1500" height="1450"/>
+  <text x="60" y="60" class="title">MikroTik lab connections</text>
+  <text x="60" y="94" class="subtitle">CRS326-24G-2S+ · de-muc-1a · physical switch links and separate Wi-Fi/OOB recovery</text>
 
-  <rect x="60" y="142" width="330" height="160" rx="18" class="card oob"/>
-  <text x="84" y="178" class="status">VALIDATED OOB</text>
-  <text x="84" y="209" class="heading">Development machine</text>
-  <text x="84" y="240" class="code">Laptop · 192.168.88.2/24</text>
-  <text x="84" y="268" class="text">Direct to switch ether1</text>
-  <text x="84" y="289" class="small">Switch OOB: 192.168.88.1/24</text>
+  <rect x="60" y="130" width="350" height="170" rx="18" class="card oob"/>
+  <text x="84" y="164" class="status">VALIDATED OOB</text>
+  <text x="84" y="196" class="heading">Development machine</text>
+  <text x="84" y="227" class="code">Laptop · 192.168.88.2/24</text>
+  <text x="84" y="254" class="text">Direct to switch ether1</text>
+  <text x="84" y="280" class="small">Switch OOB: 192.168.88.1/24</text>
+  <path d="M410 215 H450 V385 H480" class="line-oob"/>
+  <text x="420" y="199" class="code">ether1</text>
 
-  <path d="M390 222 H475" class="line-oob"/>
-  <text x="405" y="207" class="code">ether1</text>
+  <rect x="480" y="310" width="320" height="600" rx="20" class="switch"/>
+  <text x="512" y="352" class="heading">sw-01</text>
+  <text x="512" y="382" class="text">CRS326-24G-2S+</text>
+  <text x="512" y="412" class="code">RouterOS 7.20.7</text>
+  <line x1="510" y1="434" x2="770" y2="434" class="line"/>
+  <text x="510" y="466" class="label">Bridge VLAN filtering: ON</text>
+  <text x="510" y="502" class="code vlan">VLAN 10 · management</text>
+  <text x="510" y="528" class="code vlan">192.168.10.2/24</text>
+  <text x="510" y="566" class="code vlan">VLAN 20 · tenant</text>
+  <text x="510" y="592" class="code vlan">VLAN 30 · storage client</text>
+  <text x="510" y="618" class="code vlan">VLAN 40 · storage cluster</text>
+  <text x="510" y="644" class="code vlan">VLAN 50 · migration</text>
+  <line x1="510" y1="670" x2="770" y2="670" class="line"/>
+  <text x="510" y="702" class="small">Disabled until assigned:</text>
+  <text x="510" y="728" class="small">ether3–8, 10–16, 20–23</text>
+  <text x="510" y="754" class="small">SFP+1 and SFP+2 reserved</text>
+  <text x="510" y="806" class="small">ether1: independent OOB</text>
+  <text x="510" y="832" class="small">ether24: FRITZ!Box upstream</text>
+  <text x="510" y="878" class="small">Single switch · no redundant fabric</text>
 
-  <rect x="475" y="132" width="250" height="490" rx="20" class="switch"/>
-  <text x="512" y="174" class="heading">sw-01</text>
-  <text x="512" y="202" class="text">CRS326-24G-2S+</text>
-  <text x="512" y="232" class="code">RouterOS 7.20.7</text>
-  <line x1="505" y1="252" x2="695" y2="252" class="line"/>
-  <text x="505" y="282" class="label">Bridge VLAN filtering: ON</text>
-  <text x="505" y="316" class="code vlan">VLAN 10 · management</text>
-  <text x="505" y="343" class="code vlan">192.168.10.2/24</text>
-  <text x="505" y="380" class="code vlan">VLAN 20 · tenant</text>
-  <text x="505" y="407" class="code vlan">VLAN 30 · storage client</text>
-  <text x="505" y="434" class="code vlan">VLAN 40 · storage cluster</text>
-  <text x="505" y="461" class="code vlan">VLAN 50 · migration</text>
-  <line x1="505" y1="487" x2="695" y2="487" class="line"/>
-  <text x="505" y="517" class="small">ether3–8, 10–16, 20–23</text>
-  <text x="505" y="545" class="small">and SFP+1/2: disabled</text>
-  <text x="505" y="585" class="small">Single switch · no redundant fabric</text>
+  <rect x="950" y="70" width="400" height="170" rx="18" class="card upstream"/>
+  <text x="974" y="104" class="status">VALIDATED UPSTREAM + WI-FI/OOB LAN</text>
+  <text x="974" y="136" class="heading">FRITZ!Box</text>
+  <text x="974" y="166" class="code">ether24 · VLAN 10 untagged</text>
+  <text x="974" y="192" class="small">Switch upstream: 192.168.1.209 · gateway/DNS: 192.168.1.1</text>
+  <text x="974" y="219" class="wifi-text">Host Wi-Fi/OOB network: 192.168.1.0/24</text>
+  <path d="M640 310 V270 H900 V155 H950" class="line-upstream"/>
+  <text x="904" y="139" class="code">ether24</text>
 
-  <rect x="790" y="112" width="350" height="176" rx="18" class="card upstream"/>
-  <text x="814" y="148" class="status">VALIDATED UPSTREAM</text>
-  <text x="814" y="180" class="heading">FRITZ!Box</text>
-  <text x="814" y="211" class="code">ether24 · VLAN 10 untagged</text>
-  <text x="814" y="239" class="small">Upstream: 192.168.1.209</text>
-  <text x="814" y="262" class="small">Gateway + DNS: 192.168.1.1</text>
-
-  <path d="M725 222 H790" class="line-upstream"/>
-  <text x="733" y="207" class="code">ether24</text>
-
-  <rect x="790" y="300" width="350" height="132" rx="18" class="card host"/>
-  <text x="814" y="334" class="status">VALIDATED HOST LINK</text>
-  <text x="814" y="366" class="heading">mgmt-01</text>
-  <text x="814" y="397" class="code">ether2 · VLAN 10</text>
-  <text x="814" y="420" class="small">Management · 192.168.10.11</text>
-  <path d="M725 350 H790" class="line-host"/>
-  <text x="742" y="336" class="code">ether2</text>
-
-  <rect x="790" y="454" width="350" height="142" rx="18" class="card host"/>
-  <text x="814" y="488" class="status">VALIDATED HOST LINK</text>
-  <text x="814" y="520" class="heading">cmp-01</text>
-  <text x="814" y="551" class="code">ether9 · VLAN 10, 20, 30, 50</text>
-  <text x="814" y="577" class="small">10.12 · 20.211 · 30.211 · 50.211</text>
-  <path d="M725 505 H790" class="line-host"/>
-  <text x="742" y="491" class="code">ether9</text>
-
-  <rect x="790" y="618" width="350" height="142" rx="18" class="card host"/>
-  <text x="814" y="652" class="status">VALIDATED HOST LINK</text>
-  <text x="814" y="684" class="heading">ceph-01</text>
-  <text x="814" y="715" class="code">ether17 · VLAN 10, 30, 40</text>
-  <text x="814" y="741" class="small">10.13 · 30.212 · 40.212</text>
-  <path d="M725 665 H790" class="line-host"/>
-  <text x="742" y="651" class="code">ether17</text>
-
-  <rect x="60" y="360" width="350" height="310" rx="18" class="card"/>
+  <rect x="60" y="360" width="350" height="260" rx="18" class="card"/>
   <text x="84" y="397" class="heading">Management paths</text>
   <text x="84" y="434" class="code">OOB: 192.168.88.1</text>
   <text x="84" y="461" class="text">Direct, independent of VLAN filtering</text>
   <text x="84" y="505" class="code">LAN: 192.168.10.2</text>
   <text x="84" y="532" class="text">Untagged VLAN 10 on ether24</text>
-  <text x="84" y="570" class="small">SSH and validated API-SSL use both addresses</text>
-  <text x="84" y="596" class="small">The FRITZ!Box is not required for OOB recovery</text>
-  <text x="84" y="632" class="small">Host shorthand: 10.12 = 192.168.10.12</text>
-  <text x="84" y="656" class="small">VLAN subnet prefix + host's last octet</text>
+  <text x="84" y="568" class="small">SSH and validated API-SSL use both addresses</text>
+  <text x="84" y="596" class="small">Host default routes stay on Wi-Fi/OOB</text>
 
-  <rect x="790" y="790" width="350" height="142" rx="18" class="card host"/>
-  <text x="814" y="824" class="status">VALIDATED HOST LINK</text>
-  <text x="814" y="856" class="heading">ceph-02</text>
-  <text x="814" y="887" class="code">ether18 · VLAN 10, 30, 40</text>
-  <text x="814" y="913" class="small">10.14 · 30.213 · 40.213</text>
-  <path d="M725 837 H790" class="line-host"/>
-  <text x="742" y="823" class="code">ether18</text>
+  <rect x="950" y="300" width="400" height="170" rx="18" class="card host"/>
+  <text x="974" y="332" class="status">VALIDATED HOST LINK</text>
+  <text x="974" y="364" class="heading">mgmt-01</text>
+  <text x="974" y="394" class="code">ether2 · VLAN 10</text>
+  <text x="974" y="420" class="small">Wired: 192.168.10.11</text>
+  <text x="974" y="447" class="wifi-text">Wi-Fi/OOB 192.168.1.208</text>
+  <path d="M800 385 H950" class="line-host"/>
+  <text x="862" y="371" class="code">ether2</text>
+  <path id="wifi-mgmt-01" d="M1350 385 C1400 385 1400 180 1280 240" class="line-wifi"/>
 
-  <rect x="790" y="958" width="350" height="142" rx="18" class="card host"/>
-  <text x="814" y="992" class="status">VALIDATED HOST LINK</text>
-  <text x="814" y="1024" class="heading">ceph-03</text>
-  <text x="814" y="1055" class="code">ether19 · VLAN 10, 30, 40</text>
-  <text x="814" y="1081" class="small">10.15 · 30.214 · 40.214</text>
-  <path d="M725 1005 H790" class="line-host"/>
-  <text x="742" y="991" class="code">ether19</text>
+  <rect x="950" y="510" width="400" height="170" rx="18" class="card host"/>
+  <text x="974" y="542" class="status">VALIDATED HOST LINK</text>
+  <text x="974" y="574" class="heading">cmp-01</text>
+  <text x="974" y="604" class="code">ether9 · VLAN 10, 20, 30, 50</text>
+  <text x="974" y="630" class="small">Wired: 10.12 · 20.211 · 30.211 · 50.211</text>
+  <text x="974" y="657" class="wifi-text">Wi-Fi/OOB 192.168.1.202</text>
+  <path d="M800 505 L950 595" class="line-host"/>
+  <text x="860" y="515" class="code">ether9</text>
+  <path id="wifi-cmp-01" d="M1350 595 C1415 595 1415 180 1220 240" class="line-wifi"/>
 
-  <text x="60" y="1140" class="small">Solid green: validated OOB and upstream · Solid blue: validated host links</text>
+  <rect x="950" y="720" width="400" height="170" rx="18" class="card host"/>
+  <text x="974" y="752" class="status">VALIDATED HOST LINK</text>
+  <text x="974" y="784" class="heading">ceph-01</text>
+  <text x="974" y="814" class="code">ether17 · VLAN 10, 30, 40</text>
+  <text x="974" y="840" class="small">Wired: 10.13 · 30.212 · 40.212</text>
+  <text x="974" y="867" class="wifi-text">Wi-Fi/OOB 192.168.1.204</text>
+  <path d="M800 625 L950 805" class="line-host"/>
+  <text x="850" y="650" class="code">ether17</text>
+  <path id="wifi-ceph-01" d="M1350 805 C1430 805 1430 180 1160 240" class="line-wifi"/>
+
+  <rect x="950" y="930" width="400" height="170" rx="18" class="card host"/>
+  <text x="974" y="962" class="status">VALIDATED HOST LINK</text>
+  <text x="974" y="994" class="heading">ceph-02</text>
+  <text x="974" y="1024" class="code">ether18 · VLAN 10, 30, 40</text>
+  <text x="974" y="1050" class="small">Wired: 10.14 · 30.213 · 40.213</text>
+  <text x="974" y="1077" class="wifi-text">Wi-Fi/OOB 192.168.1.205</text>
+  <path d="M800 745 L950 1015" class="line-host"/>
+  <text x="835" y="780" class="code">ether18</text>
+  <path id="wifi-ceph-02" d="M1350 1015 C1440 1015 1440 180 1100 240" class="line-wifi"/>
+
+  <rect x="950" y="1140" width="400" height="170" rx="18" class="card host"/>
+  <text x="974" y="1172" class="status">VALIDATED HOST LINK</text>
+  <text x="974" y="1204" class="heading">ceph-03</text>
+  <text x="974" y="1234" class="code">ether19 · VLAN 10, 30, 40</text>
+  <text x="974" y="1260" class="small">Wired: 10.15 · 30.214 · 40.214</text>
+  <text x="974" y="1287" class="wifi-text">Wi-Fi/OOB 192.168.1.207</text>
+  <path d="M800 865 L950 1225" class="line-host"/>
+  <text x="825" y="890" class="code">ether19</text>
+  <path id="wifi-ceph-03" d="M1350 1225 C1450 1225 1450 180 1040 240" class="line-wifi"/>
+
+  <rect x="60" y="690" width="350" height="190" rx="18" class="card"/>
+  <text x="84" y="727" class="heading">Address shorthand</text>
+  <text x="84" y="765" class="code">10.12 = 192.168.10.12</text>
+  <text x="84" y="795" class="small">The number before the final octet</text>
+  <text x="84" y="820" class="small">is the host's VLAN subnet.</text>
+  <text x="84" y="854" class="small">Full addresses remain in the guide below.</text>
+
+  <path d="M70 1360 H130" class="line-oob"/>
+  <text x="145" y="1366" class="small">Solid green: switch OOB/upstream</text>
+  <path d="M455 1360 H515" class="line-host"/>
+  <text x="530" y="1366" class="small">Solid blue: physical host Ethernet</text>
+  <path d="M865 1360 H925" class="line-wifi"/>
+  <text x="940" y="1366" class="small">Dashed amber: Wi-Fi/OOB through FRITZ!Box, outside the MikroTik</text>
+  <text x="60" y="1415" class="small">Only current hosts are shown. Planned hosts are not connected or depicted.</text>
 </svg>
