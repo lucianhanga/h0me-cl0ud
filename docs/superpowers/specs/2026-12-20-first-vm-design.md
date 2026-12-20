@@ -48,5 +48,5 @@ This path supplies outbound DNS/internet and floating-IP access through `mgmt-01
 
 - #158 must provide a current-compute-only playbook, re-enable libvirt deliberately, verify `nova-compute` enabled/up, and preserve controller and host audits.
 - #159 must verify image checksums, keep private keys outside Git, create bounded resources idempotently, and prove the NAT/external path before VM creation.
-- #160 must prove ACTIVE status, console/boot, DHCP, metadata, SSH-key access, DNS/external connectivity, VM reboot, and compute-service recovery without host shutdown.
+- #160 implements ACTIVE status, console/boot, DHCP, metadata, SSH-key access, DNS/external connectivity, VM reboot, and compute-service recovery without host shutdown; the tested VM remains running.
 - Every stage must retain Wi-Fi recovery and management VLAN addresses, avoid planned hosts, and document rollback. No Ceph, live-migration, HA, or production-readiness claim is implied.
