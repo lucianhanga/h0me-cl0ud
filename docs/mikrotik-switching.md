@@ -188,7 +188,7 @@ Issue #37 introduces declarative switch management through `ansible/playbooks/sw
 | VLAN | Purpose | Tagged ports | Untagged ports |
 | --- | --- | --- | --- |
 | 10 | Management and metrics | `bridge`, `ether2`–`ether23` | `ether24` |
-| 20 | Tenant overlay | `ether9`–`ether16` | None |
+| 20 | Tenant overlay | `ether2`, `ether9`–`ether16` | None |
 | 30 | Storage client | `ether9`–`ether23` | None |
 | 40 | Storage cluster | `ether17`–`ether23` | None |
 | 50 | Compute migration | `ether9`–`ether16` | None |
@@ -205,7 +205,7 @@ The current hosts were configured through separate role branches and retain thei
 
 | Host | Switch port | Wired assignments |
 | --- | --- | --- |
-| `mgmt-01` | `ether2` | VLAN 10: `192.168.10.11/24` |
+| `mgmt-01` | `ether2` | VLAN 10: `192.168.10.11/24`; VLAN 20: `192.168.20.11/24` |
 | `cmp-01` | `ether9` | VLAN 10: `192.168.10.12/24`; VLAN 20: `192.168.20.211/24`; VLAN 30: `192.168.30.211/24`; VLAN 50: `192.168.50.211/24` |
 | `ceph-01` | `ether17` | VLAN 10: `192.168.10.13/24`; VLAN 30: `192.168.30.212/24`; VLAN 40: `192.168.40.212/24` |
 | `ceph-02` | `ether18` | VLAN 10: `192.168.10.14/24`; VLAN 30: `192.168.30.213/24`; VLAN 40: `192.168.40.213/24` |
@@ -242,7 +242,7 @@ Issue #87 moved VLAN 10 from the home-LAN subnet to dedicated `192.168.10.0/24` 
 | Device | Switch port | Wi-Fi/OOB IPv4 | Wired VLAN and IPv4 assignments |
 | --- | --- | --- | --- |
 | `sw-01` | `ether1` OOB and `ether24` management | `192.168.88.1/24` on `ether1` | VLAN 10: `192.168.10.2/24` on `vlan10` |
-| `mgmt-01` | `ether2` | `192.168.1.208/24` | VLAN 10: `192.168.10.11/24` |
+| `mgmt-01` | `ether2` | `192.168.1.208/24` | VLAN 10: `192.168.10.11/24`; VLAN 20: `192.168.20.11/24` |
 | `cmp-01` | `ether9` | `192.168.1.202/24` | VLAN 10: `192.168.10.12/24`; VLAN 20: `192.168.20.211/24`; VLAN 30: `192.168.30.211/24`; VLAN 50: `192.168.50.211/24` |
 | `ceph-01` | `ether17` | `192.168.1.204/24` | VLAN 10: `192.168.10.13/24`; VLAN 30: `192.168.30.212/24`; VLAN 40: `192.168.40.212/24` |
 | `ceph-02` | `ether18` | `192.168.1.205/24` | VLAN 10: `192.168.10.14/24`; VLAN 30: `192.168.30.213/24`; VLAN 40: `192.168.40.213/24` |

@@ -11,7 +11,9 @@ KEY_PATH = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me
 TARGET = ENV.fetch("H0ME_OPENSTACK_TARGET", "mgmt-01")
 INVENTORY = YAML.safe_load(File.read(File.expand_path("../ansible/inventory/hosts.yml", __dir__)), aliases: true)
 MANAGEMENT_HOSTS = INVENTORY.dig("all", "children", "management", "hosts")
+COMPUTE_HOSTS = INVENTORY.dig("all", "children", "compute", "hosts")
 CURRENT_HOSTS = INVENTORY.dig("all", "children", "current", "hosts").keys
+CURRENT_COMPUTE_HOSTS = COMPUTE_HOSTS.keys & CURRENT_HOSTS
 abort "Unknown or planned management host: #{TARGET}" unless CURRENT_HOSTS.include?(TARGET) && MANAGEMENT_HOSTS.key?(TARGET)
 TARGET_ADDRESS = MANAGEMENT_HOSTS.dig(TARGET, "ansible_host")
 HOST_VARS = YAML.safe_load(File.read(File.expand_path("../ansible/inventory/host_vars/#{TARGET}.yml", __dir__)), aliases: true)
@@ -61,9 +63,10 @@ puts "PASS: Keystone token and service catalog"
 nova = remote_openstack(exports, "compute service list -f json")
 binaries = nova.map { |entry| entry["Binary"] }
 abort "Nova control services are incomplete" unless %w[nova-scheduler nova-conductor].all? { |name| binaries.include?(name) }
-abort "A compute host is unexpectedly enrolled" if binaries.include?("nova-compute")
+nova_compute_hosts = nova.select { |entry| entry["Binary"] == "nova-compute" }.map { |entry| entry["Host"] }
+abort "An unreviewed compute host is enrolled" unless (nova_compute_hosts - CURRENT_COMPUTE_HOSTS).empty?
 abort "Nova control services are not healthy" unless nova.all? { |entry| entry["Status"] == "enabled" && entry["State"] == "up" }
-puts "PASS: Nova control services without compute enrollment"
+puts "PASS: Nova control services and reviewed compute enrollment"
 
 agents = remote_openstack(exports, "network agent list -f json")
 abort "No live OVN agent is present" unless agents.any? { |entry| entry["Agent Type"].to_s.include?("OVN") && (entry["Alive"] == true || entry["Alive"].to_s.include?(":-)")) }

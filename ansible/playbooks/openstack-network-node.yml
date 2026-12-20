@@ -1,0 +1,7 @@
+---
+- name: Configure the OpenStack controller overlay
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - openstack_network_node

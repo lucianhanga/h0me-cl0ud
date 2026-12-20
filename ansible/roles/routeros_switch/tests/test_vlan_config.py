@@ -41,7 +41,7 @@ class RouterOSSwitchConfigTest(unittest.TestCase):
         ceph_ports = "ether17,ether18,ether19,ether20,ether21,ether22,ether23"
         self.assertEqual(vlans[10]["tagged"], management_ports)
         self.assertEqual(vlans[10]["untagged"], "ether24")
-        self.assertEqual(vlans[20]["tagged"], compute_ports)
+        self.assertEqual(vlans[20]["tagged"], f"ether2,{compute_ports}")
         self.assertEqual(vlans[30]["tagged"], f"{compute_ports},{ceph_ports}")
         self.assertEqual(vlans[40]["tagged"], ceph_ports)
         self.assertEqual(vlans[50]["tagged"], compute_ports)

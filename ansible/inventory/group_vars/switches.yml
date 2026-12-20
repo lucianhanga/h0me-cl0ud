@@ -12,7 +12,7 @@ routeros_vlans:
     untagged: ether24
     comment: h0me-cl0ud management
   - id: 20
-    tagged: ether9,ether10,ether11,ether12,ether13,ether14,ether15,ether16
+    tagged: ether2,ether9,ether10,ether11,ether12,ether13,ether14,ether15,ether16
     untagged: ""
     comment: h0me-cl0ud tenant overlay
   - id: 30

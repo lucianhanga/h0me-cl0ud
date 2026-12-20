@@ -1,13 +1,13 @@
 # These initial groups are the only groups required to be modified. The
 # additional groups are for more control of the environment.
 [control]
-mgmt-01 ansible_host=192.168.1.208 ansible_user=cloudadmin ansible_become=true
+mgmt-01 ansible_host=192.168.1.208 ansible_user=cloudadmin ansible_become=true network_interface=enp2s0.10 tunnel_interface=enp2s0.20
 
 [network]
 mgmt-01
 
 [compute]
-cmp-01 ansible_host=192.168.1.202 ansible_user=cloudadmin ansible_become=true
+cmp-01 ansible_host=192.168.1.202 ansible_user=cloudadmin ansible_become=true network_interface=enp1s0.10 tunnel_interface=enp1s0.20 migration_interface=enp1s0.50
 
 [storage]
 mgmt-01
@@ -33,6 +33,7 @@ compute
 
 [baremetal:children]
 control
+compute
 
 [tls-backend:children]
 control

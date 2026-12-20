@@ -27,6 +27,8 @@ The wired role VLANs intentionally have no gateway. Only the switch has a valida
 
 Use `enp1s0.10` for OpenStack API/management and `enp1s0.20` for the OVN Geneve tunnel. Add the reviewed controller tunnel endpoint on `mgmt-01` as `enp2s0.20` at `192.168.20.11/24` during #158, and extend RouterOS VLAN 20 membership to the management host port without changing its management VLAN 10 address. Keep storage VLAN 30 unused by the first local-storage VM. VLAN 50 remains reserved; live migration is not tested.
 
+Kolla `network_interface`, `tunnel_interface`, and `migration_interface` are assigned in each inventory host entry. A global `network_interface` would override compute inventory values. The Kolla `baremetal` children include compute so bootstrap installs Docker/SDK dependencies. The compute wrapper converges the network-node dependency before running the serial compute playbook; RouterOS continues through its separately validated API-SSL automation.
+
 Use the existing root filesystem for Nova ephemeral disks. Reserve host capacity and begin with a small flavor of one vCPU, 1 GiB RAM, and 10 GiB disk. Do not claim thin-provisioned capacity guarantees, HA, evacuation, or live migration.
 
 ## Tenant and external networking

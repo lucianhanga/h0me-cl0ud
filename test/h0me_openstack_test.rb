@@ -145,10 +145,17 @@ class H0meOpenstackTest < Minitest::Test
     assert_includes commands, "ansible-playbook playbooks/openstack.yml --limit mgmt-01"
   end
 
+  def test_compute_apply_prepares_network_node_and_uses_compute_playbook
+    _stdout, stderr, status = run_action("apply cmp-01")
+    assert status.success?, stderr
+    assert_includes commands, "ansible-playbook playbooks/openstack-network-node.yml --limit mgmt-01"
+    assert_includes commands, "ansible-playbook playbooks/openstack-compute.yml --limit cmp-01"
+  end
+
   def test_planned_or_unknown_management_target_is_rejected
     _stdout, stderr, status = Open3.capture3(@environment, "ruby", SCRIPT, "apply", "mgmt-02")
     refute status.success?
-    assert_includes stderr, "Unknown, planned, or unreviewed management host"
+    assert_includes stderr, "Unknown, planned, or unreviewed OpenStack host"
     refute_includes commands, "ansible-playbook playbooks/openstack.yml"
   end
 
@@ -162,23 +169,24 @@ class H0meOpenstackTest < Minitest::Test
   def test_configuration_is_controller_only_and_does_not_use_physical_external_interface
     globals = YAML.safe_load(File.read(File.join(ROOT, "openstack/globals.yml")), aliases: true)
     assert_equal "2025.2", globals["openstack_release"]
-    assert_equal "enp2s0.10", globals["network_interface"]
+    refute globals.key?("network_interface")
     assert_equal "kolla-external", globals["neutron_external_interface"]
     assert_equal "no", globals["enable_haproxy"]
     assert_equal "no", globals["enable_keepalived"]
     assert_equal "no", globals["enable_proxysql"]
-    assert_equal "no", globals["enable_nova_libvirt_container"]
+    assert_equal "yes", globals["enable_nova_libvirt_container"]
     assert_equal "no", globals["enable_heat"]
     assert_equal "no", globals["enable_cinder"]
     assert_equal "no", globals["enable_prometheus"]
 
     inventory = File.read(File.join(ROOT, "openstack/inventory/controller"))
     assert_includes inventory, "mgmt-01"
-    assert_includes inventory, "ansible_host=192.168.1.208"
+    assert_includes inventory, "mgmt-01 ansible_host=192.168.1.208 ansible_user=cloudadmin ansible_become=true network_interface=enp2s0.10 tunnel_interface=enp2s0.20"
     refute_includes inventory, "localhost       ansible_connection=local\n\n[network]"
     assert_includes inventory, "localhost       ansible_connection=local ansible_become=false"
     compute = inventory[/\[compute\]\n(.*?)(?=^\[)/m, 1]
-    assert_equal "cmp-01 ansible_host=192.168.1.202 ansible_user=cloudadmin ansible_become=true", compute.to_s.strip
+    assert_equal "cmp-01 ansible_host=192.168.1.202 ansible_user=cloudadmin ansible_become=true network_interface=enp1s0.10 tunnel_interface=enp1s0.20 migration_interface=enp1s0.50", compute.to_s.strip
+    assert_includes inventory, "[baremetal:children]\ncontrol\ncompute"
     refute_includes File.read(File.join(ROOT, "openstack/requirements.txt")), "master"
     assert_includes File.read(File.join(ROOT, "openstack/requirements.txt")), "kolla-ansible==21.3.0"
   end
