@@ -1,9 +1,10 @@
 import json
 import math
+import re
 from pathlib import Path
 import unittest
 
-from ansible.roles.grafana.tests.test_dashboard_content import content_panels
+from ansible.roles.grafana.tests.test_dashboard_content import content_panels, rows
 
 
 FILES = Path(__file__).resolve().parents[1] / "files"
@@ -17,10 +18,10 @@ class DashboardAvailabilityTest(unittest.TestCase):
         self.full = json.loads((FILES / "node-exporter-full.json").read_text())
 
     def panel(self, dashboard, title):
-        return next(panel for panel in content_panels(dashboard) if panel.get("title") == title)
+        return next((panel for panel in content_panels(dashboard) if panel.get("title") == title), {})
 
     def target(self, dashboard, title):
-        return self.panel(dashboard, title)["targets"][0]
+        return self.panel(dashboard, title).get("targets", [{}])[0]
 
     def test_normalized_availability_history_and_range(self):
         history = self.target(self.bare, "Host availability history")["expr"]
@@ -71,14 +72,14 @@ class DashboardAvailabilityTest(unittest.TestCase):
             self.assertEqual(round(nines, 2), expected)
 
     def test_cloud_health_lists_evaluated_active_alert_instances(self):
-        matches = [panel for panel in self.cloud["panels"] if panel.get("title") == "Active alerts"]
+        matches = [panel for panel in content_panels(self.cloud) if panel.get("title") == "Active alerts"]
         panel = matches[0] if matches else {}
         options = panel.get("options", {})
         states = options.get("stateFilter", {})
 
         self.assertEqual(len(matches), 1)
         self.assertEqual(panel.get("type"), "alertlist")
-        self.assertEqual(panel.get("gridPos"), {"h": 8, "w": 24, "x": 0, "y": 14})
+        self.assertEqual(panel.get("gridPos"), {"h": 8, "w": 24, "x": 0, "y": 10})
         self.assertNotIn("datasource", panel)
         self.assertNotIn("datasource", options)
         self.assertEqual(options.get("alertName"), "")
@@ -97,9 +98,79 @@ class DashboardAvailabilityTest(unittest.TestCase):
             "pending": True,
             "recovering": False,
         })
-        rows = [item for item in self.cloud["panels"] if item.get("type") == "row"]
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["gridPos"], {"h": 1, "w": 24, "x": 0, "y": 22})
+        host_row = next(row for row in rows(self.cloud) if row.get("repeat") == "hostname")
+        self.assertEqual(host_row["gridPos"], {"h": 1, "w": 24, "x": 0, "y": 19})
+
+    def test_cloud_health_has_slim_sections_and_inventory_complete_host_rows(self):
+        section_titles = [row["title"] for row in rows(self.cloud) if row.get("repeat") != "hostname"]
+        self.assertEqual(section_titles, [
+            "Cloud status",
+            "Issues requiring attention",
+            "Hosts and managed services",
+            "Managed components and declared versions",
+        ])
+
+        host_rows = [row for row in rows(self.cloud) if row.get("repeat") == "hostname"]
+        self.assertEqual(len(host_rows), 1)
+        self.assertTrue(host_rows[0]["collapsed"])
+        self.assertEqual({panel["title"] for panel in host_rows[0]["panels"]}, {
+            "Host status",
+            "Active alerts per host",
+            "Managed services active",
+            "Failed services",
+            "CPU used per host",
+            "Memory used per host",
+            "Root filesystem used per host",
+        })
+
+        variable = next(item for item in self.cloud["templating"]["list"] if item["name"] == "hostname")
+        self.assertEqual(variable["type"], "custom")
+        choices = [option["value"] for option in variable["options"]]
+        self.assertEqual(choices, ["mgmt-01", "cmp-01", "ceph-01", "ceph-02", "ceph-03"])
+        self.assertNotIn("label_values", variable.get("definition", ""))
+        self.assertEqual(self.panel(self.cloud, "Host status")["options"]["noValue"], "NO DATA")
+
+    def test_cloud_health_service_badges_cover_managed_units_and_all_failures(self):
+        active = self.target(self.cloud, "Managed services active").get("expr", "")
+        for unit in [
+            "chrony.service",
+            "prometheus-node-exporter.service",
+            "ssh.service",
+            "smartmontools.service",
+            "sysstat.service",
+            "unattended-upgrades.service",
+            "h0me-host-metrics.timer",
+            "prometheus.service",
+            "prometheus-alertmanager.service",
+            "grafana-server.service",
+            "nut-server.service",
+            "nut-driver@",
+            "h0me-ups-metrics.timer",
+            "h0me-monitoring-backup.timer",
+            "h0me-monitoring-offsite.timer",
+        ]:
+            self.assertIn(unit, active)
+        self.assertIn('state="active"', active)
+        self.assertIn("== 1", active)
+        active_panel = self.panel(self.cloud, "Managed services active")
+        self.assertEqual(active_panel["options"]["textMode"], "value_and_name")
+        self.assertEqual(active_panel["options"]["noValue"], "NO ACTIVE MANAGED UNITS REPORTED")
+
+        failed_panel = self.panel(self.cloud, "Failed services")
+        failed = self.target(self.cloud, "Failed services").get("expr", "")
+        self.assertIn('state="failed"', failed)
+        self.assertIsNone(re.search(r"(?<![a-z_])name=~", failed))
+        self.assertEqual(failed_panel["options"]["textMode"], "value_and_name")
+        self.assertEqual(failed_panel["options"]["noValue"], "NO FAILED UNITS REPORTED")
+
+    def test_cloud_health_preserves_and_extends_detail_navigation(self):
+        links = {link["title"]: link for link in self.cloud["links"]}
+        self.assertIn("Bare-metal overview", links)
+        self.assertIn("Resource diagnostics", links)
+        self.assertIn("Full host details", links)
+        self.assertTrue(links["Resource diagnostics"]["includeVars"])
+        self.assertTrue(links["Resource diagnostics"]["keepTime"])
+        self.assertIn("var-node=$detail_hostname", links["Full host details"]["url"])
 
     def test_stable_dashboard_uids(self):
         self.assertEqual(self.bare["uid"], "h0me-bare-metal-hosts")

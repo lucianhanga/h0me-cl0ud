@@ -41,6 +41,7 @@ ruby test/local_environment_test.rb
 ruby test/bootstrap_local_test.rb
 ruby test/current_state_docs_test.rb
 ruby test/mikrotik_connections_docs_test.rb
+ruby test/grafana_release_sync_test.rb
 ruby script/validate-docs.rb
 ruby -c autoinstall/validate.rb
 ruby -c autoinstall/verify-host.rb

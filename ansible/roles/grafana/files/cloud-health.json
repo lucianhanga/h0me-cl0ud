@@ -25,556 +25,621 @@
       "title": "Full host details",
       "type": "link",
       "url": "/d/h0me-node-exporter-full?var-node=$detail_hostname&var-job=node&var-ds_prometheus=prometheus"
+    },
+    {
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Resource diagnostics",
+      "type": "link",
+      "url": "/d/h0me-bare-metal-resources"
     }
   ],
   "panels": [
     {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Current hosts with successful node-exporter scrapes.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
+      "collapsed": false,
       "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 0,
-        "y": 0
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "sum(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
-          "instant": false,
-          "legendFormat": "{{hostname}}",
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "title": "Hosts UP",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Current hosts configured as Prometheus node targets.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 6,
-        "y": 0
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "count(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
-          "instant": false,
-          "legendFormat": "{{hostname}}",
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "title": "Total hosts",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Currently firing alerts with critical severity.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 12,
-        "y": 0
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "count(ALERTS{alertstate=\"firing\",severity=\"critical\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) or vector(0)",
-          "instant": true,
-          "legendFormat": "{{hostname}}",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Critical alerts",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Currently firing alerts with warning severity.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 18,
-        "y": 0
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "count(ALERTS{alertstate=\"firing\",severity=\"warning\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) or vector(0)",
-          "instant": true,
-          "legendFormat": "{{hostname}}",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Warning alerts",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Percentage of current hosts reporting UP.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 95
-              },
-              {
-                "color": "green",
-                "value": 100
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 0,
-        "y": 5
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "100 * sum(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) / count(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
-          "instant": true,
-          "legendFormat": "{{hostname}}",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Current availability",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Devices with unhealthy or unconfirmed SMART status.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 6,
-        "y": 5
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "count(h0me_host_smart_healthy{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 0) or vector(0)",
-          "instant": true,
-          "legendFormat": "{{hostname}}",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Disks to check",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Hosts currently reporting that a reboot is required.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 12,
-        "y": 5
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "count(h0me_host_reboot_required{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1) or vector(0)",
-          "instant": true,
-          "legendFormat": "{{hostname}}",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Reboots required",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Hosts with at least one pending update in their local APT cache.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 18,
-        "y": 5
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "expr": "count(h0me_host_pending_updates{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} > 0) or vector(0)",
-          "instant": true,
-          "legendFormat": "{{hostname}}",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Hosts with updates",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Prometheus, Alertmanager, and Grafana must all be active on the management host.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 2
-              },
-              {
-                "color": "green",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 4,
+        "h": 1,
         "w": 24,
         "x": 0,
-        "y": 10
+        "y": 0
       },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "textMode": "value"
-      },
-      "targets": [
+      "panels": [
         {
-          "editorMode": "code",
-          "expr": "sum(node_systemd_unit_state{job=\"node\",state=\"active\",name=~\"prometheus.service|prometheus-alertmanager.service|grafana-server.service\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
-          "instant": true,
-          "legendFormat": "{{hostname}}",
-          "range": false,
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Current hosts with successful node-exporter scrapes.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 0,
+            "y": 0
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "sum(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+              "instant": false,
+              "legendFormat": "{{hostname}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Hosts UP",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Current hosts configured as Prometheus node targets.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 4,
+            "y": 0
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "count(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+              "instant": false,
+              "legendFormat": "{{hostname}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Total hosts",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Currently firing alerts with critical severity.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 8,
+            "y": 0
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "count(ALERTS{alertstate=\"firing\",severity=\"critical\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) or vector(0)",
+              "instant": true,
+              "legendFormat": "{{hostname}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Critical alerts",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Currently firing alerts with warning severity.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 12,
+            "y": 0
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "count(ALERTS{alertstate=\"firing\",severity=\"warning\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) or vector(0)",
+              "instant": true,
+              "legendFormat": "{{hostname}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Warning alerts",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Percentage of current hosts reporting UP.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 95
+                  },
+                  {
+                    "color": "green",
+                    "value": 100
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 16,
+            "y": 0
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "100 * sum(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) / count(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+              "instant": true,
+              "legendFormat": "{{hostname}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Current availability",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Declared cloud CalVer release shared by the reviewed inventory and release manifest. This target does not prove that every host has converged; use the host audit to verify the recorded release.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 2
+                  },
+                  {
+                    "color": "green",
+                    "value": 3
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "options": {
+                    "1": {
+                      "color": "blue",
+                      "text": "2026.12.11"
+                    }
+                  },
+                  "type": "value"
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 20,
+            "y": 0
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "vector(1)",
+              "instant": true,
+              "legendFormat": "Cloud release",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Declared cloud release",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Devices with unhealthy or unconfirmed SMART status.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 0,
+            "y": 4
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "count(h0me_host_smart_healthy{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 0) or vector(0)",
+              "instant": true,
+              "legendFormat": "{{hostname}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Disks to check",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Hosts currently reporting that a reboot is required.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 6,
+            "y": 4
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "count(h0me_host_reboot_required{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1) or vector(0)",
+              "instant": true,
+              "legendFormat": "{{hostname}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Reboots required",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Hosts with at least one pending update in their local APT cache.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 12,
+            "y": 4
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "count(h0me_host_pending_updates{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} > 0) or vector(0)",
+              "instant": true,
+              "legendFormat": "{{hostname}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Hosts with updates",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Prometheus, Alertmanager, and Grafana must all be active on the management host.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 2
+                  },
+                  {
+                    "color": "green",
+                    "value": 3
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 18,
+            "y": 4
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "sum(node_systemd_unit_state{job=\"node\",state=\"active\",name=~\"prometheus.service|prometheus-alertmanager.service|grafana-server.service\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+              "instant": true,
+              "legendFormat": "{{hostname}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Monitoring services active",
+          "type": "stat"
         }
       ],
-      "title": "Monitoring services active",
-      "type": "stat"
-    },
-    {
-      "description": "Active alert instances with evaluated labels and annotations. Rules with no instances are hidden.",
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 14
-      },
-      "options": {
-        "alertInstanceLabelFilter": "",
-        "alertName": "",
-        "dashboardAlerts": false,
-        "groupBy": [],
-        "groupMode": "default",
-        "maxItems": 100,
-        "showInactiveAlerts": false,
-        "sortOrder": 3,
-        "stateFilter": {
-          "error": false,
-          "firing": true,
-          "noData": false,
-          "normal": false,
-          "pending": true,
-          "recovering": false
-        },
-        "viewMode": "list"
-      },
-      "targets": [],
-      "title": "Active alerts",
-      "type": "alertlist"
+      "title": "Cloud status",
+      "type": "row"
     },
     {
       "collapsed": false,
@@ -582,7 +647,63 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 22
+        "y": 9
+      },
+      "panels": [
+        {
+          "description": "Firing and pending alert instances with evaluated hostnames, labels, and summaries. Firing means the alert duration has elapsed; pending is still within its delay. No listed instance means none is active, while missing telemetry still requires attention.",
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 10
+          },
+          "options": {
+            "alertInstanceLabelFilter": "",
+            "alertName": "",
+            "dashboardAlerts": false,
+            "groupBy": [],
+            "groupMode": "default",
+            "maxItems": 100,
+            "showInactiveAlerts": false,
+            "sortOrder": 3,
+            "stateFilter": {
+              "error": false,
+              "firing": true,
+              "noData": false,
+              "normal": false,
+              "pending": true,
+              "recovering": false
+            },
+            "viewMode": "list"
+          },
+          "targets": [],
+          "title": "Active alerts",
+          "type": "alertlist"
+        }
+      ],
+      "title": "Issues requiring attention",
+      "type": "row"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "panels": [],
+      "title": "Hosts and managed services",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 19
       },
       "panels": [
         {
@@ -626,10 +747,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 6,
-            "w": 6,
+            "h": 5,
+            "w": 4,
             "x": 0,
-            "y": 14
+            "y": 20
           },
           "options": {
             "colorMode": "value",
@@ -643,7 +764,8 @@
             },
             "showThresholdLabels": false,
             "showThresholdMarkers": true,
-            "textMode": "value"
+            "textMode": "value",
+            "noValue": "NO DATA"
           },
           "targets": [
             {
@@ -684,10 +806,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 6,
-            "w": 6,
-            "x": 6,
-            "y": 14
+            "h": 5,
+            "w": 4,
+            "x": 4,
+            "y": 20
           },
           "options": {
             "colorMode": "value",
@@ -721,6 +843,146 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "description": "Active persistent managed services and collection timers on the selected host. ACTIVE confirms systemd state, not application correctness. Oneshot collectors appear through timers and result metrics; Ceph uses its dedicated health dashboard.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "mappings": [
+                {
+                  "options": {
+                    "1": {
+                      "color": "green",
+                      "text": "ACTIVE"
+                    }
+                  },
+                  "type": "value"
+                }
+              ],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 5,
+            "w": 16,
+            "x": 8,
+            "y": 20
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value_and_name",
+            "noValue": "NO ACTIVE MANAGED UNITS REPORTED"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "node_systemd_unit_state{job=\"node\",state=\"active\",name=~\"chrony.service|prometheus-node-exporter.service|ssh.service|smartmontools.service|sysstat.service|unattended-upgrades.service|h0me-host-metrics.timer|prometheus.service|prometheus-alertmanager.service|grafana-server.service|nut-server.service|nut-driver@.*|h0me-ups-metrics.timer|h0me-monitoring-backup.timer|h0me-monitoring-offsite.timer\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1",
+              "instant": true,
+              "legendFormat": "{{name}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Managed services active",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Every systemd unit currently reporting failed state on the selected host, including oneshot collectors. No reported units means no current failure series; combine this with active alerts and telemetry freshness rather than treating absent data as application proof.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "mappings": [
+                {
+                  "options": {
+                    "1": {
+                      "color": "red",
+                      "text": "FAILED"
+                    }
+                  },
+                  "type": "value"
+                }
+              ],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 5,
+            "w": 24,
+            "x": 0,
+            "y": 25
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdLabels": false,
+            "showThresholdMarkers": true,
+            "textMode": "value_and_name",
+            "noValue": "NO FAILED UNITS REPORTED"
+          },
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "node_systemd_unit_state{job=\"node\",state=\"failed\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"} == 1",
+              "instant": true,
+              "legendFormat": "{{name}}",
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Failed services",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
           "description": "Current non-idle CPU percentage for each selected host.",
           "fieldConfig": {
             "defaults": {
@@ -746,10 +1008,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 6,
-            "w": 6,
-            "x": 12,
-            "y": 14
+            "h": 5,
+            "w": 8,
+            "x": 0,
+            "y": 25
           },
           "options": {
             "colorMode": "none",
@@ -808,10 +1070,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 6,
-            "w": 6,
-            "x": 18,
-            "y": 14
+            "h": 5,
+            "w": 8,
+            "x": 8,
+            "y": 25
           },
           "options": {
             "colorMode": "none",
@@ -870,10 +1132,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 6,
-            "w": 6,
-            "x": 0,
-            "y": 20
+            "h": 5,
+            "w": 8,
+            "x": 16,
+            "y": 25
           },
           "options": {
             "colorMode": "none",
@@ -906,6 +1168,39 @@
       "repeat": "hostname",
       "title": "$hostname",
       "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 38
+      },
+      "panels": [
+        {
+          "description": "Managed component lifecycle, declared versions, and deployment scope from releases/manifest.yml. These are reviewed configuration targets, not live runtime-version or health evidence. Planned components have no deployment and no health badge.",
+          "gridPos": {
+            "h": 16,
+            "w": 24,
+            "x": 0,
+            "y": 39
+          },
+          "options": {
+            "code": {
+              "language": "plaintext",
+              "showLineNumbers": false,
+              "showMiniMap": false
+            },
+            "content": "| Component | Declared version | Lifecycle | Declared deployment |\n| --- | --- | --- | --- |\n| common role (`common-host-baseline`) | 0.3.0 | Supported | mgmt-01, cmp-01, ceph-01 |\n| host metrics (`host-health-metrics`) | 0.1.0 | Supported | mgmt-01, cmp-01, ceph-01 |\n| host availability (`host-availability-sli`) | 0.1.0 | Supported | mgmt-01 |\n| Ubuntu (`ubuntu`) | 24.04.5 LTS | Supported | mgmt-01, cmp-01, ceph-01 |\n| kernel (`kernel`) | 6.8.0-151-generic | Supported | mgmt-01, cmp-01, ceph-01 |\n| OpenSSH (`openssh`) | 9.6p1 | Supported | mgmt-01, cmp-01, ceph-01 |\n| node exporter (`prometheus-node-exporter`) | 1.7.0-1ubuntu0.3 | Supported | mgmt-01, cmp-01, ceph-01 |\n| Prometheus (`prometheus`) | 2.45.3+ds-2ubuntu0.3 | Supported | mgmt-01 |\n| Grafana (`grafana`) | 13.3.2 | Supported | mgmt-01 |\n| Node Exporter Full (`node-exporter-full-dashboard`) | rev42 | Supported | mgmt-01 |\n| Alertmanager (`alertmanager`) | 0.26.0+ds-1ubuntu0.3 | Supported | mgmt-01 |\n| monitoring backup (`monitoring-backup`) | 0.3.0 | Supported | mgmt-01 |\n| age (`age`) | 1.4.0 | Supported | mgmt-01 |\n| sysstat (`sysstat`) | 12.6.1-2 | Supported | mgmt-01, cmp-01, ceph-01 |\n| smartmontools (`smartmontools`) | 7.4-2build1 | Supported | mgmt-01, cmp-01, ceph-01 |\n| Ceph (`ceph`) | 20.2.5 | Supported | ceph-01 |\n| OpenStack (`openstack`) | planned | Planned | None |\n| Kubernetes (`kubernetes`) | planned | Planned | None |",
+            "mode": "markdown"
+          },
+          "title": "Component inventory and release targets",
+          "type": "text"
+        }
+      ],
+      "title": "Managed components and declared versions",
+      "type": "row"
     }
   ],
   "refresh": "30s",
@@ -927,24 +1222,43 @@
             "$__all"
           ]
         },
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
-        },
-        "definition": "label_values(up{job=\"node\"}, hostname)",
+        "definition": "mgmt-01,cmp-01,ceph-01,ceph-02,ceph-03",
         "includeAll": true,
         "label": "Host",
         "multi": true,
         "name": "hostname",
-        "options": [],
-        "query": {
-          "query": "label_values(up{job=\"node\"}, hostname)",
-          "refId": "StandardVariableQuery"
-        },
-        "refresh": 1,
+        "options": [
+          {
+            "selected": false,
+            "text": "mgmt-01",
+            "value": "mgmt-01"
+          },
+          {
+            "selected": false,
+            "text": "cmp-01",
+            "value": "cmp-01"
+          },
+          {
+            "selected": false,
+            "text": "ceph-01",
+            "value": "ceph-01"
+          },
+          {
+            "selected": false,
+            "text": "ceph-02",
+            "value": "ceph-02"
+          },
+          {
+            "selected": false,
+            "text": "ceph-03",
+            "value": "ceph-03"
+          }
+        ],
+        "query": "mgmt-01,cmp-01,ceph-01,ceph-02,ceph-03",
+        "refresh": 0,
         "regex": "",
         "sort": 1,
-        "type": "query"
+        "type": "custom"
       },
       {
         "current": {
