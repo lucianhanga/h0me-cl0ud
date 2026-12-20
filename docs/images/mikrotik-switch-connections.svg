@@ -113,7 +113,7 @@
   <text x="974" y="630" class="small">Wired: 10.12 · 20.211 · 30.211 · 50.211</text>
   <text x="974" y="657" class="wifi-text">Wi-Fi/OOB 192.168.1.202</text>
   <path d="M800 505 L950 595" class="line-host"/>
-  <text x="862" y="546" class="code">ether9</text>
+  <text x="860" y="515" class="code">ether9</text>
   <path id="wifi-cmp-01" d="M1350 595 C1415 595 1415 180 1220 240" class="line-wifi"/>
 
   <rect x="950" y="720" width="400" height="170" rx="18" class="card host"/>
@@ -123,7 +123,7 @@
   <text x="974" y="840" class="small">Wired: 10.13 · 30.212 · 40.212</text>
   <text x="974" y="867" class="wifi-text">Wi-Fi/OOB 192.168.1.204</text>
   <path d="M800 625 L950 805" class="line-host"/>
-  <text x="852" y="704" class="code">ether17</text>
+  <text x="850" y="650" class="code">ether17</text>
   <path id="wifi-ceph-01" d="M1350 805 C1430 805 1430 180 1160 240" class="line-wifi"/>
 
   <rect x="950" y="930" width="400" height="170" rx="18" class="card host"/>
@@ -133,7 +133,7 @@
   <text x="974" y="1050" class="small">Wired: 10.14 · 30.213 · 40.213</text>
   <text x="974" y="1077" class="wifi-text">Wi-Fi/OOB 192.168.1.205</text>
   <path d="M800 745 L950 1015" class="line-host"/>
-  <text x="842" y="862" class="code">ether18</text>
+  <text x="835" y="780" class="code">ether18</text>
   <path id="wifi-ceph-02" d="M1350 1015 C1440 1015 1440 180 1100 240" class="line-wifi"/>
 
   <rect x="950" y="1140" width="400" height="170" rx="18" class="card host"/>
@@ -143,7 +143,7 @@
   <text x="974" y="1260" class="small">Wired: 10.15 · 30.214 · 40.214</text>
   <text x="974" y="1287" class="wifi-text">Wi-Fi/OOB 192.168.1.207</text>
   <path d="M800 865 L950 1225" class="line-host"/>
-  <text x="832" y="1020" class="code">ether19</text>
+  <text x="825" y="890" class="code">ether19</text>
   <path id="wifi-ceph-03" d="M1350 1225 C1450 1225 1450 180 1040 240" class="line-wifi"/>
 
   <rect x="60" y="690" width="350" height="190" rx="18" class="card"/>
