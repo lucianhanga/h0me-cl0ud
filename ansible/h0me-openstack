@@ -1,0 +1,98 @@
+#!/usr/bin/env ruby
+require "fileutils"
+
+ROOT = File.expand_path("..", __dir__)
+OPENSTACK_DIR = File.join(ROOT, "openstack")
+INVENTORY = File.join(OPENSTACK_DIR, "inventory/controller")
+REQUIREMENTS = File.join(OPENSTACK_DIR, "requirements.txt")
+VENV = File.expand_path(ENV.fetch("H0ME_OPENSTACK_VENV", File.join(OPENSTACK_DIR, ".venv")))
+COLLECTIONS = File.join(OPENSTACK_DIR, ".collections")
+PRIVATE_ROOT = File.expand_path(ENV.fetch("H0ME_CLOUD_PRIVATE_ROOT", "~/private/h0me-cl0ud"))
+CONFIG_DIR = File.expand_path(ENV.fetch("H0ME_OPENSTACK_CONFIG_DIR", File.join(PRIVATE_ROOT, "openstack")))
+KEY_PATH = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me_cloud_admin"))
+KOLLA = File.join(VENV, "bin/kolla-ansible")
+GENPWD = File.join(VENV, "bin/kolla-genpwd")
+
+def usage
+  puts <<~USAGE
+    Usage: h0me-openstack ACTION
+
+    Actions:
+      setup        Install the isolated Kolla toolchain and private configuration
+      prepare      Check mgmt-01 and create the dummy Neutron interface
+      bootstrap    Install Kolla host dependencies, including Docker
+      prechecks    Run Kolla pre-deployment checks
+      deploy       Deploy or converge the controller containers
+      post-deploy  Generate protected administrative CLI configuration
+      check        Check Kolla container status
+      tunnel       Forward Horizon at http://localhost:8080
+  USAGE
+end
+
+def run(*arguments, env: {})
+  system(env, *arguments) || abort("Command failed: #{arguments.first}")
+end
+
+def setup
+  run("uv", "venv", "--python", "3.12", VENV) unless File.executable?(KOLLA)
+  run("uv", "pip", "install", "--python", File.join(VENV, "bin/python"), "-r", REQUIREMENTS)
+  run(KOLLA, "install-deps", env: { "ANSIBLE_COLLECTIONS_PATH" => COLLECTIONS })
+
+  FileUtils.mkdir_p(CONFIG_DIR, mode: 0o700)
+  FileUtils.chmod(0o700, CONFIG_DIR)
+  globals = File.join(CONFIG_DIR, "globals.yml")
+  unless File.exist?(globals)
+    FileUtils.cp(File.join(OPENSTACK_DIR, "globals.yml"), globals)
+  end
+  FileUtils.chmod(0o600, globals)
+
+  passwords = File.join(CONFIG_DIR, "passwords.yml")
+  unless File.exist?(passwords)
+    FileUtils.cp(File.join(OPENSTACK_DIR, "passwords.example.yml"), passwords)
+    FileUtils.chmod(0o600, passwords)
+    run(GENPWD, "--passwords", passwords)
+    FileUtils.chmod(0o600, passwords)
+  end
+end
+
+def ensure_setup
+  setup unless File.executable?(KOLLA) && File.file?(File.join(CONFIG_DIR, "passwords.yml"))
+end
+
+def kolla(action)
+  ensure_setup
+  env = { "ANSIBLE_COLLECTIONS_PATH" => COLLECTIONS }
+  arguments = [KOLLA, action, "-i", INVENTORY, "--configdir", CONFIG_DIR,
+    "--passwords", File.join(CONFIG_DIR, "passwords.yml")]
+  if action == "post-deploy"
+    run(*arguments, env: env)
+    clouds = File.join(CONFIG_DIR, "clouds.yaml")
+    FileUtils.chmod(0o600, clouds) if File.file?(clouds)
+  else
+    exec(env, *arguments)
+  end
+end
+
+action = ARGV.shift
+if action.nil? || %w[help --help -h].include?(action)
+  usage
+  exit(action.nil? ? 1 : 0)
+end
+abort "usage: h0me-openstack ACTION" unless ARGV.empty?
+abort "Unknown action: #{action}" unless %w[setup prepare bootstrap prechecks deploy post-deploy check tunnel].include?(action)
+abort "SSH private key not found: #{KEY_PATH}" if %w[prepare bootstrap prechecks deploy check tunnel].include?(action) && !File.file?(KEY_PATH)
+
+case action
+when "setup"
+  setup
+when "prepare"
+  exec("ansible-playbook", "playbooks/openstack-prerequisites.yml", "--private-key", KEY_PATH, chdir: File.join(ROOT, "ansible"))
+when "bootstrap", "prechecks", "deploy", "post-deploy", "check"
+  kolla(action)
+when "tunnel"
+  puts "Horizon: http://localhost:8080"
+  puts "Press Ctrl+C to close the tunnel."
+  $stdout.flush
+  exec("ssh", "-N", "-i", KEY_PATH, "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
+    "-o", "StrictHostKeyChecking=yes", "-L", "127.0.0.1:8080:192.168.10.11:80", "cloudadmin@192.168.1.208")
+end
