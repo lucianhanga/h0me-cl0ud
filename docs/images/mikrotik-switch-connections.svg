@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1450" viewBox="0 0 1500 1450" role="img" aria-labelledby="title description">
   <title id="title">Complete MikroTik CRS326 lab connections and VLAN assignments</title>
-  <desc id="description">The development machine at 192.168.88.2 connects directly to the CRS326 switch's independent ether1 OOB management port at 192.168.88.1. The switch uses ether24 for validated FRITZ!Box upstream with static address 192.168.1.209, gateway and DNS 192.168.1.1, and VLAN 10 management at 192.168.10.2. Solid Ethernet links connect ether2 to mgmt-01, ether9 to cmp-01, ether17 to ceph-01, ether18 to ceph-02, and ether19 to ceph-03, with their wired VLANs and addresses shown on each host card. Dashed Wi-Fi/OOB paths connect every host through the FRITZ!Box using its documented 192.168.1.0/24 address. Host Wi-Fi/OOB paths do not pass through the MikroTik, and host default routes remain on Wi-Fi. Unused switch ports are disabled.</desc>
+  <desc id="description">The development machine at 192.168.88.2 connects directly to the CRS326 switch's independent ether1 OOB management port at 192.168.88.1. The switch uses ether24 for validated FRITZ!Box upstream with static address 192.168.1.209, gateway and DNS 192.168.1.1, and VLAN 10 management at 192.168.10.2. Solid Ethernet links connect ether2 to mgmt-01, ether9 to cmp-01, ether17 to ceph-01, ether18 to ceph-02, and ether19 to ceph-03, with their wired VLANs and addresses shown on each host card. Dashed Wi-Fi/OOB paths connect every host through the FRITZ!Box using its documented 192.168.1.0/24 address. Host Wi-Fi/OOB paths do not pass through the MikroTik, and host default routes remain on Wi-Fi. Every connector uses separate horizontal and vertical segments with no intentional junctions. Unused switch ports are disabled.</desc>
   <defs>
     <style>
       :root { color-scheme: light dark; }
@@ -104,7 +104,7 @@
   <text x="974" y="447" class="wifi-text">Wi-Fi/OOB 192.168.1.208</text>
   <path d="M800 385 H950" class="line-host"/>
   <text x="862" y="371" class="code">ether2</text>
-  <path id="wifi-mgmt-01" d="M1350 385 C1400 385 1400 180 1280 240" class="line-wifi"/>
+  <path id="wifi-mgmt-01" d="M1350 385 H1360 V290 H1040 V240" class="line-wifi"/>
 
   <rect x="950" y="510" width="400" height="170" rx="18" class="card host"/>
   <text x="974" y="542" class="status">VALIDATED HOST LINK</text>
@@ -112,9 +112,9 @@
   <text x="974" y="604" class="code">ether9 · VLAN 10, 20, 30, 50</text>
   <text x="974" y="630" class="small">Wired: 10.12 · 20.211 · 30.211 · 50.211</text>
   <text x="974" y="657" class="wifi-text">Wi-Fi/OOB 192.168.1.202</text>
-  <path d="M800 505 L950 595" class="line-host"/>
-  <text x="860" y="515" class="code">ether9</text>
-  <path id="wifi-cmp-01" d="M1350 595 C1415 595 1415 180 1220 240" class="line-wifi"/>
+  <path d="M800 505 H870 V595 H950" class="line-host"/>
+  <text x="880" y="581" class="code">ether9</text>
+  <path id="wifi-cmp-01" d="M1350 595 H1375 V280 H1100 V240" class="line-wifi"/>
 
   <rect x="950" y="720" width="400" height="170" rx="18" class="card host"/>
   <text x="974" y="752" class="status">VALIDATED HOST LINK</text>
@@ -122,9 +122,9 @@
   <text x="974" y="814" class="code">ether17 · VLAN 10, 30, 40</text>
   <text x="974" y="840" class="small">Wired: 10.13 · 30.212 · 40.212</text>
   <text x="974" y="867" class="wifi-text">Wi-Fi/OOB 192.168.1.204</text>
-  <path d="M800 625 L950 805" class="line-host"/>
-  <text x="850" y="650" class="code">ether17</text>
-  <path id="wifi-ceph-01" d="M1350 805 C1430 805 1430 180 1160 240" class="line-wifi"/>
+  <path d="M800 625 H855 V805 H950" class="line-host"/>
+  <text x="865" y="791" class="code">ether17</text>
+  <path id="wifi-ceph-01" d="M1350 805 H1390 V270 H1160 V240" class="line-wifi"/>
 
   <rect x="950" y="930" width="400" height="170" rx="18" class="card host"/>
   <text x="974" y="962" class="status">VALIDATED HOST LINK</text>
@@ -132,9 +132,9 @@
   <text x="974" y="1024" class="code">ether18 · VLAN 10, 30, 40</text>
   <text x="974" y="1050" class="small">Wired: 10.14 · 30.213 · 40.213</text>
   <text x="974" y="1077" class="wifi-text">Wi-Fi/OOB 192.168.1.205</text>
-  <path d="M800 745 L950 1015" class="line-host"/>
-  <text x="835" y="780" class="code">ether18</text>
-  <path id="wifi-ceph-02" d="M1350 1015 C1440 1015 1440 180 1100 240" class="line-wifi"/>
+  <path d="M800 745 H840 V1015 H950" class="line-host"/>
+  <text x="860" y="1001" class="code">ether18</text>
+  <path id="wifi-ceph-02" d="M1350 1015 H1405 V260 H1220 V240" class="line-wifi"/>
 
   <rect x="950" y="1140" width="400" height="170" rx="18" class="card host"/>
   <text x="974" y="1172" class="status">VALIDATED HOST LINK</text>
@@ -142,9 +142,9 @@
   <text x="974" y="1234" class="code">ether19 · VLAN 10, 30, 40</text>
   <text x="974" y="1260" class="small">Wired: 10.15 · 30.214 · 40.214</text>
   <text x="974" y="1287" class="wifi-text">Wi-Fi/OOB 192.168.1.207</text>
-  <path d="M800 865 L950 1225" class="line-host"/>
-  <text x="825" y="890" class="code">ether19</text>
-  <path id="wifi-ceph-03" d="M1350 1225 C1450 1225 1450 180 1040 240" class="line-wifi"/>
+  <path d="M800 865 H825 V1225 H950" class="line-host"/>
+  <text x="850" y="1211" class="code">ether19</text>
+  <path id="wifi-ceph-03" d="M1350 1225 H1420 V250 H1280 V240" class="line-wifi"/>
 
   <rect x="60" y="690" width="350" height="190" rx="18" class="card"/>
   <text x="84" y="727" class="heading">Address shorthand</text>
