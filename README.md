@@ -41,6 +41,7 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [UPS power protection](docs/ups-power-protection.md) — Eaton 5E700UD USB/NUT discovery, Ansible management, read-only telemetry, and the remaining load/runtime evidence.
 - [OpenStack controller](docs/openstack-controller.md) — Kolla-Ansible's role, the one-command management-node playbook, private configuration, validation, and current limitations.
 - [OpenStack compute and first VM](docs/openstack-compute.md) — validated compute/resources and the running h0me-test-01 with full network/lifecycle acceptance.
+- [OpenStack IP ranges and lab networking](docs/openstack-networking.md) — a visual guide to physical VLANs, Neutron subnets, floating IPs, and home/public addressing.
 - [MikroTik switching](docs/mikrotik-switching.md) — CRS326 discovery, secure management bootstrap, recovery, and the direction for VLAN automation.
 - [Offline wired-network validation](docs/network-validation.md) — read-only host and RouterOS management, storage, isolation, and offline-route checks.
 - [Switch backup and recovery](docs/switch-backup-recovery.md) — private exports, encrypted backups, import dry-runs, retention, and restore limitations.
