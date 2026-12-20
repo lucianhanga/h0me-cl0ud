@@ -6,3 +6,4 @@
   serial: 1
   roles:
     - openstack_vm_network
+    - openstack_vm_resources

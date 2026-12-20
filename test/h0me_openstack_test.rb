@@ -152,6 +152,12 @@ class H0meOpenstackTest < Minitest::Test
     assert_includes commands, "ansible-playbook playbooks/openstack-compute.yml --limit cmp-01"
   end
 
+  def test_resources_use_the_focused_vm_resource_playbook
+    _stdout, stderr, status = run_action("resources")
+    assert status.success?, stderr
+    assert_includes commands, "ansible-playbook playbooks/openstack-vm-resources.yml --limit mgmt-01"
+  end
+
   def test_planned_or_unknown_management_target_is_rejected
     _stdout, stderr, status = Open3.capture3(@environment, "ruby", SCRIPT, "apply", "mgmt-02")
     refute status.success?

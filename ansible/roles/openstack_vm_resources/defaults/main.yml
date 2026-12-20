@@ -1,0 +1,5 @@
+---
+openstack_vm_resources_image_name: cirros-0.6.3-x86_64-disk.img
+openstack_vm_resources_image_url: "https://download.cirros-cloud.net/0.6.3/{{ openstack_vm_resources_image_name }}"
+openstack_vm_resources_image_sha256: 7d6355852aeb6dbcd191bcda7cd74f1536cfe5cbf8a10495a7283a8396e4b75b
+openstack_vm_resources_image_directory: /var/lib/openstack/images
