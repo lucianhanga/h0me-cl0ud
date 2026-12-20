@@ -151,7 +151,7 @@ All seven provisioned dashboards are in the **Bare metal** folder and are manage
 
 | Dashboard | What it shows |
 | --- | --- |
-| **Cloud health** | Hosts up/total, critical and warning counts, current availability, disks to check, reboot/update indicators, monitoring-service count, active alert instances, and per-host status/alert/CPU/memory/root-filesystem tiles |
+| **Cloud health** | Slim cloud-status badges, active alert instances, inventory-complete collapsible host rows with managed-service and resource badges, and declared cloud/component versions |
 | **Bare-metal hosts** | CPU, memory, root space/inodes, disk and network throughput, clock offset, instant uptime, availability history, selected-range availability, downtime, observed nines, and reboot count |
 | **Bare-metal resources** | Load, pressure stalls, swap, disk utilization/latency/IOPS, network errors/drops, hardware temperatures, clock synchronization, service health, SMART, reboot/update state, and health-collector age |
 | **Backup health** | Local and Azure recovery-point age, attempt state, recovery-point size, attempt duration, firing backup alerts, and age/result history |
@@ -219,11 +219,14 @@ Use the linked hierarchy for progressively deeper diagnosis:
 
 ### Cloud health
 
-Open **http://localhost:3000/d/h0me-cloud-health/cloud-health** for the executive view. It uses essential tiles rather than an arbitrary composite score.
+Open **http://localhost:3000/d/h0me-cloud-health/cloud-health** for the executive view. It uses essential badges rather than an arbitrary composite score and progresses from general to specific through four sections:
 
-Global tiles show hosts UP, total hosts, current availability, critical/warning alerts, disks requiring attention, hosts requiring reboot, hosts with pending updates, and active Prometheus/Alertmanager/Grafana services. Alert/problem tiles return numeric zero instead of disappearing when everything is healthy.
+1. **Cloud status** shows hosts UP, total hosts, current availability, critical/warning alerts, disk/reboot/update indicators, active monitoring services, and the declared cloud release. Alert/problem badges return numeric zero instead of disappearing when everything is healthy. The release badge is a declared target, not proof of host convergence.
+2. **Issues requiring attention** lists firing and pending alert instances with evaluated hostnames and summaries. Firing means the configured alert duration has elapsed; pending is still within that delay.
+3. **Hosts and managed services** provides a collapsed row for every inventory-current host, synchronized to the reviewed inventory even if no `up` series exists. Expand a hostname to reveal UP/DOWN or **NO DATA**, firing alerts, active managed services, all failed systemd units, and CPU/memory/root-filesystem badges. Active-service badges cover persistent managed units and collection timers; oneshot collectors are represented by their timers and result/freshness metrics rather than being marked down for normal inactivity. Active systemd state does not prove application correctness. Ceph application health remains in **Ceph health**, where empty standby-manager cluster series are expected.
+4. **Managed components and declared versions** lists all manifest components, lifecycle states, versions, and declared deployment scopes in a collapsed table. These values come from `releases/manifest.yml`; they are not live runtime-version measurements. OpenStack and Kubernetes remain planned and have no health badge.
 
-Reusable host tiles show UP/DOWN status, firing alerts, CPU, memory, and root filesystem utilization. A repeated row titled with the hostname contains the five tiles for each selected host, so one definition covers every current and future host without overlapping panels. Global and host tiles honor the host, region, and zone selectors.
+Use **Bare-metal overview**, **Resource diagnostics**, and **Full host details** for progressively deeper diagnosis. Detail links preserve host/time context as documented below. Every provisioned dashboard has an overall description, clear section titles, and information (`i`) text for every content panel. Panel help explains the displayed signal, units or aggregation, healthy/problem meaning, missing-data behavior, and relevant limitations rather than merely repeating the title.
 
 ### Individual host details
 
