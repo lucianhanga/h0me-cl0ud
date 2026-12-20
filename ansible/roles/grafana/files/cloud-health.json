@@ -226,7 +226,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Percentage of current hosts reporting UP.",
+          "description": "Percentage of current hosts reporting UP. The denominator uses one normalized availability series per current host, so a host with no raw up series still counts as unavailable instead of disappearing from the result.",
           "fieldConfig": {
             "defaults": {
               "unit": "percent",
@@ -273,7 +273,7 @@
           "targets": [
             {
               "editorMode": "code",
-              "expr": "100 * sum(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) / count(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
+              "expr": "100 * sum(up{job=\"node\",hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"}) / count(h0me_host:availability{hostname=~\"$hostname\",region=~\"$region\",availability_zone=~\"$availability_zone\"})",
               "instant": true,
               "legendFormat": "{{hostname}}",
               "range": false,

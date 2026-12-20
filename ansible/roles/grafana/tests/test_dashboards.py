@@ -202,6 +202,13 @@ class DashboardAvailabilityTest(unittest.TestCase):
         options = failed["fieldConfig"]["defaults"]["mappings"][0]["options"]
         self.assertEqual(options["0"]["text"], "NO FAILED UNITS")
 
+    def test_current_availability_counts_hosts_with_missing_up_series(self):
+        expression = self.target(self.cloud, "Current availability")["expr"]
+        self.assertEqual(
+            expression,
+            f'100 * sum(up{{job="node",{SELECTORS}}}) / count(h0me_host:availability{{{SELECTORS}}})',
+        )
+
     def test_stable_dashboard_uids(self):
         self.assertEqual(self.bare["uid"], "h0me-bare-metal-hosts")
         self.assertEqual(self.full["uid"], "h0me-node-exporter-full")
