@@ -1,0 +1,7 @@
+---
+- name: Prepare the OpenStack controller prerequisites
+  hosts: mgmt-01
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - openstack_prerequisites
