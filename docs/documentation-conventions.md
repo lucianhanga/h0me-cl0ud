@@ -54,6 +54,17 @@ Use these rules when changing architecture, onboarding, operations, recovery, or
 
 These rules adapt established schematic and diagramming practices: [KiCad documents 90-degree wiring, grid alignment, and explicit junctions](https://docs.kicad.org/9.0/en/eeschema/eeschema.html); [SparkFun explains junction semantics, clear labels, functional blocks, and avoiding non-connected overlaps](https://learn.sparkfun.com/tutorials/how-to-read-a-schematic/all); and [DHTMLX describes orthogonal layouts with minimal crossings, overlaps, and bends](https://dhtmlx.com/blog/using-layout-algorithms-arrange-diagram-shapes-automatically/).
 
+### Grafana dashboard presentation
+
+- Give every dashboard a meaningful overall description covering its purpose, live-data source, intended drill-down, and important limitations.
+- Use clear section titles and a general-to-specific progression. Avoid unexplained abbreviations and raw variable names as the only section explanation.
+- Give every content panel a concise, unique, human-readable title and substantive information (`description`) text. Explain what the signal means, units or aggregation, healthy/problem interpretation, missing-data behavior, and relevant limitations; do not merely repeat the title.
+- Use explicit status text alongside color. Keep operational, warning, critical, planned, no-data, stale, and not-assigned states distinct. Never infer health from installation, enabled state, or a declared version alone.
+- Prefer slim summaries and collapsible rows for progressive drill-down. Preserve active alerts and missing-data indicators when sections are collapsed, and keep detail links consistent with host/time context.
+- Do not add persistent animation, flashing, decorative motion, or custom browser code to provisioned status dashboards. Grafana-native disclosure is sufficient.
+- Recursively test panels nested inside rows. Verify stable UIDs, existing health queries, inventory/release synchronization, panel help, light/dark themes, narrow viewports, and screenshots after deployment.
+- Follow [Grafana's dashboard best practices](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/best-practices/) for clear goals, cognitive load, variables, drill-downs, and version-controlled JSON. For status summaries, follow [UptimeRobot's guidance](https://uptimerobot.com/knowledge-hub/monitoring/guide-to-building-a-status-page/) on explicit status vocabulary, component grouping, incidents, accessibility, and avoiding distracting animation.
+
 ## UI screenshots
 
 - Use SVG for diagrams. Genuine user-interface screenshots may be PNG under `docs/images/` with filenames ending in `-screenshot.png`.

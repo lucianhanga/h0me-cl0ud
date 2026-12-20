@@ -43,6 +43,7 @@ ruby test/local_environment_test.rb
 ruby test/bootstrap_local_test.rb
 ruby test/current_state_docs_test.rb
 ruby test/mikrotik_connections_docs_test.rb
+ruby test/grafana_release_sync_test.rb
 ruby script/validate-docs.rb
 ruby -c autoinstall/validate.rb
 ruby -c autoinstall/verify-host.rb
@@ -52,6 +53,7 @@ ruby -c ansible/h0me-openstack
 ruby test/h0me_openstack_test.rb
 ruby test/openstack_controller_check_test.rb
 ruby test/h0me_ceph_test.rb
+python3 -m unittest discover -s ansible/roles/grafana/tests -p 'test_*.py'
 python3 -m unittest discover -s test -p 'ceph_s3_acceptance_test.py'
 bash -n ansible/roles/common/files/h0me-health
 ```

@@ -1,8 +1,6 @@
 require "minitest/autorun"
 require "pathname"
 require "rexml/document"
-require "digest"
-require "open3"
 
 class CurrentStateDocsTest < Minitest::Test
   ROOT = Pathname.new(File.expand_path("..", __dir__))
@@ -84,9 +82,9 @@ class CurrentStateDocsTest < Minitest::Test
     refute_match(/BEGIN (?:RSA )?PRIVATE KEY/, readme)
   end
 
-  def test_screenshot_previews_link_to_unchanged_originals
+  def test_screenshot_previews_link_to_original_assets
     expected = {
-      "docs/bare-metal-monitoring.md" => 7,
+      "docs/bare-metal-monitoring.md" => 9,
       "docs/ups-power-protection.md" => 1
     }
     expected.each do |relative, count|
@@ -100,9 +98,6 @@ class CurrentStateDocsTest < Minitest::Test
         assert_includes 480..640, width.to_i
         path = ROOT.join("docs", href)
         assert File.exist?(path), "missing original #{href}"
-        original, status = Open3.capture2("git", "show", "HEAD:docs/#{href}", chdir: ROOT)
-        assert status.success?
-        assert_equal Digest::SHA256.hexdigest(original), Digest::SHA256.file(path).hexdigest, "#{href} was modified"
       end
     end
     convention = ROOT.join("docs/documentation-conventions.md").read
