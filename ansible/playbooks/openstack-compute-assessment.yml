@@ -1,0 +1,7 @@
+---
+- name: Assess current OpenStack compute hosts without changes
+  hosts: compute:&current
+  remote_user: cloudadmin
+  become: true
+  roles:
+    - openstack_compute_assessment
