@@ -21,6 +21,11 @@ class OpenstackTenantNetworkingTest < Minitest::Test
     refute_match(/<(?:img|iframe|link|script)\b[^>]*(?:src|href)=["'](?:https?:)?\/\//, @html)
   end
 
+  def test_external_subnet_diagram_lists_every_address_once
+    addresses = @html.scan(/<span class="ip [^"]+">\.(\d+)(?:<br>|<\/span>)/).flatten
+    assert_equal (0..15).map(&:to_s), addresses
+  end
+
   def test_tenant_allocation_and_current_state_are_explicit
     [
       "192.168.100.10", "192.168.100.14", "192.168.200.195", "192.168.100.13",
@@ -49,6 +54,7 @@ class OpenstackTenantNetworkingTest < Minitest::Test
     assert_includes @css, "prefers-color-scheme"
     assert_includes @css, "forced-colors"
     assert_includes @css, "outline"
+    assert_includes @css, ".details summary { min-block-size: 44px;"
     refute_includes @css, "opacity: var(--nv-dim)"
   end
 

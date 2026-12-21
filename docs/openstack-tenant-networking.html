@@ -105,7 +105,7 @@ button:focus-visible, summary:focus-visible, .scroll-region:focus-visible { outl
 .legend .reserved::before { border-style: dashed; }
 .details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-top: 1rem; }
 .details details { padding: .8rem; border: 1px solid var(--border); border-radius: .7rem; background: var(--card); }
-.details summary { min-block-size: 32px; cursor: pointer; font-weight: 700; }
+.details summary { min-block-size: 44px; cursor: pointer; font-weight: 700; }
 .details p, .details li { color: var(--muted); line-height: 1.5; }
 .notice { margin-top: 1rem; padding: 1rem; border: 3px dashed #f59e0b; border-radius: .8rem; background: var(--notice); color: var(--notice-text); }
 .notice h2, .notice p, .notice code { color: var(--notice-text); }
@@ -211,8 +211,8 @@ th, td { padding: .55rem; border-bottom: 1px solid var(--border); text-align: le
     <div class="pool" aria-label="Addresses in 192.168.100.0/28">
       <span class="ip reserved">.0<br>network</span><span class="ip reserved">.1<br>host</span><span class="ip reserved">.2<br>admin router</span><span class="ip reserved">.3</span>
       <span class="ip reserved">.4</span><span class="ip reserved">.5</span><span class="ip reserved">.6</span><span class="ip reserved">.7</span>
-      <span class="ip pool-address">.10<br>gateway A</span><span class="ip pool-address">.11<br>VM A</span><span class="ip pool-address">.12<br>gateway B</span><span class="ip used">.13<br>admin VM</span>
-      <span class="ip pool-address">.14<br>VM B</span><span class="ip reserved">.15<br>broadcast</span><span class="ip reserved">reserved</span><span class="ip reserved">reserved</span>
+      <span class="ip reserved">.8</span><span class="ip reserved">.9</span><span class="ip pool-address">.10<br>gateway A</span><span class="ip pool-address">.11<br>VM A</span>
+      <span class="ip pool-address">.12<br>gateway B</span><span class="ip used">.13<br>admin VM</span><span class="ip pool-address">.14<br>VM B</span><span class="ip reserved">.15<br>broadcast</span>
     </div>
     <div class="legend"><span class="pool">Available allocation</span><span class="used">Admin allocation</span><span class="reserved">Outside pool / reserved</span></div>
     <p class="note">Tenant A/B addresses are hypothetical examples of how gateways and VM floating IPs share the same pool. They are not deployed.</p>
