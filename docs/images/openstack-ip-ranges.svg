@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1500" viewBox="0 0 1600 1500" role="img" aria-labelledby="title description">
+  <title id="title">h0me-cl0ud physical VLANs, OpenStack networks, and floating IP allocation</title>
+  <desc id="description">The home network uses 192.168.1.0/24. Physical host roles use VLAN 10 for management, VLAN 20 for Geneve transport, VLAN 30 for storage clients, VLAN 40 for Ceph cluster traffic, and VLAN 50 for migration. The VM has fixed tenant address 192.168.200.195 and OpenStack floating address 192.168.100.13, allocated from 192.168.100.10 through 192.168.100.14. The OpenStack external subnet 192.168.100.0/28 is logical, not a RouterOS VLAN. Current SSH crosses mgmt-01 and outbound internet uses two NAT stages. A direct FRITZ!Box static route is proposed but not configured. No internet public address is assigned to the VM.</desc>
+  <defs>
+    <style>
+      :root { color-scheme: light dark; }
+      .bg { fill: #f6f8fc; }
+      .card { fill: #ffffff; stroke: #b8c5d6; stroke-width: 1.5; }
+      .home { fill: #eaf3ff; stroke: #76a3df; }
+      .physical { fill: #f1f5f9; stroke: #94a3b8; }
+      .virtual { fill: #f2efff; stroke: #9b8bd0; }
+      .external { fill: #fff4e5; stroke: #d69a4b; }
+      .fip { fill: #e8f7ef; stroke: #55a77b; }
+      .planned { fill: #fff8e7; stroke: #c68b2c; stroke-dasharray: 9 7; }
+      .text { fill: #172033; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .muted { fill: #536277; }
+      .title { font-size: 30px; font-weight: 700; }
+      .section { font-size: 21px; font-weight: 700; }
+      .heading { font-size: 18px; font-weight: 700; }
+      .body { font-size: 15px; }
+      .small { font-size: 13px; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+      .tag { font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+      .physical-link { stroke: #536277; stroke-width: 2.5; fill: none; marker-end: url(#arrow-gray); }
+      .logical-link { stroke: #7b61b5; stroke-width: 3; fill: none; marker-end: url(#arrow-purple); }
+      .nat-link { stroke: #c67c22; stroke-width: 3; fill: none; marker-end: url(#arrow-orange); }
+      @media (prefers-color-scheme: dark) {
+        .bg { fill: #111722; }
+        .card { fill: #192231; stroke: #526177; }
+        .home { fill: #172a42; stroke: #5d8fc9; }
+        .physical { fill: #1d2734; stroke: #708095; }
+        .virtual { fill: #28223d; stroke: #9b8bd0; }
+        .external { fill: #36291b; stroke: #d69a4b; }
+        .fip { fill: #183329; stroke: #67bd8c; }
+        .planned { fill: #33291a; stroke: #d7a74f; }
+        .text { fill: #edf2f8; }
+        .muted { fill: #b4c0d0; }
+      }
+    </style>
+    <marker id="arrow-gray" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#536277"/></marker>
+    <marker id="arrow-purple" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#7b61b5"/></marker>
+    <marker id="arrow-orange" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#c67c22"/></marker>
+  </defs>
+
+  <rect width="1600" height="1500" class="bg"/>
+  <g class="text">
+    <text x="40" y="48" class="title">IP ranges in h0me-cl0ud: physical underlay vs OpenStack virtual networking</text>
+    <text x="40" y="80" class="body muted">VLANs connect physical hosts. Neutron subnets, logical routers, and floating IPs are created above that infrastructure.</text>
+    <text x="40" y="103" class="small muted">Solid connectors = existing paths · Dashed border = proposed / not configured</text>
+
+    <rect x="40" y="120" width="1520" height="180" rx="18" class="card home"/>
+    <text x="65" y="150" class="tag">HOME / INTERNET TRANSPORT</text>
+
+    <rect x="70" y="170" width="240" height="100" rx="14" class="card"/>
+    <text x="90" y="200" class="heading">Internet</text>
+    <text x="90" y="226" class="small">Internet public IP is on FRITZ WAN</text>
+    <text x="90" y="250" class="small">No Internet public IP on the VM</text>
+
+    <rect x="390" y="155" width="280" height="125" rx="14" class="card"/>
+    <text x="415" y="188" class="heading">FRITZ!Box</text>
+    <text x="415" y="216" class="mono">LAN 192.168.1.1/24</text>
+    <text x="415" y="242" class="small">Home router, DNS, and internet NAT</text>
+    <text x="415" y="264" class="small">WAN address is not a VM floating IP</text>
+
+    <rect x="780" y="145" width="730" height="125" rx="14" class="card"/>
+    <text x="805" y="177" class="heading">Home LAN · 192.168.1.0/24</text>
+    <text x="805" y="204" class="small">Laptop: 192.168.1.x · mgmt-01 Wi-Fi: 192.168.1.208 · switch upstream: 192.168.1.209</text>
+    <text x="805" y="229" class="small">Used for host internet/recovery and the current gateway path.</text>
+    <text x="805" y="252" class="small">It is not currently an OpenStack floating-IP pool.</text>
+
+    <path d="M310 220 H390" class="physical-link" data-connector="internet-fritz"/>
+    <path d="M670 220 H780" class="physical-link" data-connector="fritz-home"/>
+
+    <rect x="40" y="335" width="680" height="780" rx="18" class="card physical"/>
+    <text x="65" y="370" class="section">1 · Physical / VLAN underlay</text>
+    <text x="65" y="395" class="small muted">Real switch ports, cables, Wi-Fi, and host interfaces</text>
+
+    <rect x="70" y="420" width="620" height="340" rx="14" class="card"/>
+    <text x="95" y="451" class="heading">sw-01 · CRS326 Layer 2 VLANs</text>
+    <text x="95" y="486" class="mono">VLAN 10 · 192.168.10.0/24 · management</text>
+    <text x="95" y="511" class="small">switch .2 · mgmt .11 · cmp .12 · ceph .13–.15</text>
+    <text x="95" y="548" class="mono">VLAN 20 · 192.168.20.0/24 · Geneve transport</text>
+    <text x="95" y="573" class="small">mgmt .11 ↔ cmp .211 · not the VM tenant subnet</text>
+    <text x="95" y="610" class="mono">VLAN 30 · 192.168.30.0/24 · storage client</text>
+    <text x="95" y="635" class="small">cmp .211 ↔ ceph .212–.214 · RBD not integrated</text>
+    <text x="95" y="672" class="mono">VLAN 40 · 192.168.40.0/24 · Ceph cluster</text>
+    <text x="95" y="697" class="small">ceph .212–.214 only</text>
+    <text x="95" y="734" class="mono">VLAN 50 · 192.168.50.0/24 · migration</text>
+
+    <rect x="70" y="790" width="290" height="245" rx="14" class="card"/>
+    <text x="95" y="822" class="heading">mgmt-01 interfaces</text>
+    <text x="95" y="854" class="mono">enp2s0.10</text>
+    <text x="95" y="877" class="small">192.168.10.11/24</text>
+    <text x="95" y="909" class="mono">enp2s0.20</text>
+    <text x="95" y="932" class="small">192.168.20.11/24</text>
+    <text x="95" y="964" class="mono">wlp3s0</text>
+    <text x="95" y="987" class="small">192.168.1.208/24</text>
+    <text x="95" y="1015" class="small">Controller + network node</text>
+
+    <rect x="390" y="790" width="300" height="295" rx="14" class="card"/>
+    <text x="415" y="822" class="heading">cmp-01 / Ceph interfaces</text>
+    <text x="415" y="852" class="small">cmp: 192.168.10.12 (VLAN 10)</text>
+    <text x="415" y="878" class="small">cmp: 192.168.20.211 (VLAN 20)</text>
+    <text x="415" y="904" class="small">cmp: 192.168.30.211 (VLAN 30)</text>
+    <text x="415" y="930" class="small">cmp: 192.168.50.211 (VLAN 50)</text>
+    <text x="415" y="968" class="small">ceph: 192.168.30.212–.214</text>
+    <text x="415" y="994" class="small">ceph: 192.168.40.212–.214</text>
+    <text x="415" y="1032" class="small">Separate host interfaces reach only</text>
+    <text x="415" y="1054" class="small">their assigned VLANs; no general L3</text>
+    <text x="415" y="1076" class="small">router connects every VLAN.</text>
+
+    <rect x="760" y="335" width="800" height="780" rx="18" class="card virtual"/>
+    <text x="785" y="370" class="section">2 · OpenStack virtual / overlay</text>
+    <text x="785" y="395" class="small muted">Neutron and OVN objects — independent IP ranges, not extra physical VLANs</text>
+
+    <rect x="790" y="420" width="690" height="175" rx="14" class="card"/>
+    <text x="815" y="451" class="heading">Tenant network · h0me-tenant</text>
+    <text x="815" y="479" class="mono">192.168.200.0/24 · DHCP .100–.200</text>
+    <text x="815" y="507" class="small">VM fixed IP: 192.168.200.195 · gateway: 192.168.200.1</text>
+    <text x="815" y="535" class="small">The VM sees a virtual NIC, not VLAN 20. Geneve carries tenant traffic</text>
+    <text x="815" y="559" class="small">between br-int on cmp-01 and the network node over the VLAN 20 underlay.</text>
+
+    <rect x="900" y="655" width="480" height="165" rx="14" class="card"/>
+    <text x="925" y="687" class="heading">OVN logical router · h0me-router</text>
+    <text x="925" y="716" class="mono">tenant 192.168.200.1</text>
+    <text x="925" y="744" class="mono">external 192.168.100.2</text>
+    <text x="925" y="774" class="small">DNAT/SNAT maps the floating IP to the fixed IP.</text>
+    <text x="925" y="798" class="small">This is a logical router, not a RouterOS VLAN interface.</text>
+
+    <rect x="850" y="880" width="620" height="190" rx="14" class="card external"/>
+    <text x="875" y="912" class="heading">OpenStack external · 192.168.100.0/28 · Not a VLAN</text>
+    <text x="875" y="941" class="small">Host kolla-nat: .1 · Router: .2 · Network .0 / broadcast .15</text>
+    <text x="875" y="969" class="mono">Floating IP pool: 192.168.100.10–192.168.100.14</text>
+    <rect x="875" y="985" width="390" height="55" rx="10" class="card fip"/>
+    <text x="895" y="1019" class="heading">Floating IP 192.168.100.13 ↔ VM .195</text>
+    <text x="1285" y="1019" class="small">Host NAT via Wi-Fi .208</text>
+
+    <path d="M1140 595 V655" class="logical-link" data-connector="tenant-router"/>
+    <path d="M1140 820 V880" class="logical-link" data-connector="router-external"/>
+    <path d="M1470 1015 H1535 V255 H1510" class="nat-link" data-connector="external-home-nat"/>
+
+    <text x="65" y="1145" class="small muted">Current SSH crosses mgmt-01. Outbound VM traffic uses OpenStack NAT and then the management host NAT.</text>
+
+    <rect x="40" y="1175" width="1520" height="285" rx="18" class="card"/>
+    <text x="65" y="1210" class="section">3 · Follow the packets and terminology</text>
+
+    <rect x="70" y="1235" width="450" height="190" rx="14" class="card"/>
+    <text x="95" y="1267" class="heading">Current inbound SSH</text>
+    <text x="95" y="1298" class="small">Laptop → ProxyJump through mgmt-01</text>
+    <text x="95" y="1324" class="small">→ floating IP 192.168.100.13</text>
+    <text x="95" y="1350" class="small">→ router DNAT → fixed 192.168.200.195</text>
+    <text x="95" y="1384" class="small">Floating IP = external/public relative to tenant,</text>
+    <text x="95" y="1406" class="small">but still private RFC1918 addressing.</text>
+
+    <rect x="550" y="1235" width="480" height="190" rx="14" class="card"/>
+    <text x="575" y="1267" class="heading">Current outbound internet</text>
+    <text x="575" y="1298" class="small">VM .195 → router .2 → floating .13</text>
+    <text x="575" y="1324" class="small">→ kolla-nat .1 → host Wi-Fi 192.168.1.208</text>
+    <text x="575" y="1350" class="small">→ FRITZ .1 → Internet</text>
+    <text x="575" y="1384" class="small">OpenStack NAT supplies the floating address;</text>
+    <text x="575" y="1406" class="small">the host and FRITZ provide outbound transport.</text>
+
+    <rect x="1060" y="1235" width="450" height="190" rx="14" class="card planned"/>
+    <text x="1085" y="1267" class="heading">Proposed direct home access</text>
+    <text x="1085" y="1298" class="small">Not configured: FRITZ IPv4 static route</text>
+    <text x="1085" y="1324" class="mono">192.168.100.0/28 via 192.168.1.208</text>
+    <text x="1085" y="1356" class="small">Also requires scoped forwarding, home-LAN</text>
+    <text x="1085" y="1378" class="small">security rules, and NAT exemption for return traffic.</text>
+    <text x="1085" y="1406" class="small">No public internet exposure is implied.</text>
+  </g>
+</svg>

@@ -1,6 +1,6 @@
 # OpenStack controller
 
-Ticket #148 establishes the first persistent OpenStack control plane on `mgmt-01`. The selected deployment uses **Kolla-Ansible 21.3.0** and **OpenStack 2025.2**. It is a single-controller increment with one reviewed compute node added by #158: no VM is created, Ceph is not integrated, and high availability is not claimed.
+Ticket #148 establishes the first persistent OpenStack control plane on `mgmt-01`. The selected deployment uses **Kolla-Ansible 21.3.0** and **OpenStack 2025.2**. It is a single-controller increment with one reviewed compute node and one tested VM: Ceph is not integrated and high availability is not claimed.
 
 ## What Kolla-Ansible is
 
@@ -32,7 +32,7 @@ The controller runs MariaDB, RabbitMQ, Memcached, Keystone, Glance, Placement, N
 
 OpenStack management traffic uses `enp2s0.10`. The physical `enp2s0` trunk is never attached to OVS because it carries management VLAN 10. Neutron uses a persistent `kolla-external` veth in `br-ex`, paired with `kolla-nat` for the reviewed laboratory external path. This preserves physical networking while providing bounded tenant/external connectivity through #159; it is not provider-network redundancy.
 
-`cmp-01` is the reviewed current compute member. Ticket #158 configures its API, Geneve, and migration interfaces and enables Nova libvirt/compute containers. Ticket #159 adds the verified image, flavor, tenant/external networks, router, scoped lab NAT, security group, and SSH key pair. No VM or assigned floating IP exists yet. See [OpenStack compute and first VM](openstack-compute.md).
+`cmp-01` is the reviewed current compute member. Tickets #158–#159 configure compute and the verified VM resources/network. Ticket #160 leaves `h0me-test-01` ACTIVE with floating IP `192.168.100.13` after console/DHCP/metadata/SSH/DNS/HTTPS, soft-reboot, and Nova recovery acceptance. See [OpenStack compute and first VM](openstack-compute.md).
 
 ## Configuration and secrets
 
@@ -117,7 +117,7 @@ Controller-only validation on 2026-12-20, before the #158 compute increment:
 - One controller is a single point of failure; there is no floating VIP, HAProxy, ProxySQL, keepalived, or tested failover.
 - Initial API/Horizon traffic uses the trusted management VLAN without Kolla TLS. Browser access is through SSH forwarding. This is an explicit lab limitation, not production security guidance.
 - External access uses a single management-host veth/NAT path with no provider-network redundancy or production security claim.
-- No VM, live migration, image upload, tenant/provider network, or workload acceptance has been performed.
+- One test VM has passed lifecycle/network acceptance; multi-tenant workloads, additional compute failure tests, live migration, image lifecycle, and workload recovery remain unproven.
 - Glance and Nova are not integrated with Ceph. RBD client integration remains #96 and requires separate least-privilege CephX identities.
 - Existing Ceph clusters, pools, RGWs, and object credentials are untouched.
 - Existing monitoring backups do not cover Kolla/OpenStack databases and configuration; controller backup and recovery testing remain separate work.

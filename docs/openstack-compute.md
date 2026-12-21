@@ -1,6 +1,8 @@
 # OpenStack compute and first VM
 
-Epic #156 enables the first useful VM on `cmp-01`. Tickets #157–#159 provide assessment/design, validated Nova compute/KVM/libvirt/OVN, and the verified VM resources/network. **No VM or assigned floating IP exists yet; the launch and acceptance test remain #160.**
+Epic #156 enables the first useful VM on `cmp-01`. Tickets #157–#160 provide assessment/design, validated Nova compute/KVM/libvirt/OVN, VM resources/networking, and a running end-to-end-tested VM. **`h0me-test-01` is ACTIVE with one floating IP; it remains available for inspection.**
+
+For a visual explanation of physical VLANs, Neutron subnets, floating IPs, and home/public addressing, see [OpenStack IP ranges and lab networking](openstack-networking.md).
 
 ## Assessment
 
@@ -76,6 +78,53 @@ This converges the persistent external service on `mgmt-01`, downloads and verif
 The persistent `h0me-openstack-external` service maintains `kolla-external` as a veth in `br-ex`, `kolla-nat` at `192.168.100.1/28`, IPv4 forwarding, and dedicated `H0ME_OS_EXT` filter/NAT chains. Only the external `/28` is forwarded between `kolla-nat` and Wi-Fi; management, physical trunk, and Wi-Fi interfaces are never added to OVS. OVN reports its router HA attribute as enabled, but one network node provides no failover and no HA claim is made.
 
 A temporary OVS-attached namespace verified outbound ICMP, DNS through `192.168.1.1`, and HTTPS (`HTTP/2 200`), then was removed. The OVN gateway `192.168.100.2` responds with zero packet loss. Resource convergence completed `ok=13`, `changed=0`, `failed=0`; OpenStack credentials and the private VM key hashes were unchanged. Direct reconciliation reported no duplicate creates, and server/floating-IP lists were empty. Controller (`ok=39`) and compute (`ok=19`) health remained green.
+
+## First running VM
+
+| Property | Value |
+| --- | --- |
+| Server | `h0me-test-01`, ACTIVE on `cmp-01` |
+| Image/flavor | `h0me-cirros-0.6.3` / `h0me-small` |
+| Fixed address | `192.168.200.195/24` through DHCP |
+| Floating IP | `192.168.100.13` on `h0me-external` |
+| Access | `cirros` user with the protected `h0me-admin` key |
+
+Create/converge and check without lifecycle disruption:
+
+```bash
+./h0me-openstack vm
+./h0me-openstack vm-check
+```
+
+Explicit lifecycle tests are separate commands, never part of normal convergence:
+
+```bash
+./h0me-openstack vm-reboot   # soft-reboot only the VM
+./h0me-openstack vm-recover  # restart nova_compute on cmp-01 and recheck the VM
+```
+
+SSH from the development machine:
+
+```bash
+ssh -o "ProxyCommand=ssh -i ~/.ssh/h0me_cloud_admin -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -W %h:%p cloudadmin@192.168.1.208" \
+  -i ~/private/h0me-cl0ud/credentials/h0me-openstack-vm \
+  -o IdentitiesOnly=yes -o BatchMode=yes \
+  -o StrictHostKeyChecking=yes \
+  -o UserKnownHostsFile=~/private/h0me-cl0ud/known-hosts/openstack-vms \
+  cirros@192.168.100.13
+```
+
+The acceptance tool uses `StrictHostKeyChecking=accept-new` only to add a previously unseen VM key to the dedicated known-host file; existing keys are never automatically replaced. For Horizon, run `./h0me-openstack tunnel`, open **http://localhost:8080**, and inspect the instance and console.
+
+Verified live on 2026-12-20:
+
+- ACTIVE scheduling on `cmp-01`, exactly one server and one associated floating IP; repeated `vm`/`vm-check` created no duplicates and preserved the private key.
+- CirrOS console boot, DHCP address/default route, EC2-style metadata identity, SSH key access, external DNS, and certificate-verified HTTPS with the image's installed CA bundle.
+- Soft reboot reset uptime from 459 seconds to 39 seconds and restored every check.
+- Nova compute container restart recovered with the VM still ACTIVE and accessible. No host was rebooted or shut down.
+- Controller `ok=39`, compute `ok=19`, management audit `ok=164`, and compute audit `ok=31`, all with zero changes/failures.
+
+The VM uses local ephemeral storage and one laboratory NAT path. It remains running; no deletion or automatic cleanup is part of the workflow. This does not prove persistent Ceph storage, live migration, evacuation, HA, or production availability.
 
 ## Selected first-VM design
 
