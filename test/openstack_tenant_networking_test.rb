@@ -5,15 +5,20 @@ require "rexml/document"
 class OpenstackTenantNetworkingTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   HTML = File.join(ROOT, "docs/openstack-tenant-networking.html")
-  CSS = File.join(ROOT, "docs/assets/openstack-tenant-networking.css")
-  JS = File.join(ROOT, "docs/assets/openstack-tenant-networking.js")
   GUIDE = File.join(ROOT, "docs/openstack-networking.md")
 
   def setup
     @html = File.read(HTML)
-    @css = File.read(CSS)
-    @js = File.read(JS)
+    @css = @js = @html
     @guide = File.read(GUIDE)
+  end
+
+  def test_guide_is_self_contained
+    assert_includes @html, "<style>"
+    assert_includes @html, "<script>"
+    refute_match(/<link\b[^>]*rel=["']stylesheet["']/, @html)
+    refute_match(/<script\b[^>]*\bsrc\s*=/, @html)
+    refute_match(/<(?:img|iframe|link|script)\b[^>]*(?:src|href)=["'](?:https?:)?\/\//, @html)
   end
 
   def test_tenant_allocation_and_current_state_are_explicit

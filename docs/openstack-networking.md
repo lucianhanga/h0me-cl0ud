@@ -115,7 +115,7 @@ Traffic within a project's subnets can use distributed OVN routing. Different pr
 
 These concepts follow OpenStack's [project/provider/self-service networking model](https://docs.openstack.org/neutron/latest/admin/intro-os-networking.html) and [OVN routing](https://docs.openstack.org/neutron/latest/admin/ovn/routing.html).
 
-The [interactive tenant-networking guide](openstack-tenant-networking.html) visualizes project ownership, shared-pool allocation, and packet flow.
+The [interactive tenant-networking guide](https://lucianhanga.github.io/h0me-cl0ud/openstack-tenant-networking.html) visualizes project ownership, shared-pool allocation, and packet flow. It is one self-contained HTML file with inline CSS and JavaScript, so it works directly from GitHub Pages or a local `file://` URL without a separate web server or external assets.
 
 ## 6. Direct home-LAN access
 
