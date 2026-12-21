@@ -76,7 +76,48 @@ VM 192.168.200.195
 
 OpenStack NAT provides the fixed/floating mapping. The management host and FRITZ!Box provide the subsequent home/internet transport.
 
-## 5. Direct home-LAN access
+## 5. Tenant networks and floating-IP allocation
+
+OpenStack calls a tenant a **project**. Each project can create self-service networks and subnets with its own DHCP/allocation policy. OVN isolates those logical networks over Geneve rather than assigning a unique physical VLAN to every project. A project also owns its routers, security groups, quotas, VM ports, and floating IPs.
+
+The external provider subnet is different: it is a shared network resource. Projects do **not** automatically receive a dedicated external CIDR or floating range. They allocate individual floating IPs on demand, subject to both:
+
+1. addresses remaining in the external allocation pool; and
+2. the project's floating-IP quota.
+
+A floating IP is owned by the project that creates it and is then associated with a VM port in that project. An administrator can request a specific available address or let OpenStack select one. Router external-gateway addresses also consume addresses, so pool planning must include routers as well as VM floating IPs.
+
+### Current admin project versus hypothetical tenants
+
+The deployed `admin` project owns `h0me-test-01` and its mapping:
+
+```text
+fixed 192.168.200.195 ↔ floating 192.168.100.13
+```
+
+The following examples are **hypothetical, not deployed**:
+
+- Tenant A could own `192.168.210.0/24`, a router at `192.168.100.10`, and a VM floating IP at `192.168.100.11`.
+- Tenant B could own `192.168.220.0/24`, a router at `192.168.100.12`, and a VM floating IP at `192.168.100.14`.
+
+Tenant A and B have separate private networks, logical routers, security groups, and quotas. They still share `h0me-external`, `br-ex`, the veth/NAT path, and its limited pool. The examples therefore do not imply that either tenant receives a permanent range or that every VM has its own gateway.
+
+For the current `/28`, remember the roles:
+
+- `.0` network, `.15` broadcast;
+- `.1` management-host veth;
+- `.2` current admin router;
+- `.10`–`.14` allocation pool for routers and VM floating IPs.
+
+### East/west and north/south traffic
+
+Traffic within a project's subnets can use distributed OVN routing. Different projects are isolated by default and require an explicit shared-network/routing/security design before they can communicate. Traffic to or from an external network crosses the logical router and its external NAT path.
+
+These concepts follow OpenStack's [project/provider/self-service networking model](https://docs.openstack.org/neutron/latest/admin/intro-os-networking.html) and [OVN routing](https://docs.openstack.org/neutron/latest/admin/ovn/routing.html).
+
+The [interactive tenant-networking guide](openstack-tenant-networking.html) visualizes project ownership, shared-pool allocation, and packet flow.
+
+## 6. Direct home-LAN access
 
 Direct laptop access without ProxyJump is possible but is **not configured** yet. The proposed design adds a FRITZ!Box IPv4 static route:
 

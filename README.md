@@ -42,6 +42,7 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [OpenStack controller](docs/openstack-controller.md) — Kolla-Ansible's role, the one-command management-node playbook, private configuration, validation, and current limitations.
 - [OpenStack compute and first VM](docs/openstack-compute.md) — validated compute/resources and the running h0me-test-01 with full network/lifecycle acceptance.
 - [OpenStack IP ranges and lab networking](docs/openstack-networking.md) — a visual guide to physical VLANs, Neutron subnets, floating IPs, and home/public addressing.
+- [Interactive OpenStack tenant networking](docs/openstack-tenant-networking.html) — clickable explanations of tenant ownership, shared floating pools, quotas, and packet flows.
 - [MikroTik switching](docs/mikrotik-switching.md) — CRS326 discovery, secure management bootstrap, recovery, and the direction for VLAN automation.
 - [Offline wired-network validation](docs/network-validation.md) — read-only host and RouterOS management, storage, isolation, and offline-route checks.
 - [Switch backup and recovery](docs/switch-backup-recovery.md) — private exports, encrypted backups, import dry-runs, retention, and restore limitations.

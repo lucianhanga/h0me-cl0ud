@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenStack tenant networking | h0me-cl0ud</title>
+  <link rel="stylesheet" href="assets/openstack-tenant-networking.css">
+</head>
+<body>
+<main>
+  <h1>OpenStack networking, from physical VLANs to tenant floating IPs</h1>
+  <p class="intro">Physical VLANs connect the computers in the lab. Neutron creates separate logical networks above them. Select a topic to see how addressing, allocation, NAT, and ownership work.</p>
+
+  <nav class="toolbar" aria-label="OpenStack networking topics">
+    <button type="button" class="topic-button" data-topic="overview" aria-pressed="true">Overview</button>
+    <button type="button" class="topic-button" data-topic="admin" aria-pressed="false">Current admin VM</button>
+    <button type="button" class="topic-button" data-topic="tenants" aria-pressed="false">Tenant A / B</button>
+    <button type="button" class="topic-button" data-topic="inbound" aria-pressed="false">Inbound SSH</button>
+    <button type="button" class="topic-button" data-topic="outbound" aria-pressed="false">Outbound Internet</button>
+    <button type="button" class="topic-button" data-topic="pools" aria-pressed="false">Floating-IP allocation</button>
+  </nav>
+
+  <div class="layout">
+    <div class="map">
+      <section class="layer" aria-labelledby="home-title">
+        <h2 id="home-title">Home transport · 192.168.1.0/24</h2>
+        <p class="note">Laptop, FRITZ!Box, and host Wi-Fi. This is not an OpenStack floating-IP range.</p>
+        <div class="row">
+          <button type="button" class="node" data-node="internet" data-kind="external"><strong>Internet</strong><span>ISP public address<br>Not assigned to the VM</span></button>
+          <span class="arrow" aria-hidden="true">→</span>
+          <button type="button" class="node" data-node="fritz" data-kind="physical"><strong>FRITZ!Box</strong><span>192.168.1.1<br>Home router · DNS · NAT</span></button>
+          <span class="arrow" aria-hidden="true">→</span>
+          <button type="button" class="node" data-node="laptop" data-kind="physical"><strong>Laptop</strong><span>192.168.1.x<br>Development machine</span></button>
+          <button type="button" class="node" data-node="wifi" data-kind="physical"><strong>mgmt-01 Wi-Fi</strong><span>192.168.1.208<br>Home/OpenStack gateway</span></button>
+        </div>
+      </section>
+
+      <section class="layer" aria-labelledby="underlay-title">
+        <h2 id="underlay-title">Physical VLAN underlay · host interfaces</h2>
+        <p class="note">Real switch ports and host interfaces. These ranges do not belong to tenant VMs.</p>
+        <div class="row">
+          <button type="button" class="node" data-node="vlan10" data-kind="physical"><strong>VLAN 10</strong><span>192.168.10.0/24<br>Management · mgmt .11 · cmp .12 · Ceph .13–.15</span></button>
+          <button type="button" class="node" data-node="vlan20" data-kind="physical"><strong>VLAN 20</strong><span>192.168.20.0/24<br>Geneve transport · mgmt .11 ↔ cmp .211</span></button>
+          <button type="button" class="node" data-node="storage" data-kind="physical"><strong>VLAN 30 / 40</strong><span>192.168.30.0/24 · storage client<br>192.168.40.0/24 · Ceph cluster</span></button>
+          <button type="button" class="node" data-node="vlan50" data-kind="physical"><strong>VLAN 50</strong><span>192.168.50.0/24<br>Migration · no live-migration test</span></button>
+        </div>
+      </section>
+
+      <section class="layer" aria-labelledby="tenant-title">
+        <h2 id="tenant-title">Project and external networks · actual and hypothetical examples</h2>
+        <p class="note">The admin VM is real. Tenant A and tenant B are hypothetical teaching examples, not deployed resources.</p>
+        <div class="row">
+          <button type="button" class="node" data-node="vm" data-kind="virtual"><strong>h0me-test-01 fixed IP</strong><span>192.168.200.195<br>h0me-tenant · DHCP .100–.200</span></button>
+          <span class="arrow" aria-hidden="true">→</span>
+          <button type="button" class="node" data-node="router" data-kind="virtual"><strong>OVN logical router</strong><span>Tenant .1 · external 192.168.100.2<br>DNAT / SNAT</span></button>
+          <span class="arrow" aria-hidden="true">→</span>
+          <button type="button" class="node" data-node="floating" data-kind="floating"><strong>admin floating IP</strong><span>192.168.100.13<br>External 192.168.100.0/28</span></button>
+          <span class="arrow" aria-hidden="true">→</span>
+          <button type="button" class="node" data-node="nat" data-kind="external"><strong>kolla-nat</strong><span>192.168.100.1<br>Veth + scoped host NAT</span></button>
+        </div>
+        <div class="tenant-grid">
+          <button type="button" class="node tenant" data-node="tenantA" data-kind="virtual"><strong>Hypothetical tenant A</strong><span>Private 192.168.210.0/24<br>Router .10 · VM floating .11<br>Project quota and security groups</span></button>
+          <button type="button" class="node tenant" data-node="tenantB" data-kind="virtual"><strong>Hypothetical tenant B</strong><span>Private 192.168.220.0/24<br>Router .12 · VM floating .14<br>Different network and ownership</span></button>
+        </div>
+      </section>
+    </div>
+
+    <aside class="detail" aria-labelledby="detail-title">
+      <span class="badge" id="detail-badge">Overview</span>
+      <h2 id="detail-title">Two layers, three meanings of “public”</h2>
+      <p id="detail-text" aria-live="polite">VLANs are physical host plumbing. Tenant and external ranges are OpenStack objects. A floating IP is public relative to the tenant, but still a private RFC1918 address.</p>
+      <p><strong>Current mapping</strong><br><code>192.168.100.13 ↔ 192.168.200.195</code></p>
+    </aside>
+  </div>
+
+  <section id="pool-panel" class="layer" aria-labelledby="pool-title" hidden>
+    <h2 id="pool-title">Shared external subnet and allocation accounting · 192.168.100.10–192.168.100.14</h2>
+    <p class="note">External ranges are not automatically dedicated per tenant. Addresses are allocated on demand to a project, subject to availability and project quota. Router gateways can consume the pool too.</p>
+    <div class="pool" aria-label="Addresses in 192.168.100.0/28">
+      <span class="ip reserved">.0<br>network</span><span class="ip reserved">.1<br>host</span><span class="ip reserved">.2<br>admin router</span><span class="ip reserved">.3</span>
+      <span class="ip reserved">.4</span><span class="ip reserved">.5</span><span class="ip reserved">.6</span><span class="ip reserved">.7</span>
+      <span class="ip pool-address">.10<br>gateway A</span><span class="ip pool-address">.11<br>VM A</span><span class="ip pool-address">.12<br>gateway B</span><span class="ip used">.13<br>admin VM</span>
+      <span class="ip pool-address">.14<br>VM B</span><span class="ip reserved">.15<br>broadcast</span><span class="ip reserved">reserved</span><span class="ip reserved">reserved</span>
+    </div>
+    <div class="legend"><span class="pool">Available allocation</span><span class="used">Admin allocation</span><span class="reserved">Outside pool / reserved</span></div>
+    <p class="note">Tenant A/B addresses are hypothetical examples of how gateways and VM floating IPs share the same pool. They are not deployed.</p>
+  </section>
+
+  <section class="details" aria-label="Networking concepts">
+    <details open><summary>How does each tenant get a network?</summary><p>A project creates a self-service network and subnet with its own DHCP/allocation policy. Tenant A and tenant B can choose different CIDRs, or even overlapping CIDRs, because their logical networks are isolated. OVN carries them over Geneve rather than assigning a unique physical VLAN to each project.</p></details>
+    <details><summary>How does a tenant get a floating IP?</summary><p>A project creates or requests a floating IP on an external network. It becomes owned by that project and is then associated with a VM port. It is not a permanent dedicated range. The allocation can be automatic or request a specific available address.</p></details>
+    <details><summary>What limits allocation?</summary><p>The external subnet's allocation pool, addresses already consumed by routers and VMs, and the project quota. A small pool can be exhausted even if each project has only one VM, because router gateway addresses also consume addresses.</p></details>
+    <details><summary>How do tenants reach each other?</summary><p>East/west traffic within a project can route between its subnets. Different projects are isolated by default; allowing traffic requires deliberate shared-network, security-group, and routing policy. North/south traffic crosses the logical router and its external NAT path.</p></details>
+    <details><summary>What does “public” mean here?</summary><p>A floating IP is public relative to the tenant and reachable through the external network. It is not automatically home-LAN public and certainly not Internet-public. Every range shown here is private RFC1918.</p></details>
+    <details><summary>Where do provider networks fit?</summary><p>Provider networks map to existing infrastructure. The flat external provider network here maps <code>physnet1</code> to <code>br-ex</code>. Self-service tenant networks use logical routers and NAT to reach that provider network.</p></details>
+  </section>
+
+  <section class="notice" aria-labelledby="planned-title">
+    <h2 id="planned-title">Proposed, not configured: direct home-LAN access</h2>
+    <p>Add a FRITZ!Box static route <code>192.168.100.0/28 via 192.168.1.208</code>, scoped forwarding/security rules, and a home-destination NAT exemption. Only then could the laptop reach the floating IP without ProxyJump.</p>
+  </section>
+
+  <div class="table-wrap scroll-region" tabindex="0" role="region" aria-label="Scrollable range and ownership table">
+    <table>
+      <caption>Text alternative: range, ownership, and allocation</caption>
+      <thead><tr><th scope="col">Range</th><th scope="col">Layer / owner</th><th scope="col">Purpose and allocation</th></tr></thead>
+      <tbody>
+        <tr><td>192.168.1.0/24</td><td>Home LAN</td><td>Laptop, FRITZ!Box, host Wi-Fi; not a Neutron floating pool.</td></tr>
+        <tr><td>192.168.10.0/24</td><td>VLAN 10</td><td>Physical management for switch and bare-metal hosts.</td></tr>
+        <tr><td>192.168.20.0/24</td><td>VLAN 20</td><td>Physical Geneve underlay between mgmt-01 and cmp-01.</td></tr>
+        <tr><td>192.168.30.0/24</td><td>VLAN 30</td><td>Compute-to-Ceph storage-client network; no RBD integration yet.</td></tr>
+        <tr><td>192.168.40.0/24</td><td>VLAN 40</td><td>Ceph cluster replication and recovery.</td></tr>
+        <tr><td>192.168.50.0/24</td><td>VLAN 50</td><td>Reserved for VM migration.</td></tr>
+        <tr><td>192.168.200.0/24</td><td>admin self-service tenant</td><td>DHCP .100–.200; actual VM fixed .195.</td></tr>
+        <tr><td>192.168.100.0/28</td><td>Shared external provider</td><td>Host .1, admin router .2, floating allocations .10–.14.</td></tr>
+        <tr><td>192.168.210.0/24</td><td>Hypothetical tenant A</td><td>Example private network; not deployed.</td></tr>
+        <tr><td>192.168.220.0/24</td><td>Hypothetical tenant B</td><td>Another example private network; not deployed.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <section class="layer" aria-labelledby="references-title">
+    <h2 id="references-title">OpenStack references and current limitations</h2>
+    <ul>
+      <li><a href="https://docs.openstack.org/neutron/latest/admin/intro-os-networking.html">Neutron concepts: project/provider/self-service networks, routers, security groups, and floating IPs</a></li>
+      <li><a href="https://docs.openstack.org/neutron/latest/admin/ovn/routing.html">OVN routing: distributed east/west and north/south NAT, floating IPs, and gateway behavior</a></li>
+    </ul>
+    <p class="note">The lab has one admin-operated VM and one external NAT path. There is no deployed tenant A/B network, direct-home static route, Internet-public VM address, Ceph integration, or high-availability guarantee.</p>
+  </section>
+</main>
+<script src="assets/openstack-tenant-networking.js"></script>
+</body>
+</html>
