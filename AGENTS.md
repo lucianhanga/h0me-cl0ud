@@ -14,6 +14,7 @@ h0me-cl0ud is a documentation-first home laboratory for learning how cloud infra
 - `docs/openstack-controller.md`: Kolla-Ansible concepts, single-controller operations, private configuration, and current limitations.
 - `docs/openstack-compute.md`: first-VM assessment, local-storage/network design, and #156 implementation boundaries.
 - `docs/openstack-networking.md`: visual guide to physical VLANs, Neutron ranges, floating/public IPs, and packet flows.
+- `docs/openstack-tenant-networking.html`: interactive guide to tenant ownership, shared floating pools, quotas, and packet flows.
 - `docs/versioning.md`: component versions, release strategy, and lifecycle policy.
 - `docs/documentation-conventions.md`: documentation evidence, safety, links, and SVG requirements.
 - `releases/manifest.yml`: declared cloud release and component versions.

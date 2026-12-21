@@ -13,6 +13,7 @@ jobs:
       - name: Validate documentation links and SVG assets
         run: |
           ruby test/validate_docs_test.rb
+          ruby test/openstack_tenant_networking_test.rb
           ruby script/validate-docs.rb
       - name: Validate local private environment
         run: |
