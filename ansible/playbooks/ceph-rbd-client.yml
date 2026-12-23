@@ -1,0 +1,17 @@
+---
+- name: Configure the reviewed Ceph RBD compute client
+  hosts: compute:&current
+  remote_user: cloudadmin
+  become: true
+  gather_facts: false
+  serial: 1
+  pre_tasks:
+    - name: Require exactly the reviewed cmp-01 client
+      ansible.builtin.assert:
+        that:
+          - "ansible_play_hosts | length == 1"
+          - 'inventory_hostname == "cmp-01"'
+          - "ceph_rbd_client_enabled | bool"
+        fail_msg: "RBD client configuration is reviewed only for cmp-01."
+  roles:
+    - ceph_rbd_client

@@ -1,0 +1,243 @@
+---
+- name: Read the Wi-Fi recovery route
+  ansible.builtin.command: ip route show default
+  register: ceph_rbd_client_default_route
+  changed_when: false
+
+- name: Read the storage-client VLAN address
+  ansible.builtin.command: "ip -br addr show dev {{ compute_interface }}.30"
+  register: ceph_rbd_client_storage_address
+  changed_when: false
+
+- name: Require Wi-Fi recovery and the reviewed VLAN 30 address
+  ansible.builtin.assert:
+    that:
+      - "'default via 192.168.1.1 dev ' ~ host_wifi_interface in ceph_rbd_client_default_route.stdout"
+      - "compute_vlans[30] in ceph_rbd_client_storage_address.stdout"
+      - "ceph_rbd_client_entity == 'client.cmp-01'"
+      - "ceph_rbd_client_caps.mon == 'profile rbd'"
+      - "ceph_rbd_client_caps.osd | sort == ['profile rbd pool=h0me-hdd', 'profile rbd pool=h0me-ssd']"
+    fail_msg: "The reviewed client identity, capabilities, Wi-Fi recovery, and VLAN 30 address are required."
+
+- name: Install the Ceph client package
+  ansible.builtin.apt:
+    name: ceph-common
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the Ceph client configuration directory
+  ansible.builtin.file:
+    path: "{{ ceph_rbd_client_config_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Read Ceph health before client configuration
+  ansible.builtin.command: "{{ ceph_rbd_client_cephadm_path }} shell -- ceph status --format json"
+  delegate_to: ceph-01
+  register: ceph_rbd_client_cluster_status
+  changed_when: false
+  no_log: true
+
+- name: Require a healthy Ceph cluster
+  ansible.builtin.assert:
+    that:
+      - "ceph_rbd_client_cluster_status.stdout | from_json | json_query('health.status') == 'HEALTH_OK'"
+
+- name: Read the non-secret cluster configuration
+  ansible.builtin.slurp:
+    src: /etc/ceph/ceph.conf
+  delegate_to: ceph-01
+  register: ceph_rbd_client_cluster_config
+  no_log: true
+
+- name: Read the current CephX identity
+  ansible.builtin.command:
+    argv:
+      - "{{ ceph_rbd_client_cephadm_path }}"
+      - shell
+      - --
+      - ceph
+      - auth
+      - get
+      - "{{ ceph_rbd_client_entity }}"
+      - --format
+      - json
+  delegate_to: ceph-01
+  register: ceph_rbd_client_auth_current
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Check the current CephX capability scope
+  when: ceph_rbd_client_auth_current.rc == 0
+  ansible.builtin.command:
+    cmd: "{{ role_path }}/files/validate_rbd_state.py auth"
+    stdin: "{{ ceph_rbd_client_auth_current.stdout }}"
+    stdin_add_newline: false
+  delegate_to: localhost
+  become: false
+  register: ceph_rbd_client_scope_check
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Create a missing CephX identity
+  when:
+    - "ceph_rbd_client_auth_current.rc != 0"
+    - "not ansible_check_mode"
+  ansible.builtin.command:
+    argv:
+      - "{{ ceph_rbd_client_cephadm_path }}"
+      - shell
+      - --
+      - ceph
+      - auth
+      - get-or-create
+      - "{{ ceph_rbd_client_entity }}"
+      - mon
+      - "{{ ceph_rbd_client_caps.mon }}"
+      - osd
+      - "profile rbd pool=h0me-ssd"
+      - osd
+      - "profile rbd pool=h0me-hdd"
+  delegate_to: ceph-01
+  register: ceph_rbd_client_auth_create
+  changed_when: true
+  no_log: true
+
+- name: Reconcile differing CephX capabilities without rotating the key
+  when:
+    - "ceph_rbd_client_auth_current.rc == 0"
+    - "ceph_rbd_client_scope_check.rc | default(1) != 0"
+    - "not ansible_check_mode"
+  ansible.builtin.command:
+    argv:
+      - "{{ ceph_rbd_client_cephadm_path }}"
+      - shell
+      - --
+      - ceph
+      - auth
+      - caps
+      - "{{ ceph_rbd_client_entity }}"
+      - mon
+      - "{{ ceph_rbd_client_caps.mon }}"
+      - osd
+      - "profile rbd pool=h0me-ssd"
+      - osd
+      - "profile rbd pool=h0me-hdd"
+  delegate_to: ceph-01
+  register: ceph_rbd_client_auth_reconcile
+  changed_when: true
+  no_log: true
+
+- name: Read the final CephX identity
+  ansible.builtin.command:
+    argv:
+      - "{{ ceph_rbd_client_cephadm_path }}"
+      - shell
+      - --
+      - ceph
+      - auth
+      - get
+      - "{{ ceph_rbd_client_entity }}"
+      - --format
+      - json
+  delegate_to: ceph-01
+  register: ceph_rbd_client_auth_final
+  changed_when: false
+  no_log: true
+
+- name: Read the final CephX keyring
+  when: ceph_rbd_client_auth_final.rc == 0
+  ansible.builtin.command:
+    argv:
+      - "{{ ceph_rbd_client_cephadm_path }}"
+      - shell
+      - --
+      - ceph
+      - auth
+      - get
+      - "{{ ceph_rbd_client_entity }}"
+  delegate_to: ceph-01
+  register: ceph_rbd_client_keyring
+  changed_when: false
+  no_log: true
+
+- name: Validate final CephX capabilities
+  when: ceph_rbd_client_auth_final.rc == 0
+  ansible.builtin.command:
+    cmd: "{{ role_path }}/files/validate_rbd_state.py auth"
+    stdin: "{{ ceph_rbd_client_auth_final.stdout }}"
+    stdin_add_newline: false
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  no_log: true
+
+- name: Install the non-secret cluster configuration
+  when: ceph_rbd_client_auth_final.rc == 0
+  ansible.builtin.copy:
+    content: "{{ ceph_rbd_client_cluster_config.content | b64decode }}"
+    dest: "{{ ceph_rbd_client_config_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the protected cmp-01 keyring
+  when: ceph_rbd_client_auth_final.rc == 0
+  ansible.builtin.copy:
+    content: "{{ ceph_rbd_client_keyring.stdout }}"
+    dest: "{{ ceph_rbd_client_keyring_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Verify CephX client health
+  when: ceph_rbd_client_auth_final.rc == 0
+  ansible.builtin.command:
+    argv:
+      - ceph
+      - --name
+      - "{{ ceph_rbd_client_entity }}"
+      - --keyring
+      - "{{ ceph_rbd_client_keyring_file }}"
+      - health
+  changed_when: false
+  no_log: true
+
+- name: Verify access to each approved RBD pool
+  when: ceph_rbd_client_auth_final.rc == 0
+  ansible.builtin.command:
+    argv:
+      - rbd
+      - --id
+      - "{{ ceph_rbd_client_user }}"
+      - --keyring
+      - "{{ ceph_rbd_client_keyring_file }}"
+      - ls
+      - "{{ item }}"
+  loop: "{{ ceph_rbd_client_pools }}"
+  changed_when: false
+  no_log: true
+
+- name: Check denied access to the RGW pool
+  when: ceph_rbd_client_auth_final.rc == 0
+  ansible.builtin.command: "rbd --id {{ ceph_rbd_client_user }} --keyring {{ ceph_rbd_client_keyring_file }} ls h0me-rgw-buckets-hot"
+  register: ceph_rbd_client_denied_access
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Require permission denied for the RGW pool
+  when: ceph_rbd_client_auth_final.rc == 0
+  ansible.builtin.assert:
+    that:
+      - "ceph_rbd_client_denied_access.rc != 0"
+      - >-
+        'permission denied' in (ceph_rbd_client_denied_access.stderr ~ ceph_rbd_client_denied_access.stdout) | lower or
+        'eacces' in (ceph_rbd_client_denied_access.stderr ~ ceph_rbd_client_denied_access.stdout) | lower
+    fail_msg: "The cmp-01 identity must not list the RGW pool."

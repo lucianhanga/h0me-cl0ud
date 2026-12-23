@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+import json
+import sys
+
+
+ENTITY = "client.cmp-01"
+POOLS = ("h0me-ssd", "h0me-hdd")
+EXPECTED_OSD_CAPS = sorted(f"profile rbd pool={pool}" for pool in POOLS)
+
+
+def validate_auth(document):
+    if not isinstance(document, list) or len(document) != 1:
+        raise ValueError("Exactly one CephX identity is required")
+    identity = document[0]
+    if identity.get("entity") != ENTITY:
+        raise ValueError("Unexpected CephX identity")
+    if not isinstance(identity.get("key"), str) or not identity["key"]:
+        raise ValueError("The CephX identity has no usable key")
+    caps = identity.get("caps")
+    if not isinstance(caps, dict) or set(caps) != {"mon", "osd"}:
+        raise ValueError("CephX capabilities must contain only mon and osd")
+    if caps["mon"] != "profile rbd":
+        raise ValueError("The monitor capability is not the RBD profile")
+    if not isinstance(caps["osd"], list) or sorted(caps["osd"]) != EXPECTED_OSD_CAPS:
+        raise ValueError("OSD capabilities do not match the approved pools")
+
+
+def mapped_device(document, pool, image):
+    if not isinstance(document, list):
+        raise ValueError("RBD device inventory must be a list")
+    matches = [
+        entry for entry in document
+        if entry.get("pool") == pool and entry.get("image") == image
+    ]
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one matching RBD device")
+    device = matches[0].get("device")
+    if not isinstance(device, str) or not device.startswith("/dev/rbd"):
+        raise ValueError("The matching RBD device path is invalid")
+    return device
+
+
+def main():
+    if len(sys.argv) == 2 and sys.argv[1] == "auth":
+        validate_auth(json.load(sys.stdin))
+        print("CephX capabilities match the approved RBD scope")
+        return
+    if len(sys.argv) == 4 and sys.argv[1] == "device":
+        print(mapped_device(json.load(sys.stdin), sys.argv[2], sys.argv[3]))
+        return
+    raise ValueError("Usage: validate_rbd_state.py auth | device POOL IMAGE")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, TypeError, json.JSONDecodeError) as error:
+        sys.exit(str(error))
