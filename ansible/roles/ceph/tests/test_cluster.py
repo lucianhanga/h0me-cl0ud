@@ -185,6 +185,9 @@ class CephClusterConfigTest(unittest.TestCase):
         self.assertEqual(ceph01["ceph_pools"], [
             {"name": "h0me-ssd", "device_class": "ssd", **common, "application": "rbd"},
             {"name": "h0me-hdd", "device_class": "hdd", **common, "application": "rbd"},
+            {"name": "h0me-openstack-images", "device_class": "ssd", **common, "application": "rbd"},
+            {"name": "h0me-openstack-volumes", "device_class": "ssd", **common, "application": "rbd"},
+            {"name": "h0me-openstack-vms", "device_class": "ssd", **common, "application": "rbd"},
             {"name": ".rgw.root", "device_class": "ssd", **common, "application": "rgw"},
             {"name": "h0me-rgw-control", "device_class": "ssd", **common, "application": "rgw"},
             {"name": "h0me-rgw-meta", "device_class": "ssd", **common, "application": "rgw"},
