@@ -10,4 +10,4 @@
     ansible_become: false
   become: false
   changed_when: false
-  no_log: true
+  no_log: false

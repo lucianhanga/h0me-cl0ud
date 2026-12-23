@@ -71,11 +71,11 @@ class RouterOSSwitchConfigTest(unittest.TestCase):
 
     def test_api_supports_explicit_tunnel_endpoint_safely(self):
         defaults = load_yaml("ansible/roles/routeros_switch/defaults/main.yml")
-        self.assertEqual(defaults["routeros_api_port"], 8729)
-        self.assertTrue(defaults["routeros_api_validate_cert_hostname"])
+        self.assertEqual(defaults["routeros_switch_api_port"], 8729)
+        self.assertTrue(defaults["routeros_switch_api_validate_cert_hostname"])
         tasks = (ANSIBLE / "roles/routeros_switch/tasks/main.yml").read_text()
-        self.assertIn('port: "{{ routeros_api_port }}"', tasks)
-        self.assertIn('validate_cert_hostname: "{{ routeros_api_validate_cert_hostname }}"', tasks)
+        self.assertIn('port: "{{ routeros_switch_api_port }}"', tasks)
+        self.assertIn('validate_cert_hostname: "{{ routeros_switch_api_validate_cert_hostname }}"', tasks)
 
     def test_filtering_is_guarded_by_default(self):
         defaults = load_yaml("ansible/roles/routeros_switch/defaults/main.yml")

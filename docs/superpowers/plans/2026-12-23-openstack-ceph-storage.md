@@ -156,7 +156,7 @@ Expected: image definitions and build tasks are absent.
 
 - [ ] **Step 3: Implement reproducible image builds**
 
-Use one Dockerfile with `BASE_IMAGE` and `SERVICE_USER` args. Build only mapped host images, compare IDs before/after for idempotence, and require `ceph --version` to report 20.2.5 inside every built image.
+Use one Dockerfile with `BASE_IMAGE` and `SERVICE_USER` args. Build only mapped host images with `--provenance=false`, compare IDs before/after for idempotence, and require `ceph --version` to report 20.2.5 inside every built image.
 
 - [ ] **Step 4: Build and verify images**
 

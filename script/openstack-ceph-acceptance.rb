@@ -13,9 +13,13 @@ IMAGE_FILE = "/tmp/cirros-0.6.3-x86_64-disk.img"
 IMAGE_SHA256 = "7d6355852aeb6dbcd191bcda7cd74f1536cfe5cbf8a10495a7283a8396e4b75b"
 SERVER_NAME = "h0me-ceph-test-01"
 VOLUME_NAME = "h0me-ceph-volume-01"
-GLANCE_KEYRING = "/etc/kolla/glance-api/ceph/ceph.client.glance.keyring"
-CINDER_KEYRING = "/etc/kolla/cinder-volume/ceph/ceph.client.cinder.keyring"
-NOVA_KEYRING = "/etc/kolla/nova-compute/ceph/ceph.client.nova.keyring"
+MGMT_ADDRESS = "192.168.1.208"
+COMPUTE_ADDRESS = "192.168.1.202"
+RBD_CLIENTS = {
+  "glance" => { address: MGMT_ADDRESS, container: "glance_api", keyring: "/etc/ceph/ceph.client.glance.keyring" },
+  "cinder" => { address: MGMT_ADDRESS, container: "cinder_volume", keyring: "/etc/ceph/ceph.client.cinder.keyring" },
+  "nova" => { address: COMPUTE_ADDRESS, container: "nova_compute", keyring: "/etc/ceph/ceph.client.nova.keyring" }
+}.freeze
 SSH_OPTIONS = ["-i", SSH_KEY, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes"].freeze
 
 [IMAGE_NAME, SERVER_NAME, VOLUME_NAME].each do |name|
@@ -38,10 +42,10 @@ EXPORTS = {
 }.map { |key, value| "export #{key}=#{Shellwords.escape(value.to_s)}" }.join("\n")
 
 def remote_json(script, failure, allow_missing: false)
-  stdout, _stderr, status = Open3.capture3("ssh", *SSH_OPTIONS, "cloudadmin@192.168.1.208",
+  stdout, stderr, status = Open3.capture3("ssh", *SSH_OPTIONS, "cloudadmin@#{MGMT_ADDRESS}",
     "sudo docker exec -i kolla_toolbox sh -s", stdin_data: "#{EXPORTS}\n#{script}\n")
-  return nil if allow_missing && !status.success?
-  abort failure unless status.success?
+  return nil if allow_missing && !status.success? && stderr.match?(/No (server|volume|image) (with a name or ID of .* exists\.|found for .*)/i)
+  abort "#{failure}: #{stderr.strip}" unless status.success?
   begin
     JSON.parse(stdout)
   rescue JSON::ParserError
@@ -50,13 +54,14 @@ def remote_json(script, failure, allow_missing: false)
 end
 
 def remote_raw(script, failure)
-  _stdout, _stderr, status = Open3.capture3("ssh", *SSH_OPTIONS, "cloudadmin@192.168.1.208",
+  stdout, _stderr, status = Open3.capture3("ssh", *SSH_OPTIONS, "cloudadmin@#{MGMT_ADDRESS}",
     "sudo docker exec -i kolla_toolbox sh -s", stdin_data: "#{EXPORTS}\n#{script}\n")
   abort failure unless status.success?
+  stdout
 end
 
-def remote_json_raw(script, failure)
-  stdout, _stderr, status = Open3.capture3("ssh", *SSH_OPTIONS, "cloudadmin@192.168.1.208", script)
+def remote_json_raw(script, failure, address: MGMT_ADDRESS)
+  stdout, _stderr, status = Open3.capture3("ssh", *SSH_OPTIONS, "cloudadmin@#{address}", script)
   abort failure unless status.success?
   begin
     JSON.parse(stdout)
@@ -78,17 +83,45 @@ def verify(condition, message)
   abort message unless condition
 end
 
-def rbd(user, keyring, pool)
-  remote_json_raw("sudo rbd --id #{user} --keyring #{keyring} ls #{pool} --format json", "RBD pool query failed: #{pool}")
+def fixed_tenant_address?(address)
+  return address["OS-EXT-IPS:type"] == "fixed" && address["addr"].start_with?("192.168.200.") if address.is_a?(Hash)
+  address.to_s.start_with?("192.168.200.")
+end
+
+def rbd(user, pool)
+  client = RBD_CLIENTS.fetch(user)
+  remote_json_raw("sudo docker exec #{client.fetch(:container)} rbd --id #{user} --keyring #{client.fetch(:keyring)} ls #{pool} --format json", "RBD pool query failed: #{pool}", address: client.fetch(:address))
 end
 
 def cleanup
-  if show("server show #{SERVER_NAME} -f json")
+  server = show("server show #{SERVER_NAME} -f json")
+  volume = show("volume show #{VOLUME_NAME} -f json")
+  if server && volume && volume["status"] == "in-use"
     remote_raw("openstack server remove volume #{SERVER_NAME} #{VOLUME_NAME}", "Unable to detach the disposable volume")
-    remote_raw("openstack server delete #{SERVER_NAME}", "Unable to delete the disposable VM")
+    30.times do
+      break if volume.nil? || volume["status"] == "available"
+      sleep 2
+      volume = show("volume show #{VOLUME_NAME} -f json")
+    end
+    verify(volume && volume["status"] == "available", "Disposable volume did not detach")
   end
-  remote_raw("openstack volume delete #{VOLUME_NAME}", "Unable to delete the disposable volume") if show("volume show #{VOLUME_NAME} -f json")
+  if server
+    remote_raw("openstack server delete #{SERVER_NAME}", "Unable to delete the disposable VM")
+    45.times do
+      break if server.nil?
+      sleep 2
+      server = show("server show #{SERVER_NAME} -f json")
+    end
+    verify(server.nil?, "Disposable VM did not delete")
+  end
+  if volume
+    volume = show("volume show #{VOLUME_NAME} -f json")
+    remote_raw("openstack volume delete #{VOLUME_NAME}", "Unable to delete the disposable volume") if volume && volume["status"] != "in-use"
+  end
   remote_raw("openstack image delete #{IMAGE_NAME}", "Unable to delete the disposable image") if show("image show #{IMAGE_NAME} -f json")
+  verify(show("server show #{SERVER_NAME} -f json").nil?, "Disposable VM still exists")
+  verify(show("volume show #{VOLUME_NAME} -f json").nil?, "Disposable Cinder volume still exists")
+  verify(show("image show #{IMAGE_NAME} -f json").nil?, "Disposable Ceph image still exists")
 end
 
 begin
@@ -103,7 +136,7 @@ begin
     image = show("image show #{IMAGE_NAME} -f json")
   end
   verify(image && image["status"] == "active", "Ceph image did not become active")
-  verify(rbd("glance", GLANCE_KEYRING, "h0me-openstack-images").include?(image["id"]), "Ceph image is absent from h0me-openstack-images")
+  verify(rbd("glance", "h0me-openstack-images").include?(image["id"]), "Ceph image is absent from h0me-openstack-images")
   puts "PASS: Ceph-backed image in h0me-openstack-images"
 
   server = show("server show #{SERVER_NAME} -f json")
@@ -114,8 +147,25 @@ begin
     server = show("server show #{SERVER_NAME} -f json")
   end
   verify(server && server["status"] == "ACTIVE", "RBD-backed VM did not become ACTIVE")
-  verify(rbd("nova", NOVA_KEYRING, "h0me-openstack-vms").any? { |name| name.include?(server["id"]) }, "VM root disk is absent from h0me-openstack-vms")
+  verify(rbd("nova", "h0me-openstack-vms").any? { |name| name.include?(server["id"]) }, "VM root disk is absent from h0me-openstack-vms")
   puts "PASS: VM root disk in h0me-openstack-vms"
+
+  addresses = []
+  30.times do
+    addresses = server.fetch("addresses").fetch("h0me-tenant", [])
+    break if addresses.any? { |address| fixed_tenant_address?(address) }
+    sleep 2
+    server = show("server show #{SERVER_NAME} -f json")
+  end
+  verify(addresses.any? { |address| fixed_tenant_address?(address) }, "Disposable VM tenant address is missing: #{addresses.inspect}")
+  console = ""
+  30.times do
+    console = remote_raw("openstack console log show #{SERVER_NAME}", "Disposable VM console query failed")
+    break if console.downcase.include?("cirros") && console.downcase.include?("dhcp")
+    sleep 2
+  end
+  verify(console.downcase.include?("cirros") && console.downcase.include?("dhcp"), "Disposable VM console or DHCP evidence is missing")
+  puts "PASS: disposable VM console and tenant network"
 
   volume = show("volume show #{VOLUME_NAME} -f json")
   volume = create("disposable Cinder volume", "volume create --size 1 #{VOLUME_NAME} -f json") unless volume
@@ -126,17 +176,18 @@ begin
   end
   verify(volume && volume["status"] == "available", "Disposable Cinder volume did not become available")
   remote_raw("openstack server add volume #{SERVER_NAME} #{VOLUME_NAME}", "Unable to attach the disposable volume")
-  volume = show("volume show #{VOLUME_NAME} -f json")
+  30.times do
+    break if volume && volume["status"] == "in-use"
+    sleep 2
+    volume = show("volume show #{VOLUME_NAME} -f json")
+  end
   verify(volume && volume["status"] == "in-use", "Disposable Cinder volume did not attach")
-  verify(rbd("cinder", CINDER_KEYRING, "h0me-openstack-volumes").include?(volume["id"]), "Cinder volume is absent from h0me-openstack-volumes")
+  verify(rbd("cinder", "h0me-openstack-volumes").include?("volume-#{volume["id"]}"), "Cinder volume is absent from h0me-openstack-volumes")
   puts "PASS: Cinder volume in h0me-openstack-volumes"
 
   cleanup
-  verify(show("server show #{SERVER_NAME} -f json").nil?, "Disposable VM still exists")
-  verify(show("volume show #{VOLUME_NAME} -f json").nil?, "Disposable Cinder volume still exists")
-  verify(show("image show #{IMAGE_NAME} -f json").nil?, "Disposable Ceph image still exists")
   puts "PASS: disposable VM, volume, and image cleanup"
-rescue StandardError => error
+rescue SystemExit, StandardError => error
   warn error.message
   cleanup
   raise

@@ -1,6 +1,6 @@
 ---
-routeros_api_port: 8729
-routeros_api_validate_cert_hostname: true
+routeros_switch_api_port: 8729
+routeros_switch_api_validate_cert_hostname: true
 routeros_switch_bridge_name: bridge
 routeros_switch_management_vlan_id: 10
 routeros_switch_management_vlan_name: vlan10

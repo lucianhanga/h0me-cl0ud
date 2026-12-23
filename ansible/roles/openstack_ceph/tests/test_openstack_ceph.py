@@ -122,7 +122,7 @@ class OpenstackCephImageTest(unittest.TestCase):
         self.assertIn("USER ${SERVICE_USER}", dockerfile)
 
         tasks = (ANSIBLE / "roles/openstack_ceph/tasks/images.yml").read_text()
-        for required in ["openstack_ceph_host_images[inventory_hostname]", "- build", "--network=host", "openstack_ceph_image_tag", "openstack_ceph_client_version", "--entrypoint ceph", "openstack_ceph_existing_images", "openstack_ceph_final_images"]:
+        for required in ["openstack_ceph_host_images[inventory_hostname]", "- build", "--network=host", "--provenance=false", "openstack_ceph_image_tag", "openstack_ceph_client_version", "--entrypoint ceph", "openstack_ceph_existing_images", "openstack_ceph_final_images"]:
             self.assertIn(required, tasks)
 
     def test_service_specific_tags_and_backends(self):

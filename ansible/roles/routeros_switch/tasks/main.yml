@@ -3,21 +3,21 @@
   vars:
     routeros_api_connection: &routeros_api
       hostname: "{{ ansible_host }}"
-      port: "{{ routeros_api_port }}"
+      port: "{{ routeros_switch_api_port }}"
       username: "{{ routeros_api_username }}"
       password: "{{ routeros_api_password }}"
       tls: true
       validate_certs: true
-      validate_cert_hostname: "{{ routeros_api_validate_cert_hostname }}"
+      validate_cert_hostname: "{{ routeros_switch_api_validate_cert_hostname }}"
       ca_path: "{{ routeros_api_ca_path }}"
     routeros_api_modification: &routeros_api_modify
       hostname: "{{ ansible_host }}"
-      port: "{{ routeros_api_port }}"
+      port: "{{ routeros_switch_api_port }}"
       username: "{{ routeros_api_username }}"
       password: "{{ routeros_api_password }}"
       tls: true
       validate_certs: true
-      validate_cert_hostname: "{{ routeros_api_validate_cert_hostname }}"
+      validate_cert_hostname: "{{ routeros_switch_api_validate_cert_hostname }}"
       ca_path: "{{ routeros_api_ca_path }}"
   ansible.builtin.assert:
     that:

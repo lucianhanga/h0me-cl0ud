@@ -20,6 +20,12 @@ jobs:
           python3 -m pip install --user PyYAML
           python3 -m unittest discover -s ansible/roles/ceph_rbd_client/tests -p 'test_*.py'
           ruby test/ceph_rbd_client_docs_test.rb
+      - name: Validate OpenStack Ceph integration
+        run: |
+          python3 -m unittest discover -s ansible/roles/openstack_ceph/tests -p 'test_*.py'
+          python3 -m unittest discover -s ansible/roles/openstack_ceph_acceptance/tests -p 'test_*.py'
+          ruby test/h0me_openstack_test.rb
+          ruby -c script/openstack-ceph-acceptance.rb
       - name: Validate local private environment
         run: |
           ruby test/local_environment_test.rb

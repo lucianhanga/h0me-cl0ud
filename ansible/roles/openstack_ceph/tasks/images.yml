@@ -44,6 +44,7 @@
       - build
       - --network=host
       - --pull=false
+      - --provenance=false
       - --build-arg
       - "BASE_IMAGE={{ openstack_ceph_image_definitions[item].base }}"
       - --build-arg

@@ -32,7 +32,7 @@ The playbook targets only `compute:&current`. It checks capacity, KVM, time, roo
 
 ## Deployed compute
 
-`cmp-01` runs Nova compute, KVM/libvirt, Nova SSH, the OVN controller and metadata agent, OVS, and Kolla common containers. API/management uses `enp1s0.10`, Geneve uses `enp1s0.20`, and migration binds to `enp1s0.50`; migration is configured but not tested with one compute host. Local root storage is used for future VM ephemeral disks.
+`cmp-01` runs Nova compute, KVM/libvirt, Nova SSH, the OVN controller and metadata agent, OVS, and Kolla common containers. API/management uses `enp1s0.10`, Geneve uses `enp1s0.20`, Ceph uses `enp1s0.30`, and migration binds to `enp1s0.50`; migration is configured but not tested with one compute host. New VM root disks use `h0me-openstack-vms` through RBD. The existing `h0me-test-01` deliberately remains on local root storage.
 
 Apply or converge the reviewed network-node dependency and compute deployment with:
 
@@ -40,7 +40,7 @@ Apply or converge the reviewed network-node dependency and compute deployment wi
 ./h0me-openstack apply cmp-01
 ```
 
-The wrapper applies `openstack-network-node.yml` on `mgmt-01`, then runs `openstack-compute.yml` only on the requested current compute host. RouterOS VLAN 20 includes the controller `ether2` and compute `ether9`–`ether16` paths. Its declarative configuration was applied with the existing validated API and filtering preserved.
+The wrapper applies `openstack-network-node.yml` on `mgmt-01`, then runs `openstack-compute.yml` only on the requested current compute host. RouterOS VLAN 20 includes the controller `ether2` and compute `ether9`–`ether16` paths; VLAN 30 is tagged on controller `ether2` for the Ceph-facing controller services. The compute playbook's `openstack_ceph` role reconciles protected configuration and builds only Nova compute/libvirt with Tentacle clients before Kolla deployment.
 
 Validate compute and controller state with:
 
@@ -128,13 +128,25 @@ The VM uses local ephemeral storage and one laboratory NAT path. It remains runn
 
 ## Selected first-VM design
 
-- **Storage:** Nova local ephemeral disks on `cmp-01`; begin with one vCPU, 1 GiB RAM, and a 10 GiB root disk. Ticket #96 separately validates scoped RBD/NBD client access on `cmp-01`, but it does not change Nova or the VM. OpenStack storage integration and live migration remain separate work.
+- **Storage:** the preserved `h0me-test-01` uses a local ephemeral disk on `cmp-01`, with one vCPU, 1 GiB RAM, and a 10 GiB root disk. Ticket #96 separately validates scoped RBD/NBD client access. Epic #169 enables RBD only for new Nova disks; it does not migrate this VM or implement live migration.
 - **Overlay:** OVN Geneve over VLAN 20. Ticket #158 adds the `mgmt-01` tunnel endpoint at `192.168.20.11/24` and RouterOS VLAN membership while preserving VLAN 10 management and Wi-Fi recovery.
 - **Tenant network:** `192.168.200.0/24` with bounded DHCP allocation.
 - **External access:** a persistent veth pair connects Neutron to the management host. `kolla-external` remains unnumbered in OVS; `kolla-nat` uses `192.168.100.1/28`. Neutron uses the bounded external network and floating-IP pool above, with scoped forwarding/NAT through the existing management host Wi-Fi.
 - **Operator access:** SSH key authentication through the reviewed `mgmt-01` ProxyJump path after the external path is validated.
 
 The full addressing and alternatives are in the [first-VM design](superpowers/specs/2026-12-20-first-vm-design.md). The #157 assessment applied none of these changes; #159 implements the reviewed NAT/forwarding path without touching management VLAN assignments.
+
+## Disposable Ceph acceptance
+
+Run from `ansible/` only after controller and compute checks pass:
+
+```bash
+./h0me-openstack ceph-accept
+```
+
+This is an explicitly mutating test, not a dry run. It verifies that the existing file-backed image remains readable, uploads `h0me-cirros-ceph-0.6.3`, creates `h0me-ceph-test-01` without a floating IP, and attaches `h0me-ceph-volume-01`. It checks the image, root disk, and volume objects in their exact RBD pools plus the disposable VM's console and tenant DHCP evidence. It then detaches/deletes the volume and deletes the VM and uploaded image, verifying absence. Cleanup runs after success and handled failures, and never targets `h0me-test-01`, the existing image, or network resources. The playbook refuses check mode; use the normal `check` and `vm-check` commands for non-mutating validation.
+
+Verified on 2026-12-23: the complete workflow finished `ok=3`, `failed=0`, including all three exact pool assertions and final cleanup. Repeat management/compute image builds reported `changed=0`. The preserved VM passed its complete health check afterward, and compute enrollment, OVN, Placement, and Ceph health remained green.
 
 ## Epic sequence
 
@@ -145,4 +157,4 @@ The full addressing and alternatives are in the [first-VM design](superpowers/sp
 | #159 | Verified image, flavors, tenant/external networking, security group, and SSH key pair | #158 |
 | #160 | VM launch and lifecycle/network acceptance | #159 |
 
-Each later ticket must preserve the controller, management addressing, and Wi-Fi recovery. No planned host may be contacted. Local storage does not provide HA, evacuation, shared disks, or live migration. The veth/NAT design supplies laboratory outbound access and floating-IP reachability through `mgmt-01`; it is not production gateway redundancy or a security-certification claim.
+Each later ticket must preserve the controller, management addressing, and Wi-Fi recovery. No planned host may be contacted. The preserved local disk provides no shared-storage behavior; Ceph replication and one compute host do not provide backup, evacuation, live migration, or HA. The veth/NAT design supplies laboratory outbound access and floating-IP reachability through `mgmt-01`; it is not production gateway redundancy or a security-certification claim.

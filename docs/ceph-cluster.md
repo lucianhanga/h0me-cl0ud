@@ -2,7 +2,7 @@
 
 ## Current verified state
 
-Verified on 2026-12-23: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, three MONs in quorum, three MGRs (one active and two standbys), nine up/in OSDs, and three RGW object gateways. The cluster has approximately 5.0 TiB of aggregate raw OSD capacity. Its 14 pools include the internal `.mgr` pool, the `h0me-ssd` and `h0me-hdd` RBD pools, and dedicated RGW data/metadata pools; all 105 PGs were active+clean after reconciliation. `cmp-01` has a validated least-privilege RBD client, but pool labels and client access do not provide production images, snapshots, backups, or OpenStack integration by themselves. The MGR `prometheus` modules supply read-only metrics to the existing monitoring stack, and the native Ceph dashboard provides a separate SSH-forwarded management interface. CephFS and the duplicate cephadm monitoring stack remain undeployed.
+Verified on 2026-12-23: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, three MONs in quorum, three MGRs (one active and two standbys), nine up/in OSDs, and three RGW object gateways. The cluster has approximately 5.0 TiB of aggregate raw OSD capacity. Its 17 pools include the internal `.mgr` pool, the `h0me-ssd` and `h0me-hdd` RBD pools, three dedicated OpenStack RBD pools, and dedicated RGW data/metadata pools; all 129 PGs were active+clean after reconciliation. `cmp-01` has a validated least-privilege RBD client, but pool labels and client access do not provide production images, snapshots, backups, or OpenStack integration by themselves. The MGR `prometheus` modules supply read-only metrics to the existing monitoring stack, and the native Ceph dashboard provides a separate SSH-forwarded management interface. CephFS and the duplicate cephadm monitoring stack remain undeployed.
 
 | Component | Current implementation |
 | --- | --- |
@@ -39,6 +39,9 @@ The USB enclosures can report SSDs as rotational. The OSD playbook verifies and 
 | --- | --- | ---: | --- | --- | --- |
 | `h0me-ssd` | `default~ssd`, host failure domain, only SSD-class OSDs | 8 | 2/1 | Off | `rbd` |
 | `h0me-hdd` | `default~hdd`, host failure domain, only HDD-class OSDs | 8 | 2/1 | Off | `rbd` |
+| `h0me-openstack-images` | `default~ssd`, host failure domain, only SSD-class OSDs | 8 | 2/1 | Off | `rbd` |
+| `h0me-openstack-volumes` | `default~ssd`, host failure domain, only SSD-class OSDs | 8 | 2/1 | Off | `rbd` |
+| `h0me-openstack-vms` | `default~ssd`, host failure domain, only SSD-class OSDs | 8 | 2/1 | Off | `rbd` |
 
 Ceph reported maximum available capacities of 664 GiB for `h0me-ssd` and 1.7 TiB for `h0me-hdd`; these are more useful for planning than the aggregate raw figure.
 
@@ -75,6 +78,24 @@ Setup delegates only CephX administration to `ceph-01`. It preserves the key whe
 `accept-rbd` is separate because it mutates a disposable image. Each run creates a unique 16 MiB format-2 image with only `layering`, maps it through NBD, resolves the exact device from the mapping inventory, writes and reads 1 MiB, and compares SHA-256 checksums. Cleanup rediscovers the device, unmaps it, requires zero matching mappings, deletes only that exact image, and verifies absence. Three explicit acceptance runs passed. A failed early mapping attempt was also cleaned up through Ansible after verifying no mapping remained.
 
 Final Ceph status remained `HEALTH_OK` with nine up/in OSDs and 105 active+clean PGs. The compute check reported `ok=19`, and the existing VM passed console, DHCP, metadata, SSH, DNS, and HTTPS checks. RBD supports block devices directly, so MDS and CephFS are not required. Glance/Cinder/Nova storage integration, persistent workload backups, live migration, and availability testing remain separate work; #98 and #99 still cover recovery operations and host failure, MON quorum loss, and OSD recovery.
+
+## OpenStack RBD integration
+
+Epic #169 connects the existing Kolla-Ansible deployment to three dedicated SSD pools without changing RGW resources, global cipher policy, tenant networks, the existing image, or `h0me-test-01`. All three pools use host failure domains, eight PGs, size 2/min-size 1, autoscaler off, and application `rbd`.
+
+| OpenStack service | Pool | Identity and exact OSD scope |
+| --- | --- | --- |
+| Glance | `h0me-openstack-images` | `client.glance`: `profile rbd pool=h0me-openstack-images` |
+| Cinder | `h0me-openstack-volumes` | `client.cinder`: `profile rbd pool=h0me-openstack-volumes` |
+| Nova | `h0me-openstack-vms`, plus Cinder attachment | `client.nova`: `profile rbd pool=h0me-openstack-vms`, `profile rbd pool=h0me-openstack-volumes` |
+
+Each identity has `mon 'profile rbd'` and an `aes256k` key, with no wildcard, RGW, MDS, or manager-administration capability. The `openstack_ceph` role preserves keys when capabilities already match, reconciles drift, and writes protected custom configuration under `~/private/h0me-cl0ud/openstack/config/`. The management host reaches Ceph over VLAN 30 at `192.168.30.11/24`.
+
+The stock Squid clients cannot authenticate to this cluster. Ansible therefore builds only Glance/Cinder images on mgmt-01 and Nova compute/libvirt images on cmp-01 from pinned official digests with exact Tentacle `20.2.5` packages. Other OpenStack images retain their standard tag. The custom libvirt image remains `USER root`, matching the stock startup contract. Glance file storage stays enabled for the existing image; Ceph is the default for new uploads. Cinder backup is disabled, and existing local Nova disks are not migrated.
+
+After controller and compute convergence, use `./h0me-openstack ceph-accept` from `ansible/` for the explicit disposable lifecycle test described in [OpenStack compute and first VM](openstack-compute.md#disposable-ceph-acceptance). Use `./h0me-openstack vm-check` and `./h0me-ceph status` for non-mutating health checks. Do not disable the RBD backends while retained non-disposable Ceph-backed resources exist; migrate or delete those resources explicitly first.
+
+On 2026-12-23, that acceptance completed `ok=3`, `failed=0`: Glance, Nova, and Cinder objects appeared in their exact pools, the disposable VM passed console/DHCP, and the image/VM/volume were all removed. The existing image remained readable, `h0me-test-01` passed its complete health check, and the cluster remained `HEALTH_OK` with 17 pools and 129 active+clean PGs.
 
 ## S3-compatible object storage
 
@@ -288,6 +309,7 @@ Do not change pool size/min-size, failure domain, or PG policy to hide a hardwar
 - `/etc/ceph/cephadm.id_ed25519.pub`: public key; ceph-01's public key is authorized for ceph-02 and ceph-03 through delegated Ansible reads.
 - `/etc/ceph/ceph.conf`: non-secret client configuration; treat its cluster identity as private operational metadata.
 - `/etc/ceph/ceph.client.cmp-01.keyring`: root-only mode-0600 scoped RBD credential on `cmp-01`, restricted to `h0me-ssd` and `h0me-hdd` with an `aes256k` key.
+- `~/private/h0me-cl0ud/openstack/config/{glance,cinder,nova}/`: mode-0600 service CephX keyrings and normalized non-secret Ceph configuration used by Kolla; no private key material is stored in Git.
 - `~/private/h0me-cl0ud/credentials/ceph-dashboard-admin-password`: initial native-dashboard admin password on the operator laptop, in a mode-0700 directory with file mode 0600.
 - `/etc/ceph/ceph-dashboard-admin-password`: root-only mode-0600 initial-password input on ceph-01; the dashboard private key remains inside Ceph's protected configuration.
 - `~/private/h0me-cl0ud/credentials/ceph-rgw-tls.key`: RGW TLS private key, generated once locally with mode 0600 and never printed.
@@ -311,7 +333,7 @@ For a future host:
 
 Three MONs and three MGRs now span the current Ceph hosts, and the supervised MGR failover above verified manager switching and alternate-host dashboard access. RGW placement is likewise an explicit three-host list; adding a storage host does not add an RGW or change object quotas until separately reviewed. Deliberate MON quorum loss, host failure, and OSD recovery remain untested. Host failure domains and the three-host control plane do not remove shared USB dependencies or prove application availability; the workload pools retain size 2/min-size 1. Review any pool-policy migration separately with health gates and approved failure tests. Do not claim availability from logical host labels alone.
 
-RBD client integration (#96) is validated on `cmp-01` through the scoped NBD workflow above; OpenStack storage integration is separate. Complete backup/recovery operations (#98) and the remaining failure tests (#99) remain unfinished. Ceph observability (#97) supplies metrics, dashboards, and alerts but does not complete those workstreams. Pool labels, placement probes, and client I/O do not provide recovery evidence.
+RBD client integration (#96) is validated on `cmp-01` through the scoped NBD workflow above, and epic #169 supplies the separate OpenStack service integration. Complete backup/recovery operations (#98) and the remaining failure tests (#99) remain unfinished. Ceph observability (#97) supplies metrics, dashboards, and alerts but does not complete those workstreams. Pool labels, placement probes, and client I/O do not provide recovery evidence.
 
 ## Lifecycle and recovery boundaries
 
