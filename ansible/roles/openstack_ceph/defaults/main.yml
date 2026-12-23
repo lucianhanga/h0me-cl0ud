@@ -62,4 +62,4 @@ openstack_ceph_image_definitions:
     user: nova
   nova-libvirt:
     base: quay.io/openstack.kolla/nova-libvirt@sha256:94dc743b178a5a77c0aaefe1b95eff9ccc35b48ba0eed1963bf0c9a5a42a676a
-    user: nova
+    user: root

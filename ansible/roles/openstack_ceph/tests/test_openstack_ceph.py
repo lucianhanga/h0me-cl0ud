@@ -110,9 +110,11 @@ class OpenstackCephImageTest(unittest.TestCase):
             "mgmt-01": ["glance-api", "cinder-api", "cinder-scheduler", "cinder-volume"],
             "cmp-01": ["nova-compute", "nova-libvirt"],
         })
+        self.assertEqual(defaults["openstack_ceph_image_definitions"]["nova-libvirt"]["user"], "root")
+        self.assertEqual(defaults["openstack_ceph_image_definitions"]["nova-compute"]["user"], "nova")
         for name, definition in defaults["openstack_ceph_image_definitions"].items():
             self.assertRegex(definition["base"], rf"^quay.io/openstack.kolla/{name}@sha256:[0-9a-f]{{64}}$")
-            self.assertIn(definition["user"], ["glance", "cinder", "nova"])
+            self.assertIn(definition["user"], ["glance", "cinder", "nova", "root"])
 
         dockerfile = (ROOT / "openstack/images/ceph-client.Dockerfile").read_text()
         for required in ["ARG BASE_IMAGE", "ARG SERVICE_USER", "debian-20.2.5", "20.2.5-1noble", "sha256sum", "ceph-common", "librados2", "librbd1", "python3-rados", "python3-rbd"]:
@@ -125,8 +127,9 @@ class OpenstackCephImageTest(unittest.TestCase):
 
     def test_service_specific_tags_and_backends(self):
         globals_yaml = yaml.safe_load((ROOT / "openstack/globals.yml").read_text())
-        for name in ["glance_tag", "cinder_tag", "nova_tag"]:
+        for name in ["glance_tag", "cinder_tag", "nova_compute_tag", "nova_libvirt_tag"]:
             self.assertEqual(globals_yaml[name], "2025.2-h0me-ceph-20.2.5")
+        self.assertNotIn("nova_tag", globals_yaml)
         self.assertEqual(globals_yaml["glance_backend_file"], "yes")
         self.assertEqual(globals_yaml["glance_backend_ceph"], "yes")
         self.assertEqual(globals_yaml["cinder_backend_ceph"], "yes")

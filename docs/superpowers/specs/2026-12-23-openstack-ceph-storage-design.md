@@ -53,7 +53,9 @@ The stock Glance and Nova images contain Ceph Squid 19.2.3 libraries, which cann
 - `glance-api`, `cinder-api`, `cinder-scheduler`, and `cinder-volume` on `mgmt-01`;
 - `nova-compute` and `nova-libvirt` on `cmp-01`.
 
-Use the service-specific tag `2025.2-h0me-ceph-20.2.5` through `glance_tag`, `cinder_tag`, and `nova_tag`. Other OpenStack images retain their existing tags and are not rebuilt. Docker builds are local, reproducible from versioned Dockerfiles, and require no registry or unreviewed `openstack_tag` change. Validate the client versions inside the built images before Kolla deployment.
+Preserve each stock image's runtime user: `nova-compute` uses `nova`, while `nova-libvirt` must remain `root` for its startup permission and hypervisor operations.
+
+Use the service-specific tag `2025.2-h0me-ceph-20.2.5` through `glance_tag`, `cinder_tag`, `nova_compute_tag`, and `nova_libvirt_tag`. Other OpenStack images retain their existing tags and are not rebuilt; `nova_tag` remains at the standard release because it also selects unmodified API, scheduler, conductor, console, and SSH images. Docker builds are local, reproducible from versioned Dockerfiles, and require no registry or unreviewed `openstack_tag` change. Validate the client versions inside the built images before Kolla deployment.
 
 ## Kolla configuration
 
@@ -72,7 +74,8 @@ ceph_nova_pool_name: "h0me-openstack-vms"
 ceph_nova_user: "nova"
 glance_tag: "2025.2-h0me-ceph-20.2.5"
 cinder_tag: "2025.2-h0me-ceph-20.2.5"
-nova_tag: "2025.2-h0me-ceph-20.2.5"
+nova_compute_tag: "2025.2-h0me-ceph-20.2.5"
+nova_libvirt_tag: "2025.2-h0me-ceph-20.2.5"
 ```
 
 Glance file storage remains enabled for the existing image, while Kolla selects Ceph as the default for new uploads. Cinder backup is explicitly disabled to avoid a separate backup-pool/identity requirement.

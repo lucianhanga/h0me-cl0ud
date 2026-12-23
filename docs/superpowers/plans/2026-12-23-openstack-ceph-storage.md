@@ -15,7 +15,7 @@
 - Every mutation and apply step uses Ansible; direct access is read-only diagnostics only.
 - Target only `mgmt-01`, `cmp-01`, `ceph-01`, and `sw-01`; never contact planned hosts.
 - Preserve existing RGW resources, pool policies, tenant/external networks, the existing Glance image, and `h0me-test-01`.
-- Use `aes256k`, exact pool-scoped capabilities, `20.2.5-1noble` clients, and `2025.2-h0me-ceph-20.2.5` service-specific image tags.
+- Use `aes256k`, exact pool-scoped capabilities, `20.2.5-1noble` clients, and the `2025.2-h0me-ceph-20.2.5` Glance/Cinder/Nova-compute/Nova-libvirt image tags without retagging other Nova services.
 - Keep credentials outside Git and use `no_log` for secret-bearing tasks.
 - No global cipher change, Cinder backup, live migration, HA, backup, or failure-tolerance claim.
 - Acceptance uses only exact disposable names and cleans them up before backend changes or PR completion.
@@ -143,11 +143,11 @@ Expected: all pass and only current hosts are selected.
 
 **Interfaces:**
 - Consumes: the role from Task 3 and pinned official base-image digests.
-- Produces: local `2025.2-h0me-ceph-20.2.5` images for Glance/Cinder on mgmt-01 and Nova on cmp-01, plus service-specific tag settings.
+- Produces: local `2025.2-h0me-ceph-20.2.5` images for Glance/Cinder on mgmt-01 and Nova compute/libvirt on cmp-01, plus image-specific tag settings.
 
 - [ ] **Step 1: Add failing image-build tests**
 
-Require exact base digests, package versions, service/user mapping, checksum validation, no registry/global-tag change, and version checks inside built images.
+Require exact base digests, package versions, service/user mapping (`nova-libvirt` stays root), checksum validation, no registry/global-tag change, and version checks inside built images.
 
 - [ ] **Step 2: Run tests and verify RED**
 
@@ -180,7 +180,7 @@ Expected: exact custom tags and Tentacle clients with no stock-client fallback.
 
 - [ ] **Step 1: Add failing Kolla configuration tests**
 
-Require `glance_backend_file: "yes"` and all three RBD backends, `enable_cinder_backup: "no"`, exact pools, `ceph_nova_user: "nova"`, and the three service-specific tags.
+Require `glance_backend_file: "yes"` and all three RBD backends, `enable_cinder_backup: "no"`, exact pools, `ceph_nova_user: "nova"`, the Glance/Cinder tags, and only the `nova_compute_tag`/`nova_libvirt_tag` overrides.
 
 - [ ] **Step 2: Run tests and verify RED**
 
