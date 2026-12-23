@@ -13,6 +13,7 @@ def usage
       apply-object-storage      Apply the reviewed object-storage scope on ceph-01
       apply-rbd-client          Configure least-privilege RBD access on cmp-01
       check-rbd                 Check the cmp-01 RBD client without changes
+      accept-rbd                Create, test, unmap, and delete a disposable RBD image
 
     Set H0ME_CLOUD_SSH_PRIVATE_KEY in ansible/.env to override the default key path.
     Set H0ME_CLOUD_PRIVATE_ROOT to override the persistent private archive path.
@@ -40,7 +41,7 @@ if action.nil? || %w[help --help -h].include?(action)
   usage
   exit action.nil? ? 1 : 0
 end
-abort "Unknown action: #{action}" unless %w[status pools disks object-tunnel apply-object-storage apply-rbd-client check-rbd].include?(action)
+abort "Unknown action: #{action}" unless %w[status pools disks object-tunnel apply-object-storage apply-rbd-client check-rbd accept-rbd].include?(action)
 
 hostname = case action
            when "object-tunnel"
@@ -70,6 +71,9 @@ if action == "apply-rbd-client"
 end
 if action == "check-rbd"
   exec "ansible-playbook", "playbooks/ceph-rbd-client.yml", "--limit", "cmp-01", "--private-key", key_path, "--check"
+end
+if action == "accept-rbd"
+  exec "ansible-playbook", "playbooks/ceph-rbd-acceptance.yml", "--limit", "cmp-01", "--private-key", key_path
 end
 if action == "disks"
   exec "ansible-playbook", "playbooks/ceph-disk-audit.yml", "--limit", hostname, "--private-key", key_path

@@ -74,6 +74,16 @@ class RbdStateValidatorTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validator.mapped_device(devices, "h0me-ssd", "disposable-image")
 
+    def test_absent_device_check_distinguishes_zero_from_any_mapping(self):
+        validator = self.load_validator()
+        matching = {"pool": "h0me-ssd", "image": "disposable-image", "device": "/dev/rbd7"}
+        other = {"pool": "h0me-ssd", "image": "existing-vm", "device": "/dev/rbd0"}
+        validator.require_no_device([other], "h0me-ssd", "disposable-image")
+        for devices in [[matching], [matching, matching]]:
+            with self.subTest(devices=devices):
+                with self.assertRaises(ValueError):
+                    validator.require_no_device(devices, "h0me-ssd", "disposable-image")
+
 
 class RbdClientConfigurationTest(unittest.TestCase):
     def test_playbook_targets_only_cmp01_and_delegates_auth_to_ceph01(self):
@@ -122,6 +132,31 @@ class RbdClientConfigurationTest(unittest.TestCase):
 
         host = yaml.safe_load((ANSIBLE / "inventory/host_vars/cmp-01.yml").read_text())
         self.assertTrue(host["ceph_rbd_client_enabled"])
+
+
+class RbdAcceptanceSafetyTest(unittest.TestCase):
+    def test_acceptance_guards_raw_io_and_verifies_cleanup(self):
+        path = ANSIBLE / "playbooks/ceph-rbd-acceptance.yml"
+        self.assertTrue(path.exists(), f"missing {path}")
+        text = path.read_text()
+        self.assertEqual(text.count("lookup('ansible.builtin.uuid')"), 1)
+        self.assertIn("h0me-rbd-acceptance-cmp-01-", text)
+        self.assertIn("16M", text)
+        self.assertEqual(text.count("--image-feature"), 1)
+        self.assertIn("layering", text)
+        self.assertLess(text.index("ceph_rbd_acceptance_validator }} device"), text.index("dd if="))
+        self.assertIn("bs=1M", text)
+        self.assertIn("count=1", text)
+        self.assertIn("conv=fsync", text)
+        self.assertIn("checksum", text)
+        self.assertIn("always:", text)
+        self.assertGreaterEqual(text.count("device list"), 3)
+        self.assertIn("ceph_rbd_acceptance_validator }} absent", text)
+        self.assertLess(text.index("always:"), text.index("ceph_rbd_acceptance_validator }} absent"))
+        self.assertLess(text.index("ceph_rbd_acceptance_validator }} absent"), text.index("- rm"))
+        self.assertIn("ceph_rbd_acceptance_final_image.rc != 0", text)
+        for forbidden in ["mkfs", "--force", "/dev/rbd0", "openstack", "reboot", "shutdown"]:
+            self.assertNotIn(forbidden, text)
 
 
 if __name__ == "__main__":

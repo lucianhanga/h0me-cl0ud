@@ -1,0 +1,208 @@
+---
+- name: Validate disposable RBD image I/O on cmp-01
+  hosts: compute:&current
+  remote_user: cloudadmin
+  become: true
+  gather_facts: false
+  serial: 1
+  vars:
+    ceph_rbd_acceptance_pool: h0me-ssd
+    ceph_rbd_acceptance_user: cmp-01
+    ceph_rbd_acceptance_keyring: /etc/ceph/ceph.client.cmp-01.keyring
+    ceph_rbd_acceptance_validator: "{{ playbook_dir }}/roles/ceph_rbd_client/files/validate_rbd_state.py"
+  pre_tasks:
+    - name: Require exactly the reviewed cmp-01 client
+      ansible.builtin.assert:
+        that:
+          - "ansible_play_hosts | length == 1"
+          - 'inventory_hostname == "cmp-01"'
+          - "ceph_rbd_client_enabled | bool"
+        fail_msg: "RBD acceptance is reviewed only for cmp-01."
+
+    - name: Generate one unique disposable image name
+      ansible.builtin.set_fact:
+        ceph_rbd_acceptance_image: "h0me-rbd-acceptance-cmp-01-{{ lookup('ansible.builtin.uuid') }}"
+
+    - name: Set the disposable image specification
+      ansible.builtin.set_fact:
+        ceph_rbd_acceptance_image_spec: "{{ ceph_rbd_acceptance_pool }}/{{ ceph_rbd_acceptance_image }}"
+
+    - name: Check the protected client configuration
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/ceph/ceph.conf
+        - "{{ ceph_rbd_acceptance_keyring }}"
+      register: ceph_rbd_acceptance_client_files
+
+    - name: Require the configured RBD client
+      ansible.builtin.assert:
+        that:
+          - "ceph_rbd_acceptance_client_files.results | selectattr('stat.exists') | list | length == 2"
+
+    - name: Verify CephX health before acceptance
+      ansible.builtin.command: "ceph --name client.cmp-01 --keyring {{ ceph_rbd_acceptance_keyring }} health"
+      changed_when: false
+
+    - name: Check that the unique disposable image is absent
+      ansible.builtin.command: "rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }} info {{ ceph_rbd_acceptance_image_spec }}"
+      register: ceph_rbd_acceptance_initial_image
+      changed_when: false
+      failed_when: false
+
+    - name: Refuse to reuse an existing image
+      ansible.builtin.assert:
+        that:
+          - "ceph_rbd_acceptance_initial_image.rc != 0"
+        fail_msg: "The unique acceptance image must not already exist."
+
+  tasks:
+    - name: Exercise and clean up one disposable RBD image
+      block:
+        - name: Create the disposable RBD image
+          ansible.builtin.command: >-
+            rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }}
+            create {{ ceph_rbd_acceptance_image_spec }} --size 16M --image-format 2 --image-feature layering
+          changed_when: true
+
+        - name: Map the disposable RBD image
+          ansible.builtin.command: >-
+            rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }}
+            device map {{ ceph_rbd_acceptance_image_spec }} -o udev
+          changed_when: true
+
+        - name: Read the mapped RBD device inventory
+          ansible.builtin.command: "rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }} device list --format json"
+          register: ceph_rbd_acceptance_devices
+          changed_when: false
+
+        - name: Resolve the exact disposable block device
+          ansible.builtin.command:
+            cmd: "{{ ceph_rbd_acceptance_validator }} device {{ ceph_rbd_acceptance_pool }} {{ ceph_rbd_acceptance_image }}"
+            stdin: "{{ ceph_rbd_acceptance_devices.stdout }}"
+            stdin_add_newline: false
+          delegate_to: localhost
+          become: false
+          register: ceph_rbd_acceptance_device
+          changed_when: false
+
+        - name: Create a disposable I/O source file
+          ansible.builtin.tempfile:
+            state: file
+            prefix: h0me-rbd-source-
+          register: ceph_rbd_acceptance_source
+
+        - name: Fill the source with one MiB of disposable data
+          ansible.builtin.command: "dd if=/dev/urandom of={{ ceph_rbd_acceptance_source.path }} bs=1M count=1"
+          changed_when: true
+
+        - name: Write one MiB to the validated disposable device
+          ansible.builtin.command: "dd if={{ ceph_rbd_acceptance_source.path }} of={{ ceph_rbd_acceptance_device.stdout }} bs=1M count=1 conv=fsync"
+          changed_when: true
+
+        - name: Create a disposable I/O readback file
+          ansible.builtin.tempfile:
+            state: file
+            prefix: h0me-rbd-readback-
+          register: ceph_rbd_acceptance_readback
+
+        - name: Read one MiB from the validated disposable device
+          ansible.builtin.command: "dd if={{ ceph_rbd_acceptance_device.stdout }} of={{ ceph_rbd_acceptance_readback.path }} bs=1M count=1"
+          changed_when: true
+
+        - name: Compare source and readback checksums
+          ansible.builtin.stat:
+            path: "{{ item }}"
+            checksum_algorithm: sha256
+          loop:
+            - "{{ ceph_rbd_acceptance_source.path }}"
+            - "{{ ceph_rbd_acceptance_readback.path }}"
+          register: ceph_rbd_acceptance_checksums
+
+        - name: Require identical disposable I/O contents
+          ansible.builtin.assert:
+            that:
+              - "ceph_rbd_acceptance_checksums.results[0].stat.checksum == ceph_rbd_acceptance_checksums.results[1].stat.checksum"
+
+        - name: Remove temporary I/O files
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - "{{ ceph_rbd_acceptance_source.path }}"
+            - "{{ ceph_rbd_acceptance_readback.path }}"
+
+      always:
+        - name: Rediscover mappings before cleanup
+          ansible.builtin.command: "rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }} device list --format json"
+          register: ceph_rbd_acceptance_cleanup_devices
+          changed_when: false
+          failed_when: false
+
+        - name: Resolve any mapped disposable device during cleanup
+          when: ceph_rbd_acceptance_cleanup_devices.rc == 0
+          ansible.builtin.command:
+            cmd: "{{ ceph_rbd_acceptance_validator }} device {{ ceph_rbd_acceptance_pool }} {{ ceph_rbd_acceptance_image }}"
+            stdin: "{{ ceph_rbd_acceptance_cleanup_devices.stdout }}"
+            stdin_add_newline: false
+          delegate_to: localhost
+          become: false
+          register: ceph_rbd_acceptance_cleanup_mapping
+          changed_when: false
+          failed_when: false
+
+        - name: Unmap the exact disposable device
+          when: "ceph_rbd_acceptance_cleanup_mapping.rc | default(1) == 0 and ceph_rbd_acceptance_cleanup_mapping.stdout | default('') | length > 0"
+          ansible.builtin.command: >-
+            rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }}
+            device unmap {{ ceph_rbd_acceptance_cleanup_mapping.stdout }} -o udev
+          changed_when: true
+
+        - name: Read remaining mappings before image deletion
+          ansible.builtin.command: "rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }} device list --format json"
+          register: ceph_rbd_acceptance_remaining_devices
+          changed_when: false
+          failed_when: false
+
+        - name: Require zero matching mappings before deletion
+          ansible.builtin.command:
+            cmd: "{{ ceph_rbd_acceptance_validator }} absent {{ ceph_rbd_acceptance_pool }} {{ ceph_rbd_acceptance_image }}"
+            stdin: "{{ ceph_rbd_acceptance_remaining_devices.stdout }}"
+            stdin_add_newline: false
+          delegate_to: localhost
+          become: false
+          changed_when: false
+
+        - name: Check whether the disposable image exists
+          ansible.builtin.command: >-
+            rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }}
+            info {{ ceph_rbd_acceptance_image_spec }}
+          register: ceph_rbd_acceptance_cleanup_image
+          changed_when: false
+          failed_when: false
+
+        - name: Delete only the exact disposable image
+          when: ceph_rbd_acceptance_cleanup_image.rc == 0
+          ansible.builtin.command:
+            argv:
+              - rbd
+              - --id
+              - "{{ ceph_rbd_acceptance_user }}"
+              - --keyring
+              - "{{ ceph_rbd_acceptance_keyring }}"
+              - rm
+              - "{{ ceph_rbd_acceptance_image_spec }}"
+          changed_when: true
+
+        - name: Verify final disposable image absence
+          ansible.builtin.command: >-
+            rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }}
+            info {{ ceph_rbd_acceptance_image_spec }}
+          register: ceph_rbd_acceptance_final_image
+          changed_when: false
+          failed_when: false
+
+        - name: Require final disposable image absence
+          ansible.builtin.assert:
+            that:
+              - "ceph_rbd_acceptance_final_image.rc != 0"

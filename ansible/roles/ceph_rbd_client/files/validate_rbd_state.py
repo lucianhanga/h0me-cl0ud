@@ -25,19 +25,28 @@ def validate_auth(document):
         raise ValueError("OSD capabilities do not match the approved pools")
 
 
-def mapped_device(document, pool, image):
+def matching_devices(document, pool, image):
     if not isinstance(document, list):
         raise ValueError("RBD device inventory must be a list")
-    matches = [
+    return [
         entry for entry in document
         if entry.get("pool") == pool and entry.get("image") == image
     ]
+
+
+def mapped_device(document, pool, image):
+    matches = matching_devices(document, pool, image)
     if len(matches) != 1:
         raise ValueError("Expected exactly one matching RBD device")
     device = matches[0].get("device")
     if not isinstance(device, str) or not device.startswith("/dev/rbd"):
         raise ValueError("The matching RBD device path is invalid")
     return device
+
+
+def require_no_device(document, pool, image):
+    if matching_devices(document, pool, image):
+        raise ValueError("A matching RBD device is still mapped")
 
 
 def main():
@@ -48,7 +57,11 @@ def main():
     if len(sys.argv) == 4 and sys.argv[1] == "device":
         print(mapped_device(json.load(sys.stdin), sys.argv[2], sys.argv[3]))
         return
-    raise ValueError("Usage: validate_rbd_state.py auth | device POOL IMAGE")
+    if len(sys.argv) == 4 and sys.argv[1] == "absent":
+        require_no_device(json.load(sys.stdin), sys.argv[2], sys.argv[3])
+        print("No matching RBD device is mapped")
+        return
+    raise ValueError("Usage: validate_rbd_state.py auth | device POOL IMAGE | absent POOL IMAGE")
 
 
 if __name__ == "__main__":
