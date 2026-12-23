@@ -21,8 +21,29 @@ def validate_auth(document):
         raise ValueError("CephX capabilities must contain only mon and osd")
     if caps["mon"] != "profile rbd":
         raise ValueError("The monitor capability is not the RBD profile")
-    if not isinstance(caps["osd"], list) or sorted(caps["osd"]) != EXPECTED_OSD_CAPS:
+    if isinstance(caps["osd"], str):
+        osd_caps = [capability.strip() for capability in caps["osd"].split(",")]
+    elif isinstance(caps["osd"], list):
+        osd_caps = caps["osd"]
+    else:
+        raise ValueError("OSD capabilities have an invalid format")
+    if sorted(osd_caps) != EXPECTED_OSD_CAPS:
         raise ValueError("OSD capabilities do not match the approved pools")
+
+
+def key_type(document):
+    secrets = document.get("data", {}).get("secrets", [])
+    matches = [
+        secret for secret in secrets
+        if secret.get("entity", {}).get("type_str") == "client"
+        and secret["entity"].get("id") == "cmp-01"
+    ]
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one cmp-01 key record")
+    key_type = matches[0].get("auth", {}).get("key", {}).get("type_str")
+    if key_type not in {"aes", "aes256k"}:
+        raise ValueError("Unknown cmp-01 key type")
+    return key_type
 
 
 def matching_devices(document, pool, image):
@@ -39,7 +60,7 @@ def mapped_device(document, pool, image):
     if len(matches) != 1:
         raise ValueError("Expected exactly one matching RBD device")
     device = matches[0].get("device")
-    if not isinstance(device, str) or not device.startswith("/dev/rbd"):
+    if not isinstance(device, str) or not device.startswith(("/dev/rbd", "/dev/nbd")):
         raise ValueError("The matching RBD device path is invalid")
     return device
 
@@ -54,6 +75,9 @@ def main():
         validate_auth(json.load(sys.stdin))
         print("CephX capabilities match the approved RBD scope")
         return
+    if len(sys.argv) == 2 and sys.argv[1] == "key-type":
+        print(key_type(json.load(sys.stdin)))
+        return
     if len(sys.argv) == 4 and sys.argv[1] == "device":
         print(mapped_device(json.load(sys.stdin), sys.argv[2], sys.argv[3]))
         return
@@ -61,7 +85,7 @@ def main():
         require_no_device(json.load(sys.stdin), sys.argv[2], sys.argv[3])
         print("No matching RBD device is mapped")
         return
-    raise ValueError("Usage: validate_rbd_state.py auth | device POOL IMAGE | absent POOL IMAGE")
+    raise ValueError("Usage: validate_rbd_state.py auth | key-type | device POOL IMAGE | absent POOL IMAGE")
 
 
 if __name__ == "__main__":

@@ -34,6 +34,9 @@ class RbdStateValidatorTest(unittest.TestCase):
     def test_auth_accepts_only_the_scoped_cmp01_identity(self):
         validator = self.load_validator()
         validator.validate_auth(self.auth_document())
+        combined = self.auth_document()
+        combined[0]["caps"]["osd"] = "profile rbd pool=h0me-hdd, profile rbd pool=h0me-ssd"
+        validator.validate_auth(combined)
 
         cases = []
         wrong_entity = self.auth_document()
@@ -68,11 +71,28 @@ class RbdStateValidatorTest(unittest.TestCase):
         matching = {"pool": "h0me-ssd", "image": "disposable-image", "device": "/dev/rbd7"}
         other = {"pool": "h0me-ssd", "image": "existing-vm", "device": "/dev/rbd0"}
         self.assertEqual(validator.mapped_device([other, matching], "h0me-ssd", "disposable-image"), "/dev/rbd7")
+        matching_nbd = {"pool": "h0me-ssd", "image": "disposable-nbd", "device": "/dev/nbd2"}
+        self.assertEqual(validator.mapped_device([matching_nbd], "h0me-ssd", "disposable-nbd"), "/dev/nbd2")
 
         for devices in [[], [other], [matching, matching]]:
             with self.subTest(devices=devices):
                 with self.assertRaises(ValueError):
                     validator.mapped_device(devices, "h0me-ssd", "disposable-image")
+
+    def test_key_type_reads_only_the_cmp01_entity(self):
+        validator = self.load_validator()
+        document = {
+            "data": {
+                "secrets": [
+                    {"entity": {"type_str": "client", "id": "admin"}, "auth": {"key": {"type_str": "aes256k"}}},
+                    {"entity": {"type_str": "client", "id": "cmp-01"}, "auth": {"key": {"type_str": "aes256k"}}},
+                ]
+            }
+        }
+        self.assertEqual(validator.key_type(document), "aes256k")
+        document["data"]["secrets"][1]["entity"]["id"] = "other"
+        with self.assertRaises(ValueError):
+            validator.key_type(document)
 
     def test_absent_device_check_distinguishes_zero_from_any_mapping(self):
         validator = self.load_validator()
@@ -107,6 +127,42 @@ class RbdClientConfigurationTest(unittest.TestCase):
         self.assertIn("profile rbd pool=h0me-hdd", tasks)
         self.assertIn("profile rbd", tasks)
 
+    def test_read_only_commands_still_execute_during_check_mode(self):
+        tasks_path = ANSIBLE / "roles/ceph_rbd_client/tasks/main.yml"
+        tasks = yaml.safe_load(tasks_path.read_text())
+        read_only = [
+            task for task in tasks
+            if task.get("changed_when") is False
+            and ("ansible.builtin.command" in task or "ansible.builtin.slurp" in task)
+        ]
+        self.assertGreaterEqual(len(read_only), 10)
+        for task in read_only:
+            self.assertIs(task.get("check_mode"), False, task["name"])
+
+        final_auth = next(task for task in tasks if task["name"] == "Read the final CephX identity")
+        self.assertIn("not ansible_check_mode", final_auth["failed_when"])
+
+    def test_local_validators_disable_privilege_escalation(self):
+        paths = [
+            ANSIBLE / "roles/ceph_rbd_client/tasks/main.yml",
+            ANSIBLE / "playbooks/ceph-rbd-acceptance.yml",
+        ]
+
+        def walk(tasks):
+            for task in tasks:
+                yield task
+                for section in ["block", "always", "rescue"]:
+                    yield from walk(task.get(section, []))
+
+        for path in paths:
+            document = yaml.safe_load(path.read_text())
+            tasks = walk(document if path.name == "main.yml" else document[0]["tasks"])
+            delegated = [task for task in tasks if task.get("delegate_to") == "localhost"]
+            self.assertGreaterEqual(len(delegated), 2, str(path))
+            for task in delegated:
+                self.assertIs(task.get("become"), False, task["name"])
+                self.assertIs(task.get("vars", {}).get("ansible_become"), False, task["name"])
+
     def test_client_secrets_and_mutation_boundaries_are_explicit(self):
         tasks_path = ANSIBLE / "roles/ceph_rbd_client/tasks/main.yml"
         self.assertTrue(tasks_path.exists())
@@ -114,6 +170,7 @@ class RbdClientConfigurationTest(unittest.TestCase):
         keyring = next(task for task in tasks if task["name"] == "Install the protected cmp-01 keyring")
         self.assertTrue(keyring.get("no_log"))
         self.assertEqual(keyring["ansible.builtin.copy"]["mode"], "0600")
+        self.assertTrue(keyring["ansible.builtin.copy"]["content"].endswith("\n"))
 
         auth_tasks = [task for task in tasks if "CephX" in task["name"]]
         self.assertGreaterEqual(len(auth_tasks), 4)
@@ -122,8 +179,14 @@ class RbdClientConfigurationTest(unittest.TestCase):
 
         text = tasks_path.read_text()
         self.assertIn("ceph-common", text)
+        self.assertIn("rbd-nbd", text)
+        self.assertIn("debian-20.2.5", text)
+        self.assertIn("checksum: \"sha256:46207b03a3645e7d6f83790dc6c0fddb6bd08fd5a21843845cb1f294d96d8c3e\"", text)
+        self.assertIn("--key-type", text)
+        self.assertIn("aes256k", text)
+        self.assertNotIn("- rotate", text)
         self.assertIn("ls h0me-rgw-buckets-hot", text)
-        self.assertIn("permission denied", text.lower())
+        self.assertIn("operation not permitted", text.lower())
         for forbidden in [
             "ceph osd pool set", "ceph osd pool create", "ceph orch apply", "openstack",
             "routeros", "shutdown", "reboot", "mkfs", "rbd rm", "rbd device map",
@@ -139,9 +202,12 @@ class RbdAcceptanceSafetyTest(unittest.TestCase):
         path = ANSIBLE / "playbooks/ceph-rbd-acceptance.yml"
         self.assertTrue(path.exists(), f"missing {path}")
         text = path.read_text()
-        self.assertEqual(text.count("lookup('ansible.builtin.uuid')"), 1)
+        self.assertEqual(text.count("lookup('ansible.builtin.pipe', 'uuidgen')"), 1)
         self.assertIn("h0me-rbd-acceptance-cmp-01-", text)
         self.assertIn("16M", text)
+        self.assertGreaterEqual(text.count("-t nbd"), 5)
+        self.assertNotIn("-o udev", text)
+        self.assertIn("playbook_dir }}/../roles/ceph_rbd_client/files/validate_rbd_state.py", text)
         self.assertEqual(text.count("--image-feature"), 1)
         self.assertIn("layering", text)
         self.assertLess(text.index("ceph_rbd_acceptance_validator }} device"), text.index("dd if="))
