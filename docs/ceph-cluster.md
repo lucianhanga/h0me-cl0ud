@@ -2,7 +2,7 @@
 
 ## Current verified state
 
-Verified on 2026-12-19: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, three MONs in quorum, three MGRs (one active and two standbys), nine up/in OSDs, and three RGW object gateways. The cluster has approximately 5.0 TiB of aggregate raw OSD capacity. Its 14 pools include the internal `.mgr` pool, the `h0me-ssd` and `h0me-hdd` RBD pools, and dedicated RGW data/metadata pools; all 105 PGs were active+clean after reconciliation. The RBD application labels do not provide an RBD client, image, snapshot, or backup by themselves. The MGR `prometheus` modules supply read-only metrics to the existing monitoring stack, and the native Ceph dashboard provides a separate SSH-forwarded management interface. CephFS and the duplicate cephadm monitoring stack remain undeployed.
+Verified on 2026-12-23: `ceph-01`, `ceph-02`, and `ceph-03` are registered in one Ceph Tentacle `20.2.5` cluster through cephadm and Podman with **HEALTH_OK**, three MONs in quorum, three MGRs (one active and two standbys), nine up/in OSDs, and three RGW object gateways. The cluster has approximately 5.0 TiB of aggregate raw OSD capacity. Its 14 pools include the internal `.mgr` pool, the `h0me-ssd` and `h0me-hdd` RBD pools, and dedicated RGW data/metadata pools; all 105 PGs were active+clean after reconciliation. `cmp-01` has a validated least-privilege RBD client, but pool labels and client access do not provide production images, snapshots, backups, or OpenStack integration by themselves. The MGR `prometheus` modules supply read-only metrics to the existing monitoring stack, and the native Ceph dashboard provides a separate SSH-forwarded management interface. CephFS and the duplicate cephadm monitoring stack remain undeployed.
 
 | Component | Current implementation |
 | --- | --- |
@@ -45,6 +45,36 @@ Ceph reported maximum available capacities of 664 GiB for `h0me-ssd` and 1.7 TiB
 Ceph's `create-replicated ... default host CLASS` command creates the class-specific shadow roots shown above. Read-only `ceph osd map` probes confirmed that `h0me-ssd` placed an object on OSDs 2 and 3, while `h0me-hdd` used OSDs 0 and 6, with replicas on different hosts. These empty-pool placement checks do not constitute workload, failure, or recovery testing.
 
 This is a constrained learning deployment. ceph-01 and ceph-02 external OSDs share ASMedia enclosures/hubs using USB 2 high-speed (480 Mb/s); ceph-03's two HDDs share a USB 3 enclosure path negotiated at 5 Gb/s. Three MONs provide quorum across the current hosts, but host failure domains do not remove shared host/USB dependencies, pool size 2/min-size 1 remains a lab choice, and Ceph replication is not a backup. OSD memory autotuning is disabled and the target remains 2 GiB per OSD; this target is not a hard memory limit or proof of compliance with hardware guidance. At the seven-OSD verification on 2026-12-16, ceph-02 reported approximately 7.5 GiB total RAM and 4 GiB swap, with 6.7 GiB available memory.
+
+## RBD compute client on cmp-01
+
+Ticket #96 validates direct block-storage access from `cmp-01` over VLAN 30. The client does not alter the existing pools or integrate Glance, Cinder, or Nova; `h0me-test-01` remains on local ephemeral storage.
+
+| Setting | Reviewed implementation |
+| --- | --- |
+| Client identity | `client.cmp-01` with an `aes256k` key |
+| Monitor capability | `profile rbd` |
+| OSD capabilities | `profile rbd pool=h0me-ssd` and `profile rbd pool=h0me-hdd`, with no RGW or wildcard pool access |
+| Client packages | `ceph-common` and `rbd-nbd` 20.2.5 from Ceph's signed `debian-20.2.5` Noble repository |
+| Configuration | `/etc/ceph/ceph.conf`, non-secret mode `0644` |
+| Keyring | `/etc/ceph/ceph.client.cmp-01.keyring`, root-only mode `0600` |
+| Network | `192.168.30.211/24` on VLAN 30; Wi-Fi recovery remains unchanged |
+
+The official Tentacle client is required because the cluster permits only `aes256k`. RBD-NBD provides user-space mapping without downgrading the cluster cipher policy, installing an unsupported legacy client, or requiring a kernel upgrade and reboot. NBD validation does not claim kernel-RBD compatibility.
+
+Apply, check, and explicitly test the client from `ansible/`:
+
+```bash
+./h0me-ceph apply-rbd-client
+./h0me-ceph check-rbd
+./h0me-ceph accept-rbd
+```
+
+Setup delegates only CephX administration to `ceph-01`. It preserves the key when capabilities already match, validates exact pool scope, installs the protected keyring with its required trailing newline, and confirms both approved pools list successfully while `h0me-rgw-buckets-hot` returns `Operation not permitted`. Repeated apply and dry-run checks both reported zero changes.
+
+`accept-rbd` is separate because it mutates a disposable image. Each run creates a unique 16 MiB format-2 image with only `layering`, maps it through NBD, resolves the exact device from the mapping inventory, writes and reads 1 MiB, and compares SHA-256 checksums. Cleanup rediscovers the device, unmaps it, requires zero matching mappings, deletes only that exact image, and verifies absence. Three explicit acceptance runs passed. A failed early mapping attempt was also cleaned up through Ansible after verifying no mapping remained.
+
+Final Ceph status remained `HEALTH_OK` with nine up/in OSDs and 105 active+clean PGs. The compute check reported `ok=19`, and the existing VM passed console, DHCP, metadata, SSH, DNS, and HTTPS checks. RBD supports block devices directly, so MDS and CephFS are not required. Glance/Cinder/Nova storage integration, persistent workload backups, live migration, and availability testing remain separate work; #98 and #99 still cover recovery operations and host failure, MON quorum loss, and OSD recovery.
 
 ## S3-compatible object storage
 
@@ -257,6 +287,7 @@ Do not change pool size/min-size, failure domain, or PG policy to hide a hardwar
 - `/etc/ceph/cephadm.id_ed25519`: root-only cephadm SSH private key on each host.
 - `/etc/ceph/cephadm.id_ed25519.pub`: public key; ceph-01's public key is authorized for ceph-02 and ceph-03 through delegated Ansible reads.
 - `/etc/ceph/ceph.conf`: non-secret client configuration; treat its cluster identity as private operational metadata.
+- `/etc/ceph/ceph.client.cmp-01.keyring`: root-only mode-0600 scoped RBD credential on `cmp-01`, restricted to `h0me-ssd` and `h0me-hdd` with an `aes256k` key.
 - `~/private/h0me-cl0ud/credentials/ceph-dashboard-admin-password`: initial native-dashboard admin password on the operator laptop, in a mode-0700 directory with file mode 0600.
 - `/etc/ceph/ceph-dashboard-admin-password`: root-only mode-0600 initial-password input on ceph-01; the dashboard private key remains inside Ceph's protected configuration.
 - `~/private/h0me-cl0ud/credentials/ceph-rgw-tls.key`: RGW TLS private key, generated once locally with mode 0600 and never printed.
@@ -280,7 +311,7 @@ For a future host:
 
 Three MONs and three MGRs now span the current Ceph hosts, and the supervised MGR failover above verified manager switching and alternate-host dashboard access. RGW placement is likewise an explicit three-host list; adding a storage host does not add an RGW or change object quotas until separately reviewed. Deliberate MON quorum loss, host failure, and OSD recovery remain untested. Host failure domains and the three-host control plane do not remove shared USB dependencies or prove application availability; the workload pools retain size 2/min-size 1. Review any pool-policy migration separately with health gates and approved failure tests. Do not claim availability from logical host labels alone.
 
-RBD client integration (#96) and complete backup/recovery operations (#98) remain unfinished. Ceph observability (#97) supplies metrics, dashboards, and alerts but does not complete those workstreams. The pool labels and placement probes do not provide clients or recovery evidence.
+RBD client integration (#96) is validated on `cmp-01` through the scoped NBD workflow above; OpenStack storage integration is separate. Complete backup/recovery operations (#98) and the remaining failure tests (#99) remain unfinished. Ceph observability (#97) supplies metrics, dashboards, and alerts but does not complete those workstreams. Pool labels, placement probes, and client I/O do not provide recovery evidence.
 
 ## Lifecycle and recovery boundaries
 

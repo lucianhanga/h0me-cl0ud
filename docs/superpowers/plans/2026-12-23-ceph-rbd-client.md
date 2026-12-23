@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-23-ceph-rbd-client-design.md`
 
+**Execution amendment:** Live compatibility evidence showed that the cluster allows only `aes256k`, while Ubuntu's Squid client and Linux 6.8 kernel cannot use it for kernel RBD. The implementation therefore uses official Tentacle 20.2.5 packages and NBD rather than legacy `aes` or a kernel upgrade. It also adds dry-run/read-only execution guards, exact CephX capability serialization, trailing-newline and release-key checksum validation, and NBD-specific map/cleanup handling. All mutations remained within the reviewed cmp-01 client and disposable-image scope.
+
 ## Global Constraints
 
 - Every mutation runs through Ansible; direct access is read-only diagnostics only.

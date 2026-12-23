@@ -40,9 +40,11 @@ Use the existing SSH-forwarded interfaces rather than exposing them on Wi-Fi/OOB
 | --- | --- | --- | --- |
 | Hot S3 objects | Faster access to application objects, files, and images | **Ready** through three RGWs | 25 GiB logical quota in `h0me-rgw-buckets-hot` using S3 `STANDARD` |
 | Cold S3 objects | Capacity-oriented object storage | **Ready** through the same RGWs | 250 GiB logical quota in `h0me-rgw-buckets-cold` using S3 `STANDARD_IA` |
-| RBD block storage | Virtual disks for compute workloads | Pools exist, but compute-client access is not yet connected or integrated | Uses the shared SSD/HDD capacity below |
-| VM images | Virtual-machine images and disks | Normally use RBD; not a separate storage type or pool requirement | Shares RBD capacity; client work remains open |
+| RBD block storage | Virtual disks for compute workloads | **Client validated** on `cmp-01` with scoped CephX and NBD; OpenStack is not integrated | Uses the shared SSD/HDD capacity below |
+| VM images | Virtual-machine images and disks | Normally use RBD; Glance/Cinder/Nova integration remains separate and `h0me-test-01` stays on local ephemeral storage | Shares RBD capacity; no OpenStack storage integration yet |
 | CephFS filesystem | Shared POSIX-style files and directories | **Not deployed**; requires MDS design and deployment | None currently |
+
+RBD client readiness and disposable NBD acceptance were validated on 2026-12-23; this later update does not change the other observations' timestamps.
 
 An object starts in hot `STANDARD` unless its owner explicitly selects cold `STANDARD_IA`. There is no automatic transition or expiration. The owner may create S3 lifecycle rules for a bucket or selected prefixes/tags. See [Owner-controlled object lifecycle](ceph-cluster.md#s3-compatible-object-storage).
 

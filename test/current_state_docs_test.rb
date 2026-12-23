@@ -25,7 +25,8 @@ class CurrentStateDocsTest < Minitest::Test
     ["STANDARD", "STANDARD_IA", "25 GiB", "250 GiB", "h0me-rgw-buckets-hot", "h0me-rgw-buckets-cold"].each do |value|
       assert_includes @document, value
     end
-    assert_match(/RBD.*not (?:yet )?(?:connected|integrated)|compute.*not (?:yet )?(?:connected|integrated)/i, @document)
+    assert_match(/RBD.*client validated/i, @document)
+    assert_match(/OpenStack.*not integrated/i, @document)
     assert_match(/CephFS.*not deployed/i, @document)
     assert_match(/VM images.*RBD|virtual-machine images.*RBD/i, @document)
     assert_match(/no automatic (?:transition|tier transition)/i, @document)
