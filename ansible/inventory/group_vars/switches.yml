@@ -16,7 +16,7 @@ routeros_vlans:
     untagged: ""
     comment: h0me-cl0ud tenant overlay
   - id: 30
-    tagged: ether9,ether10,ether11,ether12,ether13,ether14,ether15,ether16,ether17,ether18,ether19,ether20,ether21,ether22,ether23
+    tagged: ether2,ether9,ether10,ether11,ether12,ether13,ether14,ether15,ether16,ether17,ether18,ether19,ether20,ether21,ether22,ether23
     untagged: ""
     comment: h0me-cl0ud storage client
   - id: 40

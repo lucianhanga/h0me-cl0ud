@@ -9,3 +9,6 @@ wired_management_switch_address: 192.168.10.2
 openstack_overlay_interface: enp2s0
 openstack_overlay_vlan_id: 20
 openstack_overlay_address: 192.168.20.11/24
+openstack_storage_interface: enp2s0
+openstack_storage_vlan_id: 30
+openstack_storage_address: 192.168.30.11/24

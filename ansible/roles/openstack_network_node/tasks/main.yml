@@ -21,6 +21,12 @@
   register: openstack_network_node_overlay_address
   changed_when: false
 
+- name: Read the storage-client address
+  when: not ansible_check_mode
+  ansible.builtin.command: "ip -br -4 address show dev {{ openstack_storage_interface }}.{{ openstack_storage_vlan_id }}"
+  register: openstack_network_node_storage_address
+  changed_when: false
+
 - name: Read the default route
   when: not ansible_check_mode
   ansible.builtin.command: ip -4 route show default
@@ -32,4 +38,5 @@
   ansible.builtin.assert:
     that:
       - "'{{ openstack_overlay_address }}' in openstack_network_node_overlay_address.stdout"
+      - "'{{ openstack_storage_address }}' in openstack_network_node_storage_address.stdout"
       - "'default via 192.168.1.1 dev {{ host_wifi_interface }} ' in openstack_network_node_default_route.stdout"
