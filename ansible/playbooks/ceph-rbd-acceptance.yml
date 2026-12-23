@@ -44,17 +44,23 @@
       ansible.builtin.command: "ceph --name client.cmp-01 --keyring {{ ceph_rbd_acceptance_keyring }} health"
       changed_when: false
 
-    - name: Check that the unique disposable image is absent
-      ansible.builtin.command: "rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }} info {{ ceph_rbd_acceptance_image_spec }}"
-      register: ceph_rbd_acceptance_initial_image
+    - name: List images before acceptance
+      ansible.builtin.command: >-
+        rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }}
+        ls {{ ceph_rbd_acceptance_pool }} --format json
+      register: ceph_rbd_acceptance_initial_images
       changed_when: false
-      failed_when: false
 
-    - name: Refuse to reuse an existing image
-      ansible.builtin.assert:
-        that:
-          - "ceph_rbd_acceptance_initial_image.rc != 0"
-        fail_msg: "The unique acceptance image must not already exist."
+    - name: Require the unique disposable image to be absent
+      ansible.builtin.command:
+        cmd: "{{ ceph_rbd_acceptance_validator }} image-absent {{ ceph_rbd_acceptance_image }}"
+        stdin: "{{ ceph_rbd_acceptance_initial_images.stdout }}"
+        stdin_add_newline: false
+      delegate_to: localhost
+      vars:
+        ansible_become: false
+      become: false
+      changed_when: false
 
   tasks:
     - name: Exercise and clean up one disposable RBD image
@@ -95,11 +101,24 @@
           register: ceph_rbd_acceptance_source
 
         - name: Fill the source with one MiB of disposable data
-          ansible.builtin.command: "dd if=/dev/urandom of={{ ceph_rbd_acceptance_source.path }} bs=1M count=1"
+          ansible.builtin.command:
+            argv:
+              - dd
+              - if=/dev/urandom
+              - "of={{ ceph_rbd_acceptance_source.path }}"
+              - bs=1M
+              - count=1
           changed_when: true
 
         - name: Write one MiB to the validated disposable device
-          ansible.builtin.command: "dd if={{ ceph_rbd_acceptance_source.path }} of={{ ceph_rbd_acceptance_device.stdout }} bs=1M count=1 conv=fsync"
+          ansible.builtin.command:
+            argv:
+              - dd
+              - "if={{ ceph_rbd_acceptance_source.path }}"
+              - "of={{ ceph_rbd_acceptance_device.stdout }}"
+              - bs=1M
+              - count=1
+              - conv=fsync
           changed_when: true
 
         - name: Create a disposable I/O readback file
@@ -109,7 +128,13 @@
           register: ceph_rbd_acceptance_readback
 
         - name: Read one MiB from the validated disposable device
-          ansible.builtin.command: "dd if={{ ceph_rbd_acceptance_device.stdout }} of={{ ceph_rbd_acceptance_readback.path }} bs=1M count=1"
+          ansible.builtin.command:
+            argv:
+              - dd
+              - "if={{ ceph_rbd_acceptance_device.stdout }}"
+              - "of={{ ceph_rbd_acceptance_readback.path }}"
+              - bs=1M
+              - count=1
           changed_when: true
 
         - name: Compare source and readback checksums
@@ -157,9 +182,18 @@
 
         - name: Unmap the exact disposable device
           when: "ceph_rbd_acceptance_cleanup_mapping.rc | default(1) == 0 and ceph_rbd_acceptance_cleanup_mapping.stdout | default('') | length > 0"
-          ansible.builtin.command: >-
-            rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }}
-            device unmap -t nbd {{ ceph_rbd_acceptance_cleanup_mapping.stdout }}
+          ansible.builtin.command:
+            argv:
+              - rbd
+              - --id
+              - "{{ ceph_rbd_acceptance_user }}"
+              - --keyring
+              - "{{ ceph_rbd_acceptance_keyring }}"
+              - device
+              - unmap
+              - -t
+              - nbd
+              - "{{ ceph_rbd_acceptance_cleanup_mapping.stdout }}"
           changed_when: true
 
         - name: Read remaining mappings before image deletion
@@ -179,16 +213,15 @@
           become: false
           changed_when: false
 
-        - name: Check whether the disposable image exists
+        - name: List images before exact-image deletion
           ansible.builtin.command: >-
             rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }}
-            info {{ ceph_rbd_acceptance_image_spec }}
-          register: ceph_rbd_acceptance_cleanup_image
+            ls {{ ceph_rbd_acceptance_pool }} --format json
+          register: ceph_rbd_acceptance_cleanup_images
           changed_when: false
-          failed_when: false
 
         - name: Delete only the exact disposable image
-          when: ceph_rbd_acceptance_cleanup_image.rc == 0
+          when: "ceph_rbd_acceptance_image in (ceph_rbd_acceptance_cleanup_images.stdout | from_json)"
           ansible.builtin.command:
             argv:
               - rbd
@@ -200,15 +233,20 @@
               - "{{ ceph_rbd_acceptance_image_spec }}"
           changed_when: true
 
-        - name: Verify final disposable image absence
+        - name: List images for final absence verification
           ansible.builtin.command: >-
             rbd --id {{ ceph_rbd_acceptance_user }} --keyring {{ ceph_rbd_acceptance_keyring }}
-            info {{ ceph_rbd_acceptance_image_spec }}
-          register: ceph_rbd_acceptance_final_image
+            ls {{ ceph_rbd_acceptance_pool }} --format json
+          register: ceph_rbd_acceptance_final_images
           changed_when: false
-          failed_when: false
 
         - name: Require final disposable image absence
-          ansible.builtin.assert:
-            that:
-              - "ceph_rbd_acceptance_final_image.rc != 0"
+          ansible.builtin.command:
+            cmd: "{{ ceph_rbd_acceptance_validator }} image-absent {{ ceph_rbd_acceptance_image }}"
+            stdin: "{{ ceph_rbd_acceptance_final_images.stdout }}"
+            stdin_add_newline: false
+          delegate_to: localhost
+          vars:
+            ansible_become: false
+          become: false
+          changed_when: false

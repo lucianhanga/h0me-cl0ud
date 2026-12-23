@@ -108,6 +108,22 @@
   failed_when: false
   no_log: true
 
+- name: Determine whether the CephX identity is confirmed missing
+  ansible.builtin.command:
+    cmd: "{{ role_path }}/files/validate_rbd_state.py auth-missing"
+    stdin: >-
+      {{ {'rc': ceph_rbd_client_auth_current.rc, 'stdout': ceph_rbd_client_auth_current.stdout,
+      'stderr': ceph_rbd_client_auth_current.stderr} | to_json }}
+    stdin_add_newline: false
+  delegate_to: localhost
+  vars:
+    ansible_become: false
+  become: false
+  register: ceph_rbd_client_auth_missing
+  changed_when: false
+  check_mode: false
+  no_log: true
+
 - name: Read the current CephX key type
   when: ceph_rbd_client_auth_current.rc == 0
   ansible.builtin.command:
@@ -167,7 +183,7 @@
 
 - name: Create a missing CephX identity
   when:
-    - "ceph_rbd_client_auth_current.rc != 0"
+    - "ceph_rbd_client_auth_missing.stdout | trim == 'true'"
     - "not ansible_check_mode"
   ansible.builtin.command:
     argv:
@@ -228,7 +244,9 @@
   register: ceph_rbd_client_auth_final
   changed_when: false
   check_mode: false
-  failed_when: "ceph_rbd_client_auth_final.rc != 0 and not ansible_check_mode"
+  failed_when: >-
+    ceph_rbd_client_auth_final.rc != 0 and
+    (not ansible_check_mode or ceph_rbd_client_auth_missing.stdout | trim != 'true')
   no_log: true
 
 - name: Read the final CephX keyring

@@ -66,18 +66,40 @@ class RbdStateValidatorTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validator.validate_auth(document)
 
-    def test_device_resolution_requires_exactly_one_matching_image(self):
+    def test_device_resolution_requires_exactly_one_canonical_nbd_device(self):
         validator = self.load_validator()
-        matching = {"pool": "h0me-ssd", "image": "disposable-image", "device": "/dev/rbd7"}
-        other = {"pool": "h0me-ssd", "image": "existing-vm", "device": "/dev/rbd0"}
-        self.assertEqual(validator.mapped_device([other, matching], "h0me-ssd", "disposable-image"), "/dev/rbd7")
-        matching_nbd = {"pool": "h0me-ssd", "image": "disposable-nbd", "device": "/dev/nbd2"}
-        self.assertEqual(validator.mapped_device([matching_nbd], "h0me-ssd", "disposable-nbd"), "/dev/nbd2")
+        matching = {"pool": "h0me-ssd", "image": "disposable-nbd", "device": "/dev/nbd2"}
+        other = {"pool": "h0me-ssd", "image": "existing-vm", "device": "/dev/nbd0"}
+        self.assertEqual(validator.mapped_device([other, matching], "h0me-ssd", "disposable-nbd"), "/dev/nbd2")
 
         for devices in [[], [other], [matching, matching]]:
             with self.subTest(devices=devices):
                 with self.assertRaises(ValueError):
-                    validator.mapped_device(devices, "h0me-ssd", "disposable-image")
+                    validator.mapped_device(devices, "h0me-ssd", "disposable-nbd")
+        for path in ["/dev/rbd0", "/dev/nbd2junk", "/dev/nbd2 of=/dev/sda", "/dev/nbd2 ", "/dev/sda"]:
+            with self.subTest(path=path):
+                with self.assertRaises(ValueError):
+                    validator.mapped_device([{**matching, "device": path}], "h0me-ssd", "disposable-nbd")
+
+    def test_image_absence_uses_exact_names_from_a_successful_listing(self):
+        validator = self.load_validator()
+        validator.require_image_absent(["existing-vm"], "disposable-image")
+        for document in [["disposable-image"], ["existing-vm", "disposable-image"], {"name": "disposable-image"}]:
+            with self.subTest(document=document):
+                with self.assertRaises(ValueError):
+                    validator.require_image_absent(document, "disposable-image")
+
+    def test_auth_missing_accepts_only_enoent_for_cmp01(self):
+        validator = self.load_validator()
+        self.assertTrue(validator.missing_auth_entity({"rc": 2, "stdout": "", "stderr": "[ENOENT] failed to find client.cmp-01"}))
+        for result in [
+            {"rc": 0, "stdout": "[]", "stderr": ""},
+            {"rc": 1, "stdout": "", "stderr": "permission denied"},
+            {"rc": 1, "stdout": "", "stderr": "connection timed out"},
+            {"rc": 2, "stdout": "", "stderr": "[ENOENT] failed to find client.other"},
+        ]:
+            with self.subTest(result=result):
+                self.assertFalse(validator.missing_auth_entity(result))
 
     def test_key_type_reads_only_the_cmp01_entity(self):
         validator = self.load_validator()
@@ -139,8 +161,11 @@ class RbdClientConfigurationTest(unittest.TestCase):
         for task in read_only:
             self.assertIs(task.get("check_mode"), False, task["name"])
 
+        create_auth = next(task for task in tasks if task["name"] == "Create a missing CephX identity")
+        self.assertIn("ceph_rbd_client_auth_missing.stdout | trim == 'true'", str(create_auth["when"]))
         final_auth = next(task for task in tasks if task["name"] == "Read the final CephX identity")
         self.assertIn("not ansible_check_mode", final_auth["failed_when"])
+        self.assertIn("ceph_rbd_client_auth_missing.stdout | trim != 'true'", final_auth["failed_when"])
 
     def test_local_validators_disable_privilege_escalation(self):
         paths = [
@@ -205,12 +230,13 @@ class RbdAcceptanceSafetyTest(unittest.TestCase):
         self.assertEqual(text.count("lookup('ansible.builtin.pipe', 'uuidgen')"), 1)
         self.assertIn("h0me-rbd-acceptance-cmp-01-", text)
         self.assertIn("16M", text)
-        self.assertGreaterEqual(text.count("-t nbd"), 5)
+        self.assertEqual(text.count("device map -t nbd"), 1)
+        self.assertEqual(text.count("device list -t nbd"), 3)
         self.assertNotIn("-o udev", text)
         self.assertIn("playbook_dir }}/../roles/ceph_rbd_client/files/validate_rbd_state.py", text)
         self.assertEqual(text.count("--image-feature"), 1)
         self.assertIn("layering", text)
-        self.assertLess(text.index("ceph_rbd_acceptance_validator }} device"), text.index("dd if="))
+        self.assertLess(text.index("ceph_rbd_acceptance_validator }} device"), text.index("- if=/dev/urandom"))
         self.assertIn("bs=1M", text)
         self.assertIn("count=1", text)
         self.assertIn("conv=fsync", text)
@@ -220,7 +246,20 @@ class RbdAcceptanceSafetyTest(unittest.TestCase):
         self.assertIn("ceph_rbd_acceptance_validator }} absent", text)
         self.assertLess(text.index("always:"), text.index("ceph_rbd_acceptance_validator }} absent"))
         self.assertLess(text.index("ceph_rbd_acceptance_validator }} absent"), text.index("- rm"))
-        self.assertIn("ceph_rbd_acceptance_final_image.rc != 0", text)
+        self.assertIn("ceph_rbd_acceptance_validator }} image-absent", text)
+        self.assertNotIn(" info {{", text)
+        playbook = yaml.safe_load(text)
+
+        def walk(tasks):
+            for task in tasks:
+                yield task
+                for section in ["block", "always", "rescue"]:
+                    yield from walk(task.get(section, []))
+
+        tasks = list(walk(playbook[0]["tasks"]))
+        for command_name in ["Fill the source", "Write one MiB", "Read one MiB", "Unmap the exact disposable device"]:
+            task = next(task for task in tasks if command_name in task["name"])
+            self.assertIn("argv", task["ansible.builtin.command"], command_name)
         for forbidden in ["mkfs", "--force", "/dev/rbd0", "openstack", "reboot", "shutdown"]:
             self.assertNotIn(forbidden, text)
 
