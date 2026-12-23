@@ -71,6 +71,25 @@ class H0meCephTest < Minitest::Test
     assert_equal ["playbooks/ceph-disk-audit.yml", "--limit", "ceph-02", "--private-key", @key], fake_arguments(stdout)
   end
 
+  def test_rbd_client_apply_and_check_use_only_cmp01_and_the_reviewed_playbook
+    stdout, stderr, status = run_wrapper("apply-rbd-client")
+    assert status.success?, stderr
+    assert_equal ["playbooks/ceph-rbd-client.yml", "--limit", "cmp-01", "--private-key", @key], fake_arguments(stdout)
+
+    stdout, stderr, status = run_wrapper("check-rbd")
+    assert status.success?, stderr
+    assert_equal ["playbooks/ceph-rbd-client.yml", "--limit", "cmp-01", "--private-key", @key, "--check"], fake_arguments(stdout)
+  end
+
+  def test_rbd_client_actions_reject_hostname_arguments_before_execution
+    ["apply-rbd-client", "check-rbd"].each do |action|
+      _stdout, stderr, status = run_wrapper(action, "cmp-01")
+      refute status.success?, stderr
+      assert_match(/usage: h0me-ceph #{action}/, stderr)
+      refute File.exist?(@log), "command called for #{action}"
+    end
+  end
+
   def test_status_and_pools_are_fixed_read_only_commands
     ["status", "pools"].each do |action|
       stdout, stderr, status = run_wrapper(action)
@@ -99,7 +118,7 @@ class H0meCephTest < Minitest::Test
   def test_usage_lists_only_guarded_actions
     stdout, stderr, status = run_wrapper("help")
     assert status.success?, stderr
-    ["status", "pools", "disks HOST", "object-tunnel", "apply-object-storage"].each { |action| assert_includes stdout, action }
+    ["status", "pools", "disks HOST", "object-tunnel", "apply-object-storage", "apply-rbd-client", "check-rbd"].each { |action| assert_includes stdout, action }
     refute_includes stdout, "ceph osd zap"
     refute File.exist?(@log)
   end
