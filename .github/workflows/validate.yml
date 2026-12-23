@@ -15,6 +15,11 @@ jobs:
           ruby test/validate_docs_test.rb
           ruby test/openstack_tenant_networking_test.rb
           ruby script/validate-docs.rb
+      - name: Validate Ceph RBD client and documentation
+        run: |
+          python3 -m pip install --user PyYAML
+          python3 -m unittest discover -s ansible/roles/ceph_rbd_client/tests -p 'test_*.py'
+          ruby test/ceph_rbd_client_docs_test.rb
       - name: Validate local private environment
         run: |
           ruby test/local_environment_test.rb

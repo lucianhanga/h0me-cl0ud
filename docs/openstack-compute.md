@@ -128,7 +128,7 @@ The VM uses local ephemeral storage and one laboratory NAT path. It remains runn
 
 ## Selected first-VM design
 
-- **Storage:** Nova local ephemeral disks on `cmp-01`; begin with one vCPU, 1 GiB RAM, and a 10 GiB root disk. Ceph-backed storage and live migration remain separate work.
+- **Storage:** Nova local ephemeral disks on `cmp-01`; begin with one vCPU, 1 GiB RAM, and a 10 GiB root disk. Ticket #96 separately validates scoped RBD/NBD client access on `cmp-01`, but it does not change Nova or the VM. OpenStack storage integration and live migration remain separate work.
 - **Overlay:** OVN Geneve over VLAN 20. Ticket #158 adds the `mgmt-01` tunnel endpoint at `192.168.20.11/24` and RouterOS VLAN membership while preserving VLAN 10 management and Wi-Fi recovery.
 - **Tenant network:** `192.168.200.0/24` with bounded DHCP allocation.
 - **External access:** a persistent veth pair connects Neutron to the management host. `kolla-external` remains unnumbered in OVS; `kolla-nat` uses `192.168.100.1/28`. Neutron uses the bounded external network and floating-IP pool above, with scoped forwarding/NAT through the existing management host Wi-Fi.

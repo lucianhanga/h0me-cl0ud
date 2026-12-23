@@ -1,0 +1,15 @@
+---
+ceph_rbd_client_cephadm_path: /usr/local/sbin/cephadm
+ceph_rbd_client_entity: client.cmp-01
+ceph_rbd_client_user: cmp-01
+ceph_rbd_client_pools:
+  - h0me-ssd
+  - h0me-hdd
+ceph_rbd_client_config_directory: /etc/ceph
+ceph_rbd_client_config_file: /etc/ceph/ceph.conf
+ceph_rbd_client_keyring_file: /etc/ceph/ceph.client.cmp-01.keyring
+ceph_rbd_client_caps:
+  mon: profile rbd
+  osd:
+    - "profile rbd pool=h0me-ssd"
+    - "profile rbd pool=h0me-hdd"
