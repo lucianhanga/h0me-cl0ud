@@ -1,0 +1,13 @@
+---
+- name: Run disposable OpenStack Ceph acceptance
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    argv:
+      - ruby
+      - "{{ playbook_dir }}/../../script/openstack-ceph-acceptance.rb"
+  delegate_to: localhost
+  vars:
+    ansible_become: false
+  become: false
+  changed_when: false
+  no_log: true

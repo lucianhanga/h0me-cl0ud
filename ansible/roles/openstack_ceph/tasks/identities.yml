@@ -34,8 +34,8 @@
 
 - name: Check current OpenStack CephX capability scopes
   ansible.builtin.command:
-    cmd: "{{ role_path }}/files/validate_openstack_ceph.py auth {{ item.0.entity }}"
-    stdin: "{{ item.1.stdout }}"
+    cmd: "{{ role_path }}/files/validate_openstack_ceph.py auth {{ item.entity }}"
+    stdin: "{{ openstack_ceph_current_identities.results[scope_index].stdout }}"
     stdin_add_newline: false
   delegate_to: localhost
   vars:
@@ -45,9 +45,10 @@
   changed_when: false
   failed_when: false
   no_log: true
-  loop: "{{ openstack_ceph_current_identities.results | subelements('item') }}"
+  loop: "{{ openstack_ceph_identities }}"
   loop_control:
-    label: "{{ item.0.entity }}"
+    index_var: scope_index
+    label: "{{ item.entity }}"
 
 - name: Read current OpenStack CephX key types
   ansible.builtin.command:
@@ -66,9 +67,9 @@
   no_log: true
 
 - name: Validate current OpenStack CephX key types
-  when: item.0.rc == 0
+  when: openstack_ceph_current_identities.results[key_type_index].rc == 0
   ansible.builtin.command:
-    cmd: "{{ role_path }}/files/validate_openstack_ceph.py key-type {{ item.0.id }}"
+    cmd: "{{ role_path }}/files/validate_openstack_ceph.py key-type {{ item.id }}"
     stdin: "{{ openstack_ceph_key_dump.stdout }}"
     stdin_add_newline: false
   delegate_to: localhost
@@ -77,12 +78,13 @@
   become: false
   changed_when: false
   no_log: true
-  loop: "{{ openstack_ceph_current_identities.results | subelements('item') }}"
+  loop: "{{ openstack_ceph_identities }}"
   loop_control:
-    label: "{{ item.0.entity }}"
+    index_var: key_type_index
+    label: "{{ item.entity }}"
 
 - name: Create missing OpenStack CephX identities
-  when: item.rc != 0
+  when: openstack_ceph_current_identities.results[create_index].rc != 0
   ansible.builtin.command:
     argv:
       - "{{ openstack_ceph_cephadm_path }}"
@@ -102,14 +104,15 @@
   register: openstack_ceph_created_identities
   changed_when: true
   no_log: true
-  loop: "{{ openstack_ceph_current_identities.results }}"
+  loop: "{{ openstack_ceph_identities }}"
   loop_control:
+    index_var: create_index
     label: "{{ item.entity }}"
 
 - name: Reconcile differing OpenStack CephX capabilities without rotating keys
   when:
-    - "item.0.rc == 0"
-    - "item.1.rc | default(1) != 0"
+    - "openstack_ceph_current_identities.results[reconcile_index].rc == 0"
+    - "openstack_ceph_scope_checks.results[reconcile_index].rc | default(1) != 0"
   ansible.builtin.command:
     argv:
       - "{{ openstack_ceph_cephadm_path }}"
@@ -118,18 +121,19 @@
       - ceph
       - auth
       - caps
-      - "{{ item.0.entity }}"
+      - "{{ item.entity }}"
       - mon
       - "profile rbd"
       - osd
-      - "{{ item.0.osd }}"
+      - "{{ item.osd }}"
   delegate_to: "{{ openstack_ceph_admin_host }}"
   register: openstack_ceph_reconciled_identities
   changed_when: true
   no_log: true
-  loop: "{{ openstack_ceph_current_identities.results | zip(openstack_ceph_scope_checks.results) | list }}"
+  loop: "{{ openstack_ceph_identities }}"
   loop_control:
-    label: "{{ item.0.entity }}"
+    index_var: reconcile_index
+    label: "{{ item.entity }}"
 
 - name: Read final OpenStack CephX identities
   ansible.builtin.command:
@@ -153,8 +157,8 @@
 
 - name: Validate final OpenStack CephX capabilities
   ansible.builtin.command:
-    cmd: "{{ role_path }}/files/validate_openstack_ceph.py auth {{ item.0.entity }}"
-    stdin: "{{ item.1.stdout }}"
+    cmd: "{{ role_path }}/files/validate_openstack_ceph.py auth {{ item.entity }}"
+    stdin: "{{ openstack_ceph_final_identities.results[final_index].stdout }}"
     stdin_add_newline: false
   delegate_to: localhost
   vars:
@@ -162,9 +166,10 @@
   become: false
   changed_when: false
   no_log: true
-  loop: "{{ openstack_ceph_final_identities.results | subelements('item') }}"
+  loop: "{{ openstack_ceph_identities }}"
   loop_control:
-    label: "{{ item.0.entity }}"
+    index_var: final_index
+    label: "{{ item.entity }}"
 
 - name: Read final OpenStack CephX keyrings
   ansible.builtin.command:
@@ -195,8 +200,6 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    owner: "{{ lookup('env', 'USER') }}"
-    group: "{{ lookup('env', 'USER') }}"
     mode: "0700"
   delegate_to: localhost
   vars:
@@ -213,8 +216,6 @@
   ansible.builtin.copy:
     content: "{{ openstack_ceph_cluster_config.content | b64decode | regex_replace('(?m)^[ \\t]+', '') }}"
     dest: "{{ openstack_ceph_config_directory }}/{{ item }}/ceph.conf"
-    owner: "{{ lookup('env', 'USER') }}"
-    group: "{{ lookup('env', 'USER') }}"
     mode: "0600"
   delegate_to: localhost
   vars:
@@ -229,8 +230,6 @@
   ansible.builtin.copy:
     content: "{{ item.0.stdout }}\n"
     dest: "{{ openstack_ceph_config_directory }}/{{ item.1 }}"
-    owner: "{{ lookup('env', 'USER') }}"
-    group: "{{ lookup('env', 'USER') }}"
     mode: "0600"
   delegate_to: localhost
   vars:

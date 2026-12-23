@@ -82,7 +82,9 @@ class OpenstackCephConfigurationTest(unittest.TestCase):
         )
         self.assertIn("openstack/config", defaults["openstack_ceph_config_directory"])
         identities = (ANSIBLE / "roles/openstack_ceph/tasks/identities.yml").read_text()
-        for forbidden in ["auth rotate", "allow *", "h0me-rgw-buckets-hot"]:
+        self.assertIn("openstack_ceph_current_identities.results[", identities)
+        self.assertIn("openstack_ceph_final_identities.results[", identities)
+        for forbidden in ["auth rotate", "allow *", "h0me-rgw-buckets-hot", "subelements('item')", "group: \"{{ lookup('env', 'USER') }}\""]:
             self.assertNotIn(forbidden, identities)
         for required in ["--key-type", "aes256k", "no_log: true", 'mode: "0600"', "- caps"]:
             self.assertIn(required, identities)
