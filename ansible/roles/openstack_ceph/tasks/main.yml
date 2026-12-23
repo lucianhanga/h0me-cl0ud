@@ -1,0 +1,16 @@
+---
+- name: Reconcile OpenStack CephX identities and protected configuration
+  when: not ansible_check_mode
+  ansible.builtin.include_tasks:
+    file: identities.yml
+    apply:
+      tags: openstack_ceph_identities
+  tags: openstack_ceph_identities
+
+- name: Build compatible Ceph-facing Kolla images
+  when: not ansible_check_mode
+  ansible.builtin.include_tasks:
+    file: images.yml
+    apply:
+      tags: openstack_ceph_images
+  tags: openstack_ceph_images

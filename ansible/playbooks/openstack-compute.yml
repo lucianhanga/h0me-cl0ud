@@ -6,4 +6,5 @@
   serial: 1
   roles:
     - openstack_compute_assessment
+    - openstack_ceph
     - openstack_compute

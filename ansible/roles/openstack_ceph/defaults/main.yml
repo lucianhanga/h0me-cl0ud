@@ -1,0 +1,65 @@
+---
+openstack_ceph_config_directory: "{{ h0me_cloud_private_root }}/openstack/config"
+openstack_ceph_admin_host: ceph-01
+openstack_ceph_cephadm_path: /usr/local/sbin/cephadm
+openstack_ceph_client_version: 20.2.5-1noble
+openstack_ceph_image_tag: 2025.2-h0me-ceph-20.2.5
+openstack_ceph_release_key_url: https://download.ceph.com/keys/release.asc
+openstack_ceph_release_key_sha256: 46207b03a3645e7d6f83790dc6c0fddb6bd08fd5a21843845cb1f294d96d8c3e
+openstack_ceph_image_build_directory: /root/h0me-ceph-image
+openstack_ceph_image_dockerfile: "{{ playbook_dir }}/../../openstack/images/ceph-client.Dockerfile"
+openstack_ceph_identities:
+  - entity: client.glance
+    id: glance
+    user: glance
+    pools:
+      - h0me-openstack-images
+    osd: "profile rbd pool=h0me-openstack-images"
+    keyrings:
+      - glance/ceph.client.glance.keyring
+  - entity: client.cinder
+    id: cinder
+    user: cinder
+    pools:
+      - h0me-openstack-volumes
+    osd: "profile rbd pool=h0me-openstack-volumes"
+    keyrings:
+      - cinder/cinder-volume/ceph.client.cinder.keyring
+      - nova/ceph.client.cinder.keyring
+  - entity: client.nova
+    id: nova
+    user: nova
+    pools:
+      - h0me-openstack-vms
+      - h0me-openstack-volumes
+    osd: "profile rbd pool=h0me-openstack-vms, profile rbd pool=h0me-openstack-volumes"
+    keyrings:
+      - nova/ceph.client.nova.keyring
+openstack_ceph_host_images:
+  mgmt-01:
+    - glance-api
+    - cinder-api
+    - cinder-scheduler
+    - cinder-volume
+  cmp-01:
+    - nova-compute
+    - nova-libvirt
+openstack_ceph_image_definitions:
+  glance-api:
+    base: quay.io/openstack.kolla/glance-api@sha256:ce2483eb131b115b41cbe053ddf2f59c210b91b19f795dc4dc5d5a8871cd336d
+    user: glance
+  cinder-api:
+    base: quay.io/openstack.kolla/cinder-api@sha256:5682762fc4b2a621f99c96e7b111b786ee1dfda7e3dca3afdf2d97152f963ede
+    user: cinder
+  cinder-scheduler:
+    base: quay.io/openstack.kolla/cinder-scheduler@sha256:cccb35bd0de3699228f159d5e344f4357dc424f64843442cd2756a6bf1978892
+    user: cinder
+  cinder-volume:
+    base: quay.io/openstack.kolla/cinder-volume@sha256:0596ce2fc1163203e775e24f3dce5a12a5bab607951a9bf7c892f3d159c669b6
+    user: cinder
+  nova-compute:
+    base: quay.io/openstack.kolla/nova-compute@sha256:44d21ef3db2062e24cc8d073bdf20dc105cec20f0a6633e158b6398a66a4dadc
+    user: nova
+  nova-libvirt:
+    base: quay.io/openstack.kolla/nova-libvirt@sha256:94dc743b178a5a77c0aaefe1b95eff9ccc35b48ba0eed1963bf0c9a5a42a676a
+    user: nova
