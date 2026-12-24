@@ -3,6 +3,8 @@ require "fileutils"
 require "json"
 require "open3"
 require "rubygems"
+require "socket"
+require "timeout"
 
 ROOT = File.expand_path("..", __dir__)
 STACK = File.join(ROOT, "opentofu/first-vm")
@@ -88,22 +90,53 @@ def require_approval(action)
   abort "#{action.upcase} requires #{variable}=#{APPROVAL}"
 end
 
+def tunnel_ports
+  [5000, 8774, 9292, 9696]
+end
+
+def assert_local_ports_free
+  tunnel_ports.each do |port|
+    begin
+      Timeout.timeout(0.2) { TCPSocket.new("127.0.0.1", port).close }
+      abort "Local port #{port} is already in use; refusing to forward credentials to it"
+    rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH
+      nil
+    rescue Timeout::Error, SocketError, SystemCallError
+      abort "Could not verify local port #{port} before creating the SSH tunnel"
+    end
+  end
+end
+
+def assert_tunnel_ready(pid)
+  abort "SSH tunnel exited before its forwards were ready" if Process.waitpid(pid, Process::WNOHANG)
+
+  tunnel_ports.each do |port|
+    begin
+      Timeout.timeout(2) { TCPSocket.new("127.0.0.1", port).close }
+    rescue Timeout::Error, SocketError, SystemCallError
+      abort "SSH tunnel forward check failed on port #{port}"
+    end
+  end
+end
+
 def with_ssh_tunnel
   return yield unless ENV["H0ME_TOFU_SSH_TUNNEL"] == "1"
 
+  assert_local_ports_free
   ssh = ENV.fetch("H0ME_TOFU_SSH", "ssh")
   private_key = File.expand_path(ENV.fetch("H0ME_CLOUD_ADMIN_KEY", "~/.ssh/h0me_cloud_admin"))
   arguments = [
     "-N", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "IdentitiesOnly=yes",
-    "-i", private_key,
-    "-L", "5000:192.168.10.11:5000",
-    "-L", "8774:192.168.10.11:8774",
-    "-L", "9292:192.168.10.11:9292",
-    "-L", "9696:192.168.10.11:9696",
+    "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10", "-i", private_key,
+    "-L", "127.0.0.1:5000:192.168.10.11:5000",
+    "-L", "127.0.0.1:8774:192.168.10.11:8774",
+    "-L", "127.0.0.1:9292:192.168.10.11:9292",
+    "-L", "127.0.0.1:9696:192.168.10.11:9696",
     "cloudadmin@192.168.1.208",
   ]
   pid = Process.spawn(ssh, *arguments)
   sleep 1
+  assert_tunnel_ready(pid)
   yield
 ensure
   if pid

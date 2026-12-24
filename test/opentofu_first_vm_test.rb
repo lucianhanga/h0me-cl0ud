@@ -26,11 +26,14 @@ class OpenTofuFirstVmTest < Minitest::Test
     FileUtils.chmod(0755, @stub)
     FileUtils.mkdir_p(File.join(@private, "openstack"), mode: 0700)
     File.write(File.join(@private, "openstack", "clouds.yaml"), "openstack:\n  auth_url: http://192.168.10.11:5000/v3\n")
-    File.write(File.join(@directory, "ssh"), <<~SH)
-      #!/bin/sh
-      printf '%s\n' "$*" >> "#{File.join(@directory, "ssh.log")}"
-      sleep 1
-    SH
+    File.write(File.join(@directory, "ssh"), <<~RUBY)
+      #!/usr/bin/env ruby
+      require "socket"
+      File.open("#{File.join(@directory, "ssh.log")}", "a") { |file| file.puts(ARGV.join(" ")) }
+      servers = [5000, 8774, 9292, 9696].map { |port| TCPServer.new("127.0.0.1", port) }
+      sleep 2
+      servers.each(&:close)
+    RUBY
     FileUtils.chmod(0755, File.join(@directory, "ssh"))
     @environment = {
       "H0ME_TOFU_BIN" => @stub,
@@ -114,13 +117,28 @@ class OpenTofuFirstVmTest < Minitest::Test
     assert_includes commands, "http://127.0.0.1:9696/v2.0/"
 
     ssh_log = File.read(File.join(@directory, "ssh.log"))
-    %w[5000 8774 9292 9696].each { |port| assert_includes ssh_log, "-L #{port}:192.168.10.11:#{port}" }
+    %w[5000 8774 9292 9696].each { |port| assert_includes ssh_log, "-L 127.0.0.1:#{port}:192.168.10.11:#{port}" }
     assert_includes ssh_log, "StrictHostKeyChecking=yes"
+    assert_includes ssh_log, "ExitOnForwardFailure=yes"
+    assert_includes ssh_log, "ConnectTimeout=10"
+    assert_includes ssh_log, "-L 127.0.0.1:5000:192.168.10.11:5000"
 
     config = File.join(@private, "opentofu", "first-vm", "tunnel-clouds.yaml")
     assert File.exist?(config)
     assert_includes File.read(config), "127.0.0.1"
     refute_includes File.read(config), "192.168.10.11"
+  end
+
+  def test_dead_tunnel_fails_before_tofu
+    _stdout, stderr, status = run_wrapper("apply", {
+      "H0ME_TOFU_APPLY_APPROVED" => "h0me-tofu-01-approved",
+      "H0ME_TOFU_SSH" => "/usr/bin/false",
+      "H0ME_TOFU_SSH_TUNNEL" => "1",
+    })
+    refute status.success?
+    assert_includes stderr, "tunnel"
+    assert_includes stderr, "forward"
+    refute_includes commands, " apply"
   end
 
   def test_apply_uses_approved_action_without_printing_credentials

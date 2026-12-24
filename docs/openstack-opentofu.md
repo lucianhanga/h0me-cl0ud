@@ -60,7 +60,7 @@ H0ME_TOFU_APPLY_APPROVED=h0me-tofu-01-approved ruby script/opentofu-first-vm.rb 
 ruby script/opentofu-first-vm.rb output
 ```
 
-When the development machine cannot route to the management VLAN, also set `H0ME_TOFU_SSH_TUNNEL=1` for plan, apply, or destroy. The wrapper opens scoped SSH forwards for Keystone `5000`, Nova `8774`, Glance `9292`, and Neutron `9696`, writes a protected tunnel-specific `clouds.yaml` with localhost endpoints, and closes the tunnel afterward. Nova uses `/v2.1` and Neutron uses `/v2.0` in those overrides. This changes no host networking and does not disable SSH host-key checking.
+When the development machine cannot route to the management VLAN, also set `H0ME_TOFU_SSH_TUNNEL=1` for plan, apply, or destroy. The wrapper opens scoped SSH forwards for Keystone `5000`, Nova `8774`, Glance `9292`, and Neutron `9696`, writes a protected tunnel-specific `clouds.yaml` with localhost endpoints, and closes the tunnel afterward. Before starting, it requires the local ports to be free, and before invoking OpenTofu it verifies that the SSH process is alive and every forward accepts connections. This prevents credentials from reaching an unrelated process on an occupied or failed local port. Nova uses `/v2.1` and Neutron uses `/v2.0` in those overrides. This changes no host networking and does not disable SSH host-key checking.
 
 Outputs include the VM name, tenant `fixed_ip_v4`, and externally reachable `floating_ip`. Run `plan` again to confirm there are no changes. The wrapper rejects apply without the approval value.
 
