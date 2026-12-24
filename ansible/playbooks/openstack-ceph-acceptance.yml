@@ -1,0 +1,14 @@
+---
+- name: Validate Ceph-backed OpenStack storage with disposable resources
+  hosts: management:&current
+  remote_user: cloudadmin
+  become: true
+  serial: 1
+  pre_tasks:
+    - name: Require the reviewed management host
+      ansible.builtin.assert:
+        that:
+          - "ansible_play_hosts | length == 1"
+          - 'inventory_hostname == "mgmt-01"'
+  roles:
+    - openstack_ceph_acceptance

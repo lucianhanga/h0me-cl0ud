@@ -124,10 +124,11 @@ components:
     deployed_on: [ceph-01]
   - name: openstack
     label: OpenStack
-    version: planned
+    version: "2025.2"
     scheme: upstream
-    status: planned
-    deployed_on: []
+    status: supported
+    released_at: "2025-10-01"
+    deployed_on: [mgmt-01, cmp-01]
   - name: kubernetes
     label: Kubernetes
     version: planned

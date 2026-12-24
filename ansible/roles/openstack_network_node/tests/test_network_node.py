@@ -17,6 +17,9 @@ class OpenstackNetworkNodeTest(unittest.TestCase):
         self.assertEqual(host_vars["openstack_overlay_interface"], "enp2s0")
         self.assertEqual(host_vars["openstack_overlay_vlan_id"], 20)
         self.assertEqual(host_vars["openstack_overlay_address"], "192.168.20.11/24")
+        self.assertEqual(host_vars["openstack_storage_interface"], "enp2s0")
+        self.assertEqual(host_vars["openstack_storage_vlan_id"], 30)
+        self.assertEqual(host_vars["openstack_storage_address"], "192.168.30.11/24")
 
     def test_netplan_and_handlers_preserve_existing_networking(self):
         tasks = (ANSIBLE / "roles" / "openstack_network_node" / "tasks" / "main.yml").read_text()
@@ -38,6 +41,15 @@ class OpenstackNetworkNodeTest(unittest.TestCase):
         self.assertNotIn("gateway", template)
         self.assertIn("id: {{ openstack_overlay_vlan_id }}", template)
         self.assertIn("link: {{ openstack_overlay_interface }}", template)
+        self.assertIn("id: {{ openstack_storage_vlan_id }}", template)
+        self.assertIn("link: {{ openstack_storage_interface }}", template)
+        self.assertIn("openstack_storage_address", tasks)
+
+    def test_switch_tags_management_storage_vlan(self):
+        variables = yaml.safe_load((ANSIBLE / "inventory" / "group_vars" / "switches.yml").read_text())
+        storage = next(vlan for vlan in variables["routeros_vlans"] if vlan["id"] == 30)
+        self.assertIn("ether2", storage["tagged"])
+        self.assertIn("ether9", storage["tagged"])
 
 
 if __name__ == "__main__":

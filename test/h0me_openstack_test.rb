@@ -164,6 +164,12 @@ class H0meOpenstackTest < Minitest::Test
     assert_includes commands, "ansible-playbook playbooks/openstack-first-vm.yml --limit mgmt-01"
   end
 
+  def test_ceph_acceptance_uses_the_guarded_playbook
+    _stdout, stderr, status = run_action("ceph-accept")
+    assert status.success?, stderr
+    assert_includes commands, "ansible-playbook playbooks/openstack-ceph-acceptance.yml --limit mgmt-01"
+  end
+
   def test_planned_or_unknown_management_target_is_rejected
     _stdout, stderr, status = Open3.capture3(@environment, "ruby", SCRIPT, "apply", "mgmt-02")
     refute status.success?
@@ -188,7 +194,8 @@ class H0meOpenstackTest < Minitest::Test
     assert_equal "no", globals["enable_proxysql"]
     assert_equal "yes", globals["enable_nova_libvirt_container"]
     assert_equal "no", globals["enable_heat"]
-    assert_equal "no", globals["enable_cinder"]
+    assert_equal "yes", globals["enable_cinder"]
+    assert_equal "no", globals["enable_cinder_backup"]
     assert_equal "no", globals["enable_prometheus"]
 
     inventory = File.read(File.join(ROOT, "openstack/inventory/controller"))

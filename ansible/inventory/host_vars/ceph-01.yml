@@ -35,6 +35,27 @@ ceph_pools:
     min_size: 1
     pg_autoscale_mode: "off"
     application: rbd
+  - name: h0me-openstack-images
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rbd
+  - name: h0me-openstack-volumes
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rbd
+  - name: h0me-openstack-vms
+    device_class: ssd
+    pg_num: 8
+    size: 2
+    min_size: 1
+    pg_autoscale_mode: "off"
+    application: rbd
   - name: .rgw.root
     device_class: ssd
     pg_num: 8
