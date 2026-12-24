@@ -10,3 +10,11 @@ network:
       accept-ra: false
       addresses:
         - {{ openstack_overlay_address }}
+    {{ openstack_storage_interface }}.{{ openstack_storage_vlan_id }}:
+      id: {{ openstack_storage_vlan_id }}
+      link: {{ openstack_storage_interface }}
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      addresses:
+        - {{ openstack_storage_address }}

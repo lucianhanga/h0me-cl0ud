@@ -37,7 +37,8 @@ class CephRbdClientDocsTest < Minitest::Test
 
   def test_current_state_distinguishes_client_readiness_from_openstack_integration
     assert_match(/RBD.*(?:validated|ready)|compute-client.*(?:validated|ready)/i, @current)
-    assert_match(/OpenStack.*not integrated|not integrated.*OpenStack/i, @current)
+    assert_match(/OpenStack validated/i, @current)
+    assert_match(/no existing-VM migration/i, @current)
     assert_includes @current, "local ephemeral"
     assert_includes @current, "issues/98"
     assert_includes @current, "issues/99"

@@ -1,0 +1,90 @@
+---
+- name: Create the Ceph image build directory
+  ansible.builtin.file:
+    path: "{{ openstack_ceph_image_build_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the reviewed Ceph client Dockerfile
+  ansible.builtin.copy:
+    src: "{{ openstack_ceph_image_dockerfile }}"
+    dest: "{{ openstack_ceph_image_build_directory }}/Dockerfile"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Check the reviewed base images
+  ansible.builtin.command: "docker image inspect {{ openstack_ceph_image_definitions[item].base }} --format {{ '{{.Id}}' }}"
+  register: openstack_ceph_base_images
+  changed_when: false
+  failed_when: false
+  loop: "{{ openstack_ceph_host_images[inventory_hostname] }}"
+
+- name: Pull missing reviewed base images
+  when: openstack_ceph_base_images.results[index].rc != 0
+  ansible.builtin.command: "docker pull {{ openstack_ceph_image_definitions[item].base }}"
+  changed_when: true
+  loop: "{{ openstack_ceph_host_images[inventory_hostname] }}"
+  loop_control:
+    index_var: index
+
+- name: Read existing Ceph-facing image IDs
+  ansible.builtin.command: "docker image inspect quay.io/openstack.kolla/{{ item }}:{{ openstack_ceph_image_tag }} --format {{ '{{.Id}}' }}"
+  register: openstack_ceph_existing_images
+  changed_when: false
+  failed_when: false
+  loop: "{{ openstack_ceph_host_images[inventory_hostname] }}"
+
+- name: Build Ceph-facing Kolla images with Tentacle clients
+  ansible.builtin.command:
+    argv:
+      - docker
+      - build
+      - --network=host
+      - --pull=false
+      - --provenance=false
+      - --build-arg
+      - "BASE_IMAGE={{ openstack_ceph_image_definitions[item].base }}"
+      - --build-arg
+      - "SERVICE_USER={{ openstack_ceph_image_definitions[item].user }}"
+      - --build-arg
+      - "CEPH_VERSION={{ openstack_ceph_client_version }}"
+      - --build-arg
+      - "CEPH_KEY_SHA256={{ openstack_ceph_release_key_sha256 }}"
+      - -t
+      - "quay.io/openstack.kolla/{{ item }}:{{ openstack_ceph_image_tag }}"
+      - "{{ openstack_ceph_image_build_directory }}"
+  register: openstack_ceph_image_builds
+  changed_when: false
+  loop: "{{ openstack_ceph_host_images[inventory_hostname] }}"
+
+- name: Read final Ceph-facing image IDs
+  ansible.builtin.command: "docker image inspect quay.io/openstack.kolla/{{ item }}:{{ openstack_ceph_image_tag }} --format {{ '{{.Id}}' }}"
+  register: openstack_ceph_final_images
+  changed_when: false
+  loop: "{{ openstack_ceph_host_images[inventory_hostname] }}"
+
+- name: Require final Ceph-facing images and detect rebuilt IDs
+  ansible.builtin.assert:
+    that:
+      - "openstack_ceph_final_images.results[index].stdout | length > 0"
+      - "openstack_ceph_final_images.results[index].stdout != openstack_ceph_existing_images.results[index].stdout"
+  loop: "{{ openstack_ceph_host_images[inventory_hostname] }}"
+  loop_control:
+    index_var: index
+  when: openstack_ceph_final_images.results[index].stdout != openstack_ceph_existing_images.results[index].stdout
+  changed_when: true
+
+- name: Verify Tentacle clients inside Ceph-facing images
+  ansible.builtin.command: "docker run --rm --entrypoint ceph quay.io/openstack.kolla/{{ item }}:{{ openstack_ceph_image_tag }} --version"
+  register: openstack_ceph_image_versions
+  changed_when: false
+  loop: "{{ openstack_ceph_host_images[inventory_hostname] }}"
+
+- name: Require Ceph Tentacle 20.2.5 inside every Ceph-facing image
+  ansible.builtin.assert:
+    that:
+      - "'20.2.5' in item.stdout"
+  loop: "{{ openstack_ceph_image_versions.results }}"

@@ -9,7 +9,7 @@
 | Current hosts | Five: `mgmt-01`, `cmp-01`, `ceph-01`, `ceph-02`, `ceph-03`; all five had `up=1` in Prometheus |
 | Planned hosts | `mgmt-02` and `cmp-02`; not deployed, contacted, or included in current health |
 | Switching | `sw-01` is current; the documented FRITZ!Box upstream on `ether24` was validated on 2026-12-19 |
-| Ceph | `HEALTH_OK`; three MONs in quorum, three MGRs, nine up/in OSDs, three RGWs, 14 pools, and 105 active+clean PGs |
+| Ceph | `HEALTH_OK`; three MONs in quorum, three MGRs, nine up/in OSDs, three RGWs, 17 pools, and 129 active+clean PGs after the later OpenStack-pool reconciliation |
 | Active alert | One critical `HostServiceFailed` alert: `nut-monitor.service` failed on `mgmt-01`; this needs investigation and is not hidden by the otherwise healthy infrastructure |
 | Monitoring backups | Latest successful local recovery point: 2026-12-20 02:17 CET; offsite: 02:37 CET, both on `mgmt-01` |
 | UPS | Utility power online (`on_battery=0`); fresh collection at 09:34 CET; estimated runtime was 2351 seconds (about 39 minutes), not a measured full-load guarantee |
@@ -40,11 +40,11 @@ Use the existing SSH-forwarded interfaces rather than exposing them on Wi-Fi/OOB
 | --- | --- | --- | --- |
 | Hot S3 objects | Faster access to application objects, files, and images | **Ready** through three RGWs | 25 GiB logical quota in `h0me-rgw-buckets-hot` using S3 `STANDARD` |
 | Cold S3 objects | Capacity-oriented object storage | **Ready** through the same RGWs | 250 GiB logical quota in `h0me-rgw-buckets-cold` using S3 `STANDARD_IA` |
-| RBD block storage | Virtual disks for compute workloads | **Client validated** on `cmp-01` with scoped CephX and NBD; OpenStack is not integrated | Uses the shared SSD/HDD capacity below |
-| VM images | Virtual-machine images and disks | Normally use RBD; Glance/Cinder/Nova integration remains separate and `h0me-test-01` stays on local ephemeral storage | Shares RBD capacity; no OpenStack storage integration yet |
+| RBD block storage | Virtual disks for compute workloads | **OpenStack validated** with scoped CephX for Glance, Cinder, and Nova; direct NBD client access also validated on `cmp-01` | Dedicated SSD pools for images, volumes, and new VM disks; shared SSD/HDD capacity remains for other pools |
+| VM images | Virtual-machine images and disks | New Glance uploads use RBD; the existing image remains readable and `h0me-test-01` stays on local ephemeral storage | `h0me-openstack-images`, `h0me-openstack-volumes`, and `h0me-openstack-vms`; no existing-VM migration |
 | CephFS filesystem | Shared POSIX-style files and directories | **Not deployed**; requires MDS design and deployment | None currently |
 
-RBD client readiness and disposable NBD acceptance were validated on 2026-12-23; this later update does not change the other observations' timestamps.
+[Issue #96](https://github.com/lucianhanga/h0me-cl0ud/issues/96) completed RBD client readiness and disposable NBD acceptance on 2026-12-23. Later that day, epic #169 validated a disposable Ceph-backed image, VM root disk, Cinder attachment, console/DHCP, and complete cleanup while preserving the original VM. These later updates do not change the other observations' timestamps.
 
 An object starts in hot `STANDARD` unless its owner explicitly selects cold `STANDARD_IA`. There is no automatic transition or expiration. The owner may create S3 lifecycle rules for a bucket or selected prefixes/tags. See [Owner-controlled object lifecycle](ceph-cluster.md#s3-compatible-object-storage).
 
@@ -78,7 +78,6 @@ The current workload pools use **size 2 / min-size 1**:
 
 ## Unfinished work and limitations
 
-- [Issue #96: RBD pool and cmp-01 client access](https://github.com/lucianhanga/h0me-cl0ud/issues/96) remains open.
 - [Issue #98: Ceph operations, recovery, and release tracking](https://github.com/lucianhanga/h0me-cl0ud/issues/98) remains open.
 - [Issue #99: broader Ceph failure handling](https://github.com/lucianhanga/h0me-cl0ud/issues/99) remains open.
 - A supervised MGR-only failover was tested successfully. Host failure, MON quorum loss, OSD recovery, and transparent client/tunnel failover remain untested.

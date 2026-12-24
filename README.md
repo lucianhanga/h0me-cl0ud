@@ -23,7 +23,7 @@ The laboratory aims to reproduce the **roles and interactions** of cloud infrast
 [![sysstat 12.6.1-2](https://img.shields.io/badge/sysstat-12.6.1--2-blue.svg)](docs/versioning.md)
 [![smartmontools 7.4-2build1](https://img.shields.io/badge/smartmontools-7.4--2build1-blue.svg)](docs/versioning.md)
 [![Ceph 20.2.5](https://img.shields.io/badge/ceph-20.2.5-blue.svg)](docs/versioning.md)
-[![OpenStack planned](https://img.shields.io/badge/openstack-planned-lightgrey.svg)](docs/versioning.md)
+[![OpenStack 2025.2](https://img.shields.io/badge/openstack-2025.2-blue.svg)](docs/versioning.md)
 [![Kubernetes planned](https://img.shields.io/badge/kubernetes-planned-lightgrey.svg)](docs/versioning.md)
 
 Badges reflect the declared release in `releases/manifest.yml`, not live host convergence. See [Versioning and component lifecycle](docs/versioning.md) for the validation and update rules.
@@ -39,14 +39,14 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [Bare-metal host monitoring](docs/bare-metal-monitoring.md) — node-exporter, Prometheus, and Grafana architecture, SSH-forwarded access, dashboards, verification, security limits, and host onboarding.
 - [Monitoring backup and recovery policy](docs/monitoring-backup-recovery.md) — local and encrypted Azure recovery points, retention, isolated/controlled restoration, backup-health metrics and alerts, Grafana visibility, and operational runbooks.
 - [UPS power protection](docs/ups-power-protection.md) — Eaton 5E700UD USB/NUT discovery, Ansible management, read-only telemetry, and the remaining load/runtime evidence.
-- [OpenStack controller](docs/openstack-controller.md) — Kolla-Ansible's role, the one-command management-node playbook, private configuration, validation, and current limitations.
-- [OpenStack compute and first VM](docs/openstack-compute.md) — validated compute/resources and the running h0me-test-01 with full network/lifecycle acceptance.
+- [OpenStack controller](docs/openstack-controller.md) — Kolla-Ansible's role, one-command management-node deployment, private configuration, Ceph-backed Glance/Cinder services, validation, and rollback limits.
+- [OpenStack compute and first VM](docs/openstack-compute.md) — validated compute/resources, the preserved local-disk h0me-test-01, RBD-backed new VMs, and disposable Ceph acceptance.
 - [OpenStack IP ranges and lab networking](docs/openstack-networking.md) — a visual guide to physical VLANs, Neutron subnets, floating IPs, and home/public addressing.
 - [Interactive OpenStack tenant networking](https://lucianhanga.github.io/h0me-cl0ud/openstack-tenant-networking.html) — a self-contained HTML guide with clickable explanations of tenant ownership, shared floating pools, quotas, and packet flows; no local server or external assets are needed.
 - [MikroTik switching](docs/mikrotik-switching.md) — CRS326 discovery, secure management bootstrap, recovery, and the direction for VLAN automation.
 - [Offline wired-network validation](docs/network-validation.md) — read-only host and RouterOS management, storage, isolation, and offline-route checks.
 - [Switch backup and recovery](docs/switch-backup-recovery.md) — private exports, encrypted backups, import dry-runs, retention, and restore limitations.
-- [Ceph cluster architecture and operations](docs/ceph-cluster.md) — three MONs/MGRs and nine OSDs across three cephadm hosts, guarded OSD initialization, device-class pools, validated least-privilege RBD/NBD access on `cmp-01`, native dashboard access, Prometheus/Grafana observability, health operations, and safe host expansion.
+- [Ceph cluster architecture and operations](docs/ceph-cluster.md) — three MONs/MGRs and nine OSDs across three cephadm hosts, guarded OSD initialization, device-class pools, validated RBD/NBD access, Ceph-backed OpenStack images/volumes/new VM disks, native dashboard access, observability, and safe host expansion.
 - [Ceph storage discovery](docs/ceph-storage-discovery.md) — historical read-only assessment of the earlier, rejected two-disk set.
 - [Local development environment](docs/local-development-environment.md) — persistent private data, idempotent setup, autoinstall dongles, archive backup/restore, and deployment commands.
 - [Versioning and component lifecycle](docs/versioning.md) — component versions, immutable cloud releases, upgrade strategies, and retirement rules.
@@ -83,9 +83,9 @@ The `main` branch is protected: direct pushes, force-pushes, and branch deletion
 
 **Iteration 1 implementation is in progress.**
 
-See [Current cloud state](docs/current-state.md) for the dated, verified snapshot, including active alerts. **Dated health and capacity observations** live there rather than being repeated as permanently current README claims. The deployment provides host monitoring, a validated CRS326 network with FRITZ!Box upstream, encrypted monitoring backups, UPS telemetry, and a three-host Ceph Tentacle cluster with S3-compatible hot SSD and cold HDD object storage. Grafana dashboards cover host, Ceph, object, backup, and UPS health.
+See [Current cloud state](docs/current-state.md) for the dated, verified snapshot, including active alerts. **Dated health and capacity observations** live there rather than being repeated as permanently current README claims. The deployment provides host monitoring, a validated CRS326 network with FRITZ!Box upstream, encrypted monitoring backups, UPS telemetry, and a three-host Ceph Tentacle cluster with S3-compatible hot SSD and cold HDD object storage. OpenStack 2025.2 runs one controller, one compute host, and the preserved `h0me-test-01`; Glance, Cinder, and Nova now use dedicated Ceph RBD pools for new resources. Grafana dashboards cover host, Ceph, object, backup, and UPS health.
 
-The supervised MGR-only failover was verified. Host failure, MON quorum loss, OSD recovery, and transparent client/tunnel failover remain untested. RBD compute-client integration and CephFS remain unfinished; shared USB enclosures, size 2/min-size 1, one monitoring host, and one switch remain lab limitations. No production-grade availability or SCS certification is implied.
+The supervised MGR-only failover, scoped RBD client, and disposable OpenStack Ceph lifecycles were verified. The existing VM remains on local storage; migration, Cinder backup, and workload recovery are not implemented. Host failure, MON quorum loss, OSD recovery, and transparent client/tunnel failover remain untested. CephFS remains undeployed; shared USB enclosures, size 2/min-size 1, one monitoring host, one controller, one compute host, and one switch remain lab limitations. No production-grade availability or SCS certification is implied.
 
 ## Access monitoring and Ceph web interfaces
 
