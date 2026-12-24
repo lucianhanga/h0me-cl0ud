@@ -41,6 +41,7 @@ Badges reflect the declared release in `releases/manifest.yml`, not live host co
 - [UPS power protection](docs/ups-power-protection.md) — Eaton 5E700UD USB/NUT discovery, Ansible management, read-only telemetry, and the remaining load/runtime evidence.
 - [OpenStack controller](docs/openstack-controller.md) — Kolla-Ansible's role, the one-command management-node playbook, private configuration, validation, and current limitations.
 - [OpenStack compute and first VM](docs/openstack-compute.md) — validated compute/resources and the running h0me-test-01 with full network/lifecycle acceptance.
+- [OpenTofu first-VM provisioning](docs/openstack-opentofu.md) — guarded OpenTofu VM/floating-IP provisioning, private state, and optional Ansible-over-SSH configuration.
 - [OpenStack IP ranges and lab networking](docs/openstack-networking.md) — a visual guide to physical VLANs, Neutron subnets, floating IPs, and home/public addressing.
 - [Interactive OpenStack tenant networking](https://lucianhanga.github.io/h0me-cl0ud/openstack-tenant-networking.html) — a self-contained HTML guide with clickable explanations of tenant ownership, shared floating pools, quotas, and packet flows; no local server or external assets are needed.
 - [MikroTik switching](docs/mikrotik-switching.md) — CRS326 discovery, secure management bootstrap, recovery, and the direction for VLAN automation.

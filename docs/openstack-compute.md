@@ -2,7 +2,7 @@
 
 Epic #156 enables the first useful VM on `cmp-01`. Tickets #157–#160 provide assessment/design, validated Nova compute/KVM/libvirt/OVN, VM resources/networking, and a running end-to-end-tested VM. **`h0me-test-01` is ACTIVE with one floating IP; it remains available for inspection.**
 
-For visual explanations of physical VLANs, Neutron subnets, floating IPs, and home/public addressing, see [OpenStack IP ranges and lab networking](openstack-networking.md) and the [interactive tenant-networking guide](https://lucianhanga.github.io/h0me-cl0ud/openstack-tenant-networking.html).
+For visual explanations of physical VLANs, Neutron subnets, floating IPs, and home/public addressing, see [OpenStack IP ranges and lab networking](openstack-networking.md) and the [interactive tenant-networking guide](https://lucianhanga.github.io/h0me-cl0ud/openstack-tenant-networking.html). For declarative VM provisioning with OpenTofu and optional later Ansible configuration over SSH, see [OpenTofu first-VM provisioning](openstack-opentofu.md).
 
 ## Assessment
 
