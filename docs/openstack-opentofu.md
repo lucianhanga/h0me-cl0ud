@@ -60,6 +60,8 @@ H0ME_TOFU_APPLY_APPROVED=h0me-tofu-01-approved ruby script/opentofu-first-vm.rb 
 ruby script/opentofu-first-vm.rb output
 ```
 
+When the development machine cannot route to the management VLAN, also set `H0ME_TOFU_SSH_TUNNEL=1` for plan, apply, or destroy. The wrapper opens scoped SSH forwards for Keystone `5000`, Nova `8774`, Glance `9292`, and Neutron `9696`, writes a protected tunnel-specific `clouds.yaml` with localhost endpoints, and closes the tunnel afterward. Nova uses `/v2.1` and Neutron uses `/v2.0` in those overrides. This changes no host networking and does not disable SSH host-key checking.
+
 Outputs include the VM name, tenant `fixed_ip_v4`, and externally reachable `floating_ip`. Run `plan` again to confirm there are no changes. The wrapper rejects apply without the approval value.
 
 Use the output to build a read-only address variable for later checks:
@@ -68,6 +70,23 @@ Use the output to build a read-only address variable for later checks:
 FLOATING_IP=$(ruby script/opentofu-first-vm.rb output | jq -r '.floating_ip.value')
 printf '%s\n' "$FLOATING_IP"
 ```
+
+## Verified live acceptance
+
+On 2026-12-24, an explicitly approved apply through the scoped SSH tunnel created `h0me-tofu-01` on `cmp-01` with:
+
+| Property | Verified value |
+| --- | --- |
+| VM name | `h0me-tofu-01` |
+| State | ACTIVE |
+| Tenant fixed IPv4 | `192.168.200.127/24` |
+| Floating IPv4 | `192.168.100.14` |
+| Default route | `192.168.200.1` via DHCP |
+| DNS server | `192.168.1.1` |
+
+A subsequent `plan` reported **No changes**. SSH with the protected VM key reached `h0me-tofu-01`, DHCP assigned the expected address/default route, `nslookup example.com` returned addresses, and an explicit CA bundle at `/etc/ssl/certs/ca-certificates.crt` produced an HTTPS `HTTP/1.1 200 OK` response. The Ansible-managed `h0me-test-01` still passed its independent ACTIVE, console, DHCP, metadata, SSH, DNS, and HTTPS checks, so the two ownership models coexist without modifying the original VM.
+
+The new VM remains available for inspection. No reboot or destroy was performed, and all existing storage, migration, HA, and production-readiness limitations remain.
 
 ## Optional Ansible configuration over SSH
 
