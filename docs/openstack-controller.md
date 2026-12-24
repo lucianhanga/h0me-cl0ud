@@ -136,7 +136,7 @@ Ceph integration validation on 2026-12-23:
 - One controller is a single point of failure; there is no floating VIP, HAProxy, ProxySQL, keepalived, or tested failover.
 - Initial API/Horizon traffic uses the trusted management VLAN without Kolla TLS. Browser access is through SSH forwarding. This is an explicit lab limitation, not production security guidance.
 - External access uses a single management-host veth/NAT path with no provider-network redundancy or production security claim.
-- One test VM has passed lifecycle/network acceptance; multi-tenant workloads, additional compute failure tests, live migration, image lifecycle, and workload recovery remain unproven.
+- One persistent test VM and one disposable Ceph-backed VM have passed lifecycle/network acceptance; multi-tenant workloads, additional compute failure tests, live migration, persistent image migration, and workload recovery remain unproven.
 - `h0me-test-01` remains on local ephemeral storage; no existing-VM migration, live migration, evacuation, or Cinder backup is implemented.
 - Existing RGW resources, object credentials, and pre-existing pools are unchanged; only the three dedicated OpenStack pools and their scoped identities were added.
 - Existing monitoring backups do not cover Kolla/OpenStack databases and configuration; controller backup and recovery testing remain separate work.

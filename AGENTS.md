@@ -54,6 +54,7 @@ ruby -c ansible/h0me-host
 ruby -c ansible/h0me-ceph
 ruby -c ansible/h0me-openstack
 ruby test/h0me_openstack_test.rb
+ruby test/openstack_ceph_acceptance_test.rb
 ruby test/openstack_controller_check_test.rb
 ruby test/openstack_compute_check_test.rb
 ruby test/openstack_vm_resources_test.rb

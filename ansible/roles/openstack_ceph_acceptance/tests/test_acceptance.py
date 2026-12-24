@@ -68,6 +68,7 @@ class OpenstackCephAcceptanceTest(unittest.TestCase):
         self.assertIn('return nil if allow_missing && !status.success? && stderr.match?(/No (server|volume|image) (with a name or ID of .* exists\\.|found for .*)/i)', script)
         self.assertNotIn("return nil if allow_missing && !status.success?\n", script)
         self.assertIn('abort "#{failure}: #{stderr.strip}" unless status.success?', script)
+        self.assertIn('abort "#{failure}: #{_stderr.strip}" unless status.success?', script)
 
     def test_acceptance_checks_disposable_vm_console_and_tenant_network(self):
         script = (ROOT / "script/openstack-ceph-acceptance.rb").read_text()
@@ -102,7 +103,9 @@ class OpenstackCephAcceptanceTest(unittest.TestCase):
         self.assertIn("Disposable VM did not delete", cleanup)
         for resource in ["server", "volume", "image"]:
             self.assertIn(f'verify(show("{resource} show', cleanup)
-        self.assertIn("rescue SystemExit, StandardError => error", script)
+        self.assertIn("completed = false", script)
+        self.assertIn("ensure\n  unless completed", script)
+        self.assertIn("rescue Exception => cleanup_error", script)
 
     def test_rollback_guard_protects_retained_ceph_resources(self):
         documentation = (ROOT / "docs/openstack-controller.md").read_text()
@@ -126,6 +129,7 @@ class OpenstackCephAcceptanceTest(unittest.TestCase):
             "ansible/roles/openstack_ceph_acceptance/tests",
             "ruby test/h0me_openstack_test.rb",
             "ruby -c script/openstack-ceph-acceptance.rb",
+            "ruby test/openstack_ceph_acceptance_test.rb",
         ]:
             self.assertIn(required, workflow)
 

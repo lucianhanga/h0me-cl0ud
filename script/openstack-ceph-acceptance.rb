@@ -9,7 +9,7 @@ CLOUDS = File.join(CONFIG_DIR, "clouds.yaml")
 SSH_KEY = File.expand_path(ENV.fetch("H0ME_CLOUD_SSH_PRIVATE_KEY", "~/.ssh/h0me_cloud_admin"))
 IMAGE_NAME = "h0me-cirros-ceph-0.6.3"
 EXISTING_IMAGE = "h0me-cirros-0.6.3"
-IMAGE_FILE = "/tmp/cirros-0.6.3-x86_64-disk.img"
+IMAGE_FILE = "/tmp/h0me-ceph-acceptance-cirros-0.6.3.img"
 IMAGE_SHA256 = "7d6355852aeb6dbcd191bcda7cd74f1536cfe5cbf8a10495a7283a8396e4b75b"
 SERVER_NAME = "h0me-ceph-test-01"
 VOLUME_NAME = "h0me-ceph-volume-01"
@@ -56,7 +56,7 @@ end
 def remote_raw(script, failure)
   stdout, _stderr, status = Open3.capture3("ssh", *SSH_OPTIONS, "cloudadmin@#{MGMT_ADDRESS}",
     "sudo docker exec -i kolla_toolbox sh -s", stdin_data: "#{EXPORTS}\n#{script}\n")
-  abort failure unless status.success?
+  abort "#{failure}: #{_stderr.strip}" unless status.success?
   stdout
 end
 
@@ -94,6 +94,7 @@ def rbd(user, pool)
 end
 
 def cleanup
+  remote_raw("rm -f #{IMAGE_FILE}", "Unable to remove the disposable image input file")
   server = show("server show #{SERVER_NAME} -f json")
   volume = show("volume show #{VOLUME_NAME} -f json")
   if server && volume && volume["status"] == "in-use"
@@ -116,7 +117,13 @@ def cleanup
   end
   if volume
     volume = show("volume show #{VOLUME_NAME} -f json")
-    remote_raw("openstack volume delete #{VOLUME_NAME}", "Unable to delete the disposable volume") if volume && volume["status"] != "in-use"
+    remote_raw("openstack volume delete #{VOLUME_NAME}", "Unable to delete the disposable volume") if volume && !["in-use", "deleting"].include?(volume["status"])
+    30.times do
+      break if volume.nil?
+      sleep 2
+      volume = show("volume show #{VOLUME_NAME} -f json")
+    end
+    verify(volume.nil?, "Disposable Cinder volume did not delete")
   end
   remote_raw("openstack image delete #{IMAGE_NAME}", "Unable to delete the disposable image") if show("image show #{IMAGE_NAME} -f json")
   verify(show("server show #{SERVER_NAME} -f json").nil?, "Disposable VM still exists")
@@ -124,8 +131,9 @@ def cleanup
   verify(show("image show #{IMAGE_NAME} -f json").nil?, "Disposable Ceph image still exists")
 end
 
+completed = false
 begin
-  remote_raw("openstack image save #{EXISTING_IMAGE} --file /tmp/h0me-existing-image.img && rm -f /tmp/h0me-existing-image.img", "Existing Glance image is not readable")
+  remote_raw("openstack image save #{EXISTING_IMAGE} --file #{IMAGE_FILE} && echo '#{IMAGE_SHA256}  #{IMAGE_FILE}' | sha256sum -c -", "Existing Glance image is not readable or has unexpected content")
   puts "PASS: existing Glance image remains readable"
 
   image = show("image show #{IMAGE_NAME} -f json")
@@ -186,9 +194,14 @@ begin
   puts "PASS: Cinder volume in h0me-openstack-volumes"
 
   cleanup
+  completed = true
   puts "PASS: disposable VM, volume, and image cleanup"
-rescue SystemExit, StandardError => error
-  warn error.message
-  cleanup
-  raise
+ensure
+  unless completed
+    begin
+      cleanup
+    rescue Exception => cleanup_error
+      warn "Cleanup failed: #{cleanup_error.message}"
+    end
+  end
 end
