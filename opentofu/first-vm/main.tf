@@ -12,7 +12,9 @@ terraform {
 }
 
 provider "openstack" {
-  cloud = "openstack"
+  cloud              = "kolla-admin"
+  auth_url           = var.auth_url
+  endpoint_overrides = var.endpoint_overrides
 }
 
 data "openstack_images_image_v2" "image" {

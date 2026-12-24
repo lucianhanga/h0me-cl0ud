@@ -18,14 +18,23 @@ class OpenTofuFirstVmTest < Minitest::Test
       #!/bin/sh
       printf '%s\n' "$*" >> "#{@log}"
       [ "$1" = "version" ] && printf 'OpenTofu v1.11.5\n'
+      printf 'AUTH=%s\n' "$TF_VAR_auth_url" >> "#{@log}"
+      printf 'OVERRIDES=%s\n' "$TF_VAR_endpoint_overrides" >> "#{@log}"
       [ "$1" = "output" ] && printf '{}'
       exit 0
     SH
     FileUtils.chmod(0755, @stub)
     FileUtils.mkdir_p(File.join(@private, "openstack"), mode: 0700)
-    File.write(File.join(@private, "openstack", "clouds.yaml"), "openstack: {}\n")
+    File.write(File.join(@private, "openstack", "clouds.yaml"), "openstack:\n  auth_url: http://192.168.10.11:5000/v3\n")
+    File.write(File.join(@directory, "ssh"), <<~SH)
+      #!/bin/sh
+      printf '%s\n' "$*" >> "#{File.join(@directory, "ssh.log")}"
+      sleep 1
+    SH
+    FileUtils.chmod(0755, File.join(@directory, "ssh"))
     @environment = {
       "H0ME_TOFU_BIN" => @stub,
+      "H0ME_TOFU_SSH" => File.join(@directory, "ssh"),
       "H0ME_TOFU_BREW" => File.join(@directory, "brew-missing"),
       "H0ME_CLOUD_PRIVATE_ROOT" => @private,
       "H0ME_OPENSTACK_CONFIG_DIR" => File.join(@private, "openstack"),
@@ -53,7 +62,7 @@ class OpenTofuFirstVmTest < Minitest::Test
     assert_includes main, 'source  = "terraform-provider-openstack/openstack"'
     assert_includes main, 'version = "~> 3.6.0"'
     assert_includes main, 'backend "local" {}'
-    assert_includes main, 'cloud = "openstack"'
+    assert_includes main, 'cloud              = "kolla-admin"'
     %w[h0me-cirros-0.6.3 h0me-small h0me-tenant h0me-external h0me-vm-access h0me-admin].each do |name|
       assert_includes main, name
     end
@@ -91,6 +100,27 @@ class OpenTofuFirstVmTest < Minitest::Test
       assert_includes stderr, "h0me-tofu-01-approved"
       refute_includes commands, action == "apply" ? "-auto-approve" : "never-destroy"
     end
+  end
+
+  def test_ssh_tunnel_mode_uses_local_endpoints_only
+    _stdout, stderr, status = run_wrapper("apply", {
+      "H0ME_TOFU_APPLY_APPROVED" => "h0me-tofu-01-approved",
+      "H0ME_TOFU_SSH_TUNNEL" => "1",
+    })
+    assert status.success?, stderr
+    assert_includes commands, "http://127.0.0.1:5000/v3"
+    assert_includes commands, "http://127.0.0.1:8774/v2.1/"
+    assert_includes commands, "http://127.0.0.1:9292/v2/"
+    assert_includes commands, "http://127.0.0.1:9696/v2.0/"
+
+    ssh_log = File.read(File.join(@directory, "ssh.log"))
+    %w[5000 8774 9292 9696].each { |port| assert_includes ssh_log, "-L #{port}:192.168.10.11:#{port}" }
+    assert_includes ssh_log, "StrictHostKeyChecking=yes"
+
+    config = File.join(@private, "opentofu", "first-vm", "tunnel-clouds.yaml")
+    assert File.exist?(config)
+    assert_includes File.read(config), "127.0.0.1"
+    refute_includes File.read(config), "192.168.10.11"
   end
 
   def test_apply_uses_approved_action_without_printing_credentials
