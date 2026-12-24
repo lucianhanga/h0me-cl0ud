@@ -59,6 +59,8 @@ ruby test/openstack_controller_check_test.rb
 ruby test/openstack_compute_check_test.rb
 ruby test/openstack_vm_resources_test.rb
 ruby test/openstack_first_vm_test.rb
+ruby test/opentofu_first_vm_test.rb
+ruby -c script/opentofu-first-vm.rb
 ruby test/h0me_ceph_test.rb
 python3 -m unittest discover -s ansible/roles/grafana/tests -p 'test_*.py'
 python3 -m unittest discover -s ansible/roles/ceph_rbd_client/tests -p 'test_*.py'
